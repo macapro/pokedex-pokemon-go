@@ -1919,9 +1919,42 @@ await saveImportProgress(
           const p = validPokemon(body);
           if (!p) return json({ error: "도감 번호, 이름, 영문 소문자 slug를 확인해 주세요." }, 400, cors);
           const result = await env.DB.prepare(`
-            INSERT INTO pokemon (national_number,slug,korean_name,english_name,form_name,generation,region,image_url,type1,type2,description,is_published,sort_order,updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
-          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.generation,p.region,p.image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order).run();
+         INSERT INTO pokemon (
+  national_number,
+  slug,
+  korean_name,
+  english_name,
+  form_name,
+  generation,
+  region,
+  image_url,
+  type1,
+  type2,
+  description,
+  is_published,
+  sort_order,
+  rarity_category,
+  trade_status,
+  updated_at
+)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+`).bind(
+  p.national_number,
+  p.slug,
+  p.korean_name,
+  p.english_name,
+  p.form_name,
+  p.generation,
+  p.region,
+  p.image_url,
+  p.type1,
+  p.type2,
+  p.description,
+  p.is_published,
+  p.sort_order,
+  p.rarity_category || "일반",
+  p.trade_status || "미설정"
+).run();
           return json({ ok: true, id: result.meta.last_row_id }, 201, cors);
         }
         const edit = path.match(/^\/api\/admin\/pokemon\/(\d+)$/);
