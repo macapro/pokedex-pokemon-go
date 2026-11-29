@@ -237,10 +237,25 @@ export default {
       if (path === "/api/pokemon" && request.method === "GET") {
         const q = cleanString(url.searchParams.get("q"), 100);
         const type = cleanString(url.searchParams.get("type"), 30);
+        const category = cleanString(url.searchParams.get("category"), 30);
         let sql = "SELECT * FROM pokemon WHERE is_published = 1";
         const args = [];
         if (q) { sql += " AND (korean_name LIKE ? OR english_name LIKE ? OR CAST(national_number AS TEXT) LIKE ?)"; args.push(`%${q}%`,`%${q}%`,`%${q}%`); }
-        if (type) { sql += " AND (type1 = ? OR type2 = ?)"; args.push(type, type); }
+        if (type) { sql += " AND (type1 = ? OR type2 = ?)"; args.push(type, type); }if (category === "legendary") {
+  sql += " AND rarity_category = '전설'";
+}
+
+if (category === "mythical") {
+  sql += " AND rarity_category = '환상'";
+}
+
+if (category === "legendary_mythical") {
+  sql += " AND rarity_category IN ('전설', '환상')";
+}
+
+if (category === "forms") {
+  sql += " AND form_name != '기본폼'";
+}
         sql += " ORDER BY national_number, sort_order, id";
         const result = await env.DB.prepare(sql).bind(...args).all();
         return json({ items: result.results || [] }, 200, cors);
