@@ -1929,8 +1929,8 @@ await saveImportProgress(
           const p = validPokemon(await request.json());
           if (!p) return json({ error: "입력값을 확인해 주세요." }, 400, cors);
           await env.DB.prepare(`
-            UPDATE pokemon SET national_number=?,slug=?,korean_name=?,english_name=?,form_name=?,generation=?,region=?,image_url=?,type1=?,type2=?,description=?,is_published=?,sort_order=?,updated_at=CURRENT_TIMESTAMP WHERE id=?
-          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.generation,p.region,p.image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,Number(edit[1])).run();
+            UPDATE pokemon SET national_number=?,slug=?,korean_name=?,english_name=?,form_name=?,generation=?,region=?,image_url=?,type1=?,type2=?,description=?,is_published=?,sort_order=?,rarity_category=?,trade_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?
+          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.generation,p.region,p.image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정",Number(edit[1])).run();
           return json({ ok: true }, 200, cors);
         }
         if (edit && request.method === "DELETE") {
