@@ -677,14 +677,6 @@ sql += " ORDER BY national_number, sort_order, id";
         }, 200, cors);
       }
 
-
-
-
-
-
-
-
-
       if (path === "/api/admin/me" && request.method === "GET") {
         return json({ authenticated: admin }, 200, cors);
       }
