@@ -699,9 +699,11 @@ if (path === "/api/admin/import/pokemon" && request.method === "POST") {
         description,
         is_published,
         sort_order,
+        rarity_category,
+        trade_status,
         updated_at
       )
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
       WHERE NOT EXISTS (
         SELECT 1
         FROM pokemon
@@ -722,6 +724,8 @@ if (path === "/api/admin/import/pokemon" && request.method === "POST") {
       p.description,
       p.is_published,
       p.sort_order,
+      "일반",
+      "미설정",
       p.national_number,
       p.form_name
     )
