@@ -223,8 +223,11 @@ $("detailClose").onclick = () => {
 async function loadPublic() {
   const q = $("search").value.trim();
   const type = $("typeFilter").value;
+  const category = $("categoryFilter").value;
   try {
-    const data = await api(`/api/pokemon?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}`);
+   const data = await api(
+  `/api/pokemon?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&category=${encodeURIComponent(category)}`
+);
     $("count").textContent = `${data.items.length}개 항목`;
     $("grid").innerHTML = data.items.length ? data.items.map(card).join("") : `<div class="empty">검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.</div>`;
     document.querySelectorAll(".pokemon-art img").forEach(img => img.addEventListener("error", () => { img.parentElement.querySelector(".placeholder").hidden = false; }));
@@ -260,6 +263,7 @@ async function loadAdmin() {
 }
 $("search").addEventListener("input", loadPublic);
 $("typeFilter").addEventListener("change", loadPublic);
+$("categoryFilter").addEventListener("change", loadPublic);
 $("adminOpen").onclick = async () => {
   dialog.showModal();
   try {
