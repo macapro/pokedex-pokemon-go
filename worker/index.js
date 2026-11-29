@@ -241,7 +241,7 @@ export default {
         let sql = "SELECT * FROM pokemon WHERE is_published = 1";
         const args = [];
         if (q) { sql += " AND (korean_name LIKE ? OR english_name LIKE ? OR CAST(national_number AS TEXT) LIKE ?)"; args.push(`%${q}%`,`%${q}%`,`%${q}%`); }
-        if (type) { sql += " AND (type1 = ? OR type2 = ?)"; args.push(type, type); }if (category === "legendary") {
+        if (type) { sql += " AND (type1 = ? OR type2 = ?)"; args.push(type, type); if (category === "legendary") {
   sql += " AND rarity_category = '전설'";
 }
 
@@ -255,6 +255,50 @@ if (category === "legendary_mythical") {
 
 if (category === "forms") {
   sql += " AND form_name != '기본폼'";
+}
+
+if (category === "mega") {
+  sql += " AND form_name = '메가진화'";
+}
+
+if (category === "paradox_past") {
+  sql += " AND form_name = '패러독스(과거)'";
+}
+
+if (category === "paradox_future") {
+  sql += " AND form_name = '패러독스(미래)'";
+}
+
+if (category === "terastal") {
+  sql += " AND form_name = '테라스탈'";
+}
+
+if (category === "dynamax") {
+  sql += " AND form_name = '다이맥스'";
+}
+
+if (category === "gigantamax") {
+  sql += " AND form_name = '거다이맥스'";
+}
+
+if (category === "form_change") {
+  sql += " AND form_name = '폼체인지'";
+}
+
+if (category === "alola") {
+  sql += " AND form_name = '알로라'";
+}
+
+if (category === "galar") {
+  sql += " AND form_name = '가라르'";
+}
+
+if (category === "hisui") {
+  sql += " AND form_name = '히스이'";
+}
+
+if (category === "paldea") {
+  sql += " AND form_name = '팔데아'";
 }
         sql += " ORDER BY national_number, sort_order, id";
         const result = await env.DB.prepare(sql).bind(...args).all();
