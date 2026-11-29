@@ -94,6 +94,102 @@
         </div>
         <div class="form-actions"><button type="button" id="resetForm" class="outline">새 항목</button><button class="primary" type="submit">저장</button></div>
       </form>
+      <!-- 포켓몬 GO 능력치 관리 -->
+<section class="admin-section move-editor-section">
+  <h3>포켓몬 GO 능력치</h3>
+
+  <div class="form-grid">
+    <label>공격
+      <input id="goAttack" type="number" min="0">
+    </label>
+    <label>방어
+      <input id="goDefense" type="number" min="0">
+    </label>
+    <label>체력
+      <input id="goStamina" type="number" min="0">
+    </label>
+    <label>최대 CP
+      <input id="goMaxCp" type="number" min="0">
+    </label>
+    <label>최대 HP
+      <input id="goMaxHp" type="number" min="0">
+    </label>
+    <label>파트너 거리 (km)
+      <input id="goBuddyDistance" type="number" min="0" step="0.1">
+    </label>
+  </div>
+</section>
+
+<!-- 포켓몬 GO 전체 기술 -->
+<section class="admin-section move-editor-section">
+  <h3>포켓몬 GO 기술</h3>
+
+  <div class="move-admin-group">
+    <h4>노말 기술</h4>
+    <div class="move-add-row">
+      <input id="goFastMoveInput" placeholder="노말 기술 이름">
+      <button type="button" id="goFastMoveAdd">기술 추가</button>
+    </div>
+    <div id="goFastMoveList" class="move-admin-list"></div>
+  </div>
+
+  <div class="move-admin-group">
+    <h4>스페셜 기술</h4>
+    <div class="move-add-row">
+      <input id="goChargedMoveInput" placeholder="스페셜 기술 이름">
+      <button type="button" id="goChargedMoveAdd">기술 추가</button>
+    </div>
+    <div id="goChargedMoveList" class="move-admin-list"></div>
+  </div>
+</section>
+
+<!-- 레이드 추천 기술 -->
+<section class="admin-section move-editor-section">
+  <h3>포켓몬 GO 레이드 추천 기술</h3>
+
+  <div class="move-admin-group">
+    <h4>노말 기술 추천</h4>
+    <div class="move-add-row">
+      <input id="raidFastMoveInput" placeholder="추천 노말 기술 이름">
+      <button type="button" id="raidFastMoveAdd">추천 추가</button>
+    </div>
+    <div id="raidFastMoveList" class="move-admin-list"></div>
+  </div>
+
+  <div class="move-admin-group">
+    <h4>스페셜 기술 추천</h4>
+    <div class="move-add-row">
+      <input id="raidChargedMoveInput" placeholder="추천 스페셜 기술 이름">
+      <button type="button" id="raidChargedMoveAdd">추천 추가</button>
+    </div>
+    <div id="raidChargedMoveList" class="move-admin-list"></div>
+  </div>
+</section>
+
+<!-- 본가 기술 -->
+<section class="admin-section move-editor-section">
+  <h3>본가 기술</h3>
+
+  <div class="move-add-row">
+    <input id="mainMoveInput" placeholder="기술 이름 (예: 나뭇잎)">
+    <button type="button" id="mainMoveAdd">기술 추가</button>
+  </div>
+
+  <label class="generation-label">습득 세대</label>
+  <div class="generation-checkboxes">
+    <label><input type="checkbox" name="mainMoveGeneration" value="1"> 1세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="2"> 2세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="3"> 3세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="4"> 4세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="5"> 5세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="6"> 6세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="7"> 7세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="8"> 8세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="9"> 9세대</label>
+  </div>
+
+  <div id="mainMoveList" class="move-admin-list"></div>
+</section>
       <div id="adminList" class="admin-list"></div>
       <p id="adminMessage" class="message"></p>
       <section class="admin-section" id="mainAutoImport">
