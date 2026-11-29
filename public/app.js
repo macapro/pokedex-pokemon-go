@@ -240,6 +240,8 @@ function fillForm(p) {
   $("generation").value=p.generation||""; $("region").value=p.region||""; $("imageUrl").value=p.image_url||"";
   $("type1").value=p.type1||""; $("type2").value=p.type2||""; $("description").value=p.description||"";
   $("published").checked=!!p.is_published;
+  $("rarityCategory").value = p.rarity_category || "일반";
+  $("tradeStatus").value = p.trade_status || "미설정";
   $("pokemonForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 async function loadAdmin() {
