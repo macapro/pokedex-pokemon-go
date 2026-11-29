@@ -1575,6 +1575,25 @@ await saveImportProgress(
           const imageUrl = cleanString(body.image_url, 1000);
           const description = cleanString(body.description, 2000);
           const isPublished = body.is_published ? 1 : 0;
+          const existingForm = await env.DB.prepare(`
+  SELECT id
+  FROM pokemon_forms
+  WHERE pokemon_id = ?
+    AND form_name = ?
+    AND form_category = ?
+`).bind(
+  pokemonId,
+  formName,
+  formCategory
+).first();
+
+if (existingForm) {
+  return json({
+    ok: true,
+    duplicated: true,
+    id: existingForm.id
+  }, 200, cors);
+}
 
           if (
             !Number.isInteger(pokemonId) || pokemonId < 1 ||
