@@ -241,7 +241,12 @@ export default {
         let sql = "SELECT * FROM pokemon WHERE is_published = 1";
         const args = [];
         if (q) { sql += " AND (korean_name LIKE ? OR english_name LIKE ? OR CAST(national_number AS TEXT) LIKE ?)"; args.push(`%${q}%`,`%${q}%`,`%${q}%`); }
-        if (type) { sql += " AND (type1 = ? OR type2 = ?)"; args.push(type, type); if (category === "legendary") {
+       if (type) {
+  sql += " AND (type1 = ? OR type2 = ?)";
+  args.push(type, type);
+}
+
+if (category === "legendary") {
   sql += " AND rarity_category = '전설'";
 }
 
@@ -300,7 +305,9 @@ if (category === "hisui") {
 if (category === "paldea") {
   sql += " AND form_name = '팔데아'";
 }
-        sql += " ORDER BY national_number, sort_order, id";
+
+sql += " ORDER BY national_number, sort_order, id";
+        
         const result = await env.DB.prepare(sql).bind(...args).all();
         return json({ items: result.results || [] }, 200, cors);
       }
