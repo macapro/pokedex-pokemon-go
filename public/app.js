@@ -110,6 +110,8 @@ async function openPokemonDetail(id) {
           ${info("폼", p.form_name)}
           ${info("세대", p.generation)}
           ${info("지역", p.region)}
+          ${info("포켓몬 분류", p.rarity_category || "일반")}
+          ${info("교환 상태", p.trade_status || "미설정")}
         </div>
       </div>
 
@@ -232,7 +234,8 @@ async function loadPublic() {
   }
 }
 function clearForm() {
-  $("pokemonForm").reset(); $("editId").value = ""; $("formName").value = "기본폼";
+  $("pokemonForm").reset(); $("editId").value = ""; $("formName").value = "기본폼";$("rarityCategory").value = "일반";
+$("tradeStatus").value = "미설정";
 }
 function fillForm(p) {
   $("editId").value=p.id; $("number").value=p.national_number; $("koreanName").value=p.korean_name;
@@ -247,7 +250,7 @@ function fillForm(p) {
 async function loadAdmin() {
   const data = await api("/api/admin/pokemon");
   adminItems = data.items;
-  $("adminList").innerHTML = adminItems.map(p => `<div class="admin-row"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong> <small>${esc(p.form_name)} · <span class="${p.is_published ? "status" : "status draft"}">${p.is_published ? "공개" : "초안"}</span></small></div><div><button class="outline" data-edit="${p.id}">수정</button><button class="outline" data-delete="${p.id}">삭제</button></div></div>`).join("") || `<p class="muted">등록된 데이터가 없습니다.</p>`;
+  $("adminList").innerHTML = adminItems.map(p => `<div class="admin-row"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong> <small>${esc(p.form_name)} · ${esc(p.rarity_category || "일반")} · 교환 ${esc(p.trade_status || "미설정")} · <span class="${p.is_published ? "status" : "status draft"}">${p.is_published ? "공개" : "초안"}</span></small></div><div><button class="outline" data-edit="${p.id}">수정</button><button class="outline" data-delete="${p.id}">삭제</button></div></div>`).join("") || `<p class="muted">등록된 데이터가 없습니다.</p>`;
   $("adminList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => fillForm(adminItems.find(p => p.id == b.dataset.edit)));
   $("adminList").querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
     if (!confirm("이 도감 항목을 삭제할까요?")) return;
