@@ -287,7 +287,7 @@ $("pokemonForm").onsubmit = async e => {
     form_name:$("formName").value, generation:$("generation").value,
     region:$("region").value, image_url:$("imageUrl").value,
     type1:$("type1").value, type2:$("type2").value,
-    description:$("description").value, is_published:$("published").checked
+    description:$("description").value, is_published:$("published").checked,rarity_category:$("rarityCategory").value,trade_status:$("tradeStatus").value
   };
   try {
     const id=$("editId").value;
