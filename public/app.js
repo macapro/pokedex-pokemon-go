@@ -462,6 +462,7 @@ async function loadAdmin() {
   const data = await api("/api/admin/pokemon");
   adminItems = data.items;
   await loadGoMoves();
+  await loadRaidRecommendations();
   $("adminList").innerHTML = adminItems.map(p => `<div class="admin-row"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong> <small>${esc(p.form_name)} · ${esc(p.rarity_category || "일반")} · 교환 ${esc(p.trade_status || "미설정")} · <span class="${p.is_published ? "status" : "status draft"}">${p.is_published ? "공개" : "초안"}</span></small></div><div><button class="outline" data-edit="${p.id}">수정</button><button class="outline" data-delete="${p.id}">삭제</button></div></div>`).join("") || `<p class="muted">등록된 데이터가 없습니다.</p>`;
   $("adminList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => fillForm(adminItems.find(p => p.id == b.dataset.edit)));
   $("adminList").querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
@@ -611,6 +612,193 @@ $("goMoveSave").addEventListener("click", async () => {
 
 // 입력 초기화
 $("goMoveCancel").addEventListener("click", clearGoMoveForm);
+// ==========================================
+// 포켓몬 GO 레이드 추천 기술 관리
+// ==========================================
+
+let adminRaidRecommendations = [];
+
+function loadRaidPokemonOptions() {
+  $("raidPokemonSelect").innerHTML =
+    `<option value="">포켓몬 선택</option>` +
+    adminItems.map(pokemon => `
+      <option value="${pokemon.id}">
+        ${esc(pokemon.korean_name)}
+      </option>
+    `).join("");
+}
+
+function loadRaidMoveOptions() {
+  const slot = $("raidMoveSlot").value;
+  const category = slot === "FAST" ? "노말" : "스페셜";
+
+  const moves = adminGoMoves.filter(move =>
+    move.category === category
+  );
+
+  $("raidMoveSelect").innerHTML =
+    `<option value="">기술 선택</option>` +
+    moves.map(move => `
+      <option value="${move.id}">
+        ${esc(move.name_ko)} (${esc(move.name_en || "-")})
+      </option>
+    `).join("");
+}
+
+function clearRaidRecommendationForm() {
+  $("raidRecommendationEditId").value = "";
+  $("raidPokemonSelect").value = "";
+  $("raidBattleMode").value = "raid";
+  $("raidMoveSlot").value = "FAST";
+  $("raidRecommendationOrder").value = "1";
+  $("raidRecommendationSource").value = "";
+  $("raidRecommendationSave").textContent = "추천 기술 등록";
+
+  loadRaidMoveOptions();
+  $("raidMoveSelect").value = "";
+}
+
+async function loadRaidRecommendations() {
+  loadRaidPokemonOptions();
+  loadRaidMoveOptions();
+
+  const data = await api("/api/admin/go-recommendations");
+  adminRaidRecommendations = data.items || [];
+
+  $("raidRecommendationList").innerHTML =
+    adminRaidRecommendations.map(item => `
+      <div class="admin-row">
+        <div>
+          <strong>
+            ${esc(item.korean_name || "포켓몬 정보 없음")}
+            · ${esc(item.move_slot === "FAST" ? "노말" : "스페셜")}
+          </strong>
+          <small>
+            ${esc(item.move_name_ko || "기술 정보 없음")}
+            · ${esc(item.battle_mode)}
+            · 추천 순서 ${item.recommendation_order}
+          </small>
+        </div>
+        <div>
+          <button type="button" class="outline"
+            data-raid-edit="${item.id}">수정</button>
+          <button type="button" class="outline"
+            data-raid-delete="${item.id}">삭제</button>
+        </div>
+      </div>
+    `).join("") ||
+    `<p class="muted">등록된 추천 기술이 없습니다.</p>`;
+
+  document.querySelectorAll("[data-raid-edit]").forEach(button => {
+    button.onclick = () => {
+      const item = adminRaidRecommendations.find(row =>
+        row.id == button.dataset.raidEdit
+      );
+
+      if (!item) return;
+
+      $("raidRecommendationEditId").value = item.id;
+      $("raidPokemonSelect").value = item.pokemon_id;
+      $("raidBattleMode").value = item.battle_mode;
+      $("raidMoveSlot").value = item.move_slot;
+      loadRaidMoveOptions();
+      $("raidMoveSelect").value = item.move_id;
+      $("raidRecommendationOrder").value =
+        item.recommendation_order || 1;
+      $("raidRecommendationSource").value = item.source || "";
+
+      $("raidRecommendationSave").textContent = "추천 기술 수정";
+    };
+  });
+
+  document.querySelectorAll("[data-raid-delete]").forEach(button => {
+    button.onclick = async () => {
+      const item = adminRaidRecommendations.find(row =>
+        row.id == button.dataset.raidDelete
+      );
+
+      if (!item) return;
+
+      if (!confirm("이 레이드 추천 기술을 삭제할까요?")) return;
+
+      try {
+        await api(`/api/admin/go-recommendations/${item.id}`, {
+          method: "DELETE"
+        });
+
+        $("adminMessage").textContent =
+          "레이드 추천 기술을 삭제했습니다.";
+
+        clearRaidRecommendationForm();
+        await loadRaidRecommendations();
+      } catch (error) {
+        $("adminMessage").textContent = error.message;
+      }
+    };
+  });
+}
+
+// 기술 구분을 바꾸면 해당 기술 목록 갱신
+$("raidMoveSlot").addEventListener("change", loadRaidMoveOptions);
+
+// 추천 기술 등록 및 수정
+$("raidRecommendationSave").addEventListener("click", async () => {
+  const id = $("raidRecommendationEditId").value;
+
+  const recommendation = {
+    pokemon_id: Number($("raidPokemonSelect").value),
+    move_id: Number($("raidMoveSelect").value),
+    battle_mode: $("raidBattleMode").value,
+    move_slot: $("raidMoveSlot").value,
+    recommendation_order:
+      Number($("raidRecommendationOrder").value || 1),
+    source: $("raidRecommendationSource").value.trim()
+  };
+
+  if (!recommendation.pokemon_id || !recommendation.move_id) {
+    $("adminMessage").textContent =
+      "포켓몬과 추천 기술을 선택해 주세요.";
+    return;
+  }
+
+  if (
+    !Number.isInteger(recommendation.recommendation_order) ||
+    recommendation.recommendation_order < 1
+  ) {
+    $("adminMessage").textContent =
+      "추천 순서는 1 이상의 정수로 입력해 주세요.";
+    return;
+  }
+
+  try {
+    await api(
+      id
+        ? `/api/admin/go-recommendations/${id}`
+        : "/api/admin/go-recommendations",
+      {
+        method: id ? "PUT" : "POST",
+        body: JSON.stringify(recommendation)
+      }
+    );
+
+    $("adminMessage").textContent =
+      id
+        ? "레이드 추천 기술을 수정했습니다."
+        : "레이드 추천 기술을 등록했습니다.";
+
+    clearRaidRecommendationForm();
+    await loadRaidRecommendations();
+  } catch (error) {
+    $("adminMessage").textContent = error.message;
+  }
+});
+
+// 입력 초기화
+$("raidRecommendationCancel").addEventListener(
+  "click",
+  clearRaidRecommendationForm
+);
+
 
 $("search").addEventListener("input", loadPublic);
 $("typeFilter").addEventListener("change", loadPublic);
