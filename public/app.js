@@ -461,6 +461,7 @@ function fillForm(p) {
 async function loadAdmin() {
   const data = await api("/api/admin/pokemon");
   adminItems = data.items;
+  await loadGoMoves();
   $("adminList").innerHTML = adminItems.map(p => `<div class="admin-row"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong> <small>${esc(p.form_name)} · ${esc(p.rarity_category || "일반")} · 교환 ${esc(p.trade_status || "미설정")} · <span class="${p.is_published ? "status" : "status draft"}">${p.is_published ? "공개" : "초안"}</span></small></div><div><button class="outline" data-edit="${p.id}">수정</button><button class="outline" data-delete="${p.id}">삭제</button></div></div>`).join("") || `<p class="muted">등록된 데이터가 없습니다.</p>`;
   $("adminList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => fillForm(adminItems.find(p => p.id == b.dataset.edit)));
   $("adminList").querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
@@ -469,6 +470,148 @@ async function loadAdmin() {
     catch(e) { $("adminMessage").textContent=e.message; }
   });
 }
+// ==========================================
+// 포켓몬 GO 기술 관리
+// ==========================================
+
+let adminGoMoves = [];
+
+function clearGoMoveForm() {
+  $("goMoveEditId").value = "";
+  $("goMoveSlot").value = "노말";
+  $("goMoveNameKo").value = "";
+  $("goMoveNameEn").value = "";
+  $("goMoveType").value = "";
+  $("goMoveCategory").value = "노말";
+  $("goMovePower").value = "";
+  $("goMoveEnergy").value = "";
+  $("goMoveSave").textContent = "기술 등록";
+}
+
+async function loadGoMoves() {
+  const data = await api("/api/admin/go-moves");
+  adminGoMoves = data.items || [];
+
+  const renderList = (slot, elementId) => {
+    const moves = adminGoMoves.filter(move =>
+      move.category === slot
+    );
+
+    $(elementId).innerHTML = moves.map(move => `
+      <div class="admin-row">
+        <div>
+          <strong>${esc(move.name_ko)}</strong>
+          <small>
+            ${esc(move.name_en || "-")} ·
+            ${esc(move.move_type || "-")} ·
+            위력 ${move.power ?? "-"} ·
+            에너지 ${move.energy ?? "-"}
+          </small>
+        </div>
+        <div>
+          <button type="button" class="outline"
+            data-go-move-edit="${move.id}">수정</button>
+          <button type="button" class="outline"
+            data-go-move-delete="${move.id}">삭제</button>
+        </div>
+      </div>
+    `).join("") || `<p class="muted">등록된 기술이 없습니다.</p>`;
+  };
+
+  renderList("노말", "goFastMoveList");
+  renderList("스페셜", "goChargedMoveList");
+
+  document.querySelectorAll("[data-go-move-edit]").forEach(button => {
+    button.onclick = () => {
+      const move = adminGoMoves.find(item =>
+        item.id == button.dataset.goMoveEdit
+      );
+
+      if (!move) return;
+
+      $("goMoveEditId").value = move.id;
+      $("goMoveSlot").value =
+        move.category === "스페셜" ? "스페셜" : "노말";
+      $("goMoveNameKo").value = move.name_ko || "";
+      $("goMoveNameEn").value = move.name_en || "";
+      $("goMoveType").value = move.move_type || "";
+      $("goMoveCategory").value = move.category || "노말";
+      $("goMovePower").value = move.power ?? "";
+      $("goMoveEnergy").value = move.energy ?? "";
+
+      $("goMoveSave").textContent = "기술 수정";
+      $("goMoveNameKo").focus();
+    };
+  });
+
+  document.querySelectorAll("[data-go-move-delete]").forEach(button => {
+    button.onclick = async () => {
+      const move = adminGoMoves.find(item =>
+        item.id == button.dataset.goMoveDelete
+      );
+
+      if (!move) return;
+
+      if (!confirm(`${move.name_ko} 기술을 삭제할까요?`)) return;
+
+      try {
+        await api(`/api/admin/go-moves/${move.id}`, {
+          method: "DELETE"
+        });
+
+        $("adminMessage").textContent = "기술을 삭제했습니다.";
+        clearGoMoveForm();
+        await loadGoMoves();
+      } catch (error) {
+        $("adminMessage").textContent = error.message;
+      }
+    };
+  });
+}
+
+// 기술 등록 및 수정
+$("goMoveSave").addEventListener("click", async () => {
+  const id = $("goMoveEditId").value;
+
+  const move = {
+    name_ko: $("goMoveNameKo").value.trim(),
+    name_en: $("goMoveNameEn").value.trim(),
+    move_type: $("goMoveType").value,
+    category: $("goMoveSlot").value,
+    power: $("goMovePower").value === ""
+      ? null : Number($("goMovePower").value),
+    energy: $("goMoveEnergy").value === ""
+      ? null : Number($("goMoveEnergy").value)
+  };
+
+  if (!move.name_ko || !move.name_en) {
+    $("adminMessage").textContent =
+      "한글 기술명과 영문 기술명을 입력해 주세요.";
+    return;
+  }
+
+  try {
+    await api(
+      id ? `/api/admin/go-moves/${id}` : "/api/admin/go-moves",
+      {
+        method: id ? "PUT" : "POST",
+        body: JSON.stringify(move)
+      }
+    );
+
+    $("adminMessage").textContent =
+      id ? "기술을 수정했습니다." : "기술을 등록했습니다.";
+
+    clearGoMoveForm();
+    await loadGoMoves();
+  } catch (error) {
+    $("adminMessage").textContent = error.message;
+  }
+});
+
+// 입력 초기화
+$("goMoveCancel").addEventListener("click", clearGoMoveForm);
+
 $("search").addEventListener("input", loadPublic);
 $("typeFilter").addEventListener("change", loadPublic);
 $("categoryFilter").addEventListener("change", loadPublic);
