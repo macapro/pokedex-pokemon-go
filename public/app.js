@@ -324,7 +324,7 @@ ${goMoveSection("노말기술", "노말")}
 
 ${goMoveSection("스페셜기술", "스페셜")}
 
-${section("포켓몬 GO 레이드 추천 기술 - 노말 기술",
+${section("레이드 추천 노말기술",
   (data.go_recommendations || []).filter(m =>
     m.move_slot === "FAST"
   ),
@@ -333,8 +333,7 @@ ${section("포켓몬 GO 레이드 추천 기술 - 노말 기술",
     `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
   )
 )}
-
-${section("포켓몬 GO 레이드 추천 기술 - 스페셜 기술",
+${section("레이드 추천 스페셜기술",
   (data.go_recommendations || []).filter(m =>
     m.move_slot === "CHARGED"
   ),
@@ -343,35 +342,32 @@ ${section("포켓몬 GO 레이드 추천 기술 - 스페셜 기술",
     `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
   )
 )}
+${(() => {
+  const generations = [...new Set(
+    (data.main_moves || [])
+      .map(m => m.generation)
+      .filter(Boolean)
+  )].sort((a, b) => a - b);
 
-${section("본가 기술",
-  [...new Map(
-    (data.main_moves || []).map(m => [
-      m.name_ko || m.name_en,
-      m
-    ])
-  ).values()].sort((a, b) =>
-    (a.name_ko || a.name_en).localeCompare(
-      b.name_ko || b.name_en,
-      "ko"
-    )
-  ),
-  m => {
-    const generations = [...new Set(
-      data.main_moves
-        .filter(x =>
-          (x.name_ko || x.name_en) ===
-          (m.name_ko || m.name_en)
-        )
-        .map(x => x.generation)
-    )].sort((a, b) => a - b);
-
-    return item(
-      `${m.name_ko || m.name_en} (${generations.join(", ")}세대)`,
-      ""
+  return generations.map(gen => {
+    const moves = [...new Map(
+      (data.main_moves || [])
+        .filter(m => m.generation === gen)
+        .map(m => [m.name_ko || m.name_en, m])
+    ).values()].sort((a, b) =>
+      (a.name_ko || a.name_en).localeCompare(
+        b.name_ko || b.name_en,
+        "ko"
+      )
     );
-  }
-)}
+
+    return section(
+      `${gen}세대 본가 기술`,
+      moves,
+      m => item(m.name_ko || m.name_en, "")
+    );
+  }).join("");
+})()}
     ${section("폼", data.forms,
   f => item(
     formNameKo(f.form_name || f.form_name_en),
