@@ -61,55 +61,7 @@ async function openPokemonDetail(id) {
 
   detailDialog.showModal();
   $("detailTitle").textContent = "포켓몬 정보";
-      // 같은 기술을 세대별로 통합
-    const groupedMainMoves = Object.values(
-      (data.main_moves || []).reduce((groups, move) => {
-        const name = move.name_ko || move.name_en;
-
-        if (!groups[name]) {
-          groups[name] = {
-            ...move,
-            generations: []
-          };
-        }
-
-        const generation = Number(move.generation);
-
-        if (
-          generation > 0 &&
-          !groups[name].generations.includes(generation)
-        ) {
-          groups[name].generations.push(generation);
-        }
-
-        return groups;
-      }, {})
-    );
-
-    groupedMainMoves.forEach(move => {
-      move.generations.sort((a, b) => a - b);
-    });
-
-    groupedMainMoves.sort((a, b) =>
-      (a.name_ko || a.name_en).localeCompare(
-        b.name_ko || b.name_en,
-        "ko"
-      )
-    );
-
-    // 비어 있는 기술 카테고리도 화면에 표시
-    const moveSection = (title, items, render) => `
-      <section class="detail-section">
-        <h3>${esc(title)}</h3>
-        <div class="detail-list">
-          ${items?.length
-            ? items.map(render).join("")
-            : `<p class="muted">수집된 기술 데이터가 없습니다.</p>`
-          }
-        </div>
-      </section>
-    `;
-
+   
   detailContent.innerHTML = `<div class="detail-loading">정보를 불러오는 중입니다...</div>`;
 
   try {
