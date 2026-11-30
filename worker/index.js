@@ -707,8 +707,9 @@ return json({
   costumes: queries[5].results || [],
   transformations: queries[6].results || [],
   descriptions: queries[7].results || []
-}, 200, cors);)
-      if (path === "/api/admin/me" && request.method === "GET") {
+}, 200, cors);
+        
+      }  if (path === "/api/admin/me" && request.method === "GET") {
         return json({ authenticated: admin }, 200, cors);
       }
 
