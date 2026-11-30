@@ -24,6 +24,62 @@ function api(path, options = {}) {
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
+// 포켓몬 폼 이름 한글 변환
+function formNameKo(name) {
+  const names = {
+    "기본폼": "기본폼",
+    "Normal": "기본폼",
+    "Galarian": "가라르폼",
+    "Hisuian": "히스이폼",
+    "Altered": "어나더폼",
+    "Origin": "오리진폼",
+    "Therian": "영물폼",
+    "Incarnate": "화신폼",
+    "East_sea": "동쪽바다폼",
+    "West_sea": "서쪽바다폼",
+    "Overcast": "흐린 모습",
+    "Sunny": "쾌청한 모습",
+    "Dawn_wings": "새벽의 날개",
+    "Dusk_mane": "황혼의 갈기",
+    "Ice_rider": "백마 탄 모습",
+    "Shadow_rider": "흑마 탄 모습",
+    "Single_strike": "일격의 태세",
+    "Rapid_strike": "연격의 태세",
+    "Zen": "달마모드",
+    "White": "백색",
+    "Black": "흑색",
+        "Spring": "봄의 모습",
+    "Summer": "여름의 모습",
+    "Autumn": "가을의 모습",
+    "Winter": "겨울의 모습",
+    "Midday": "한낮의 모습",
+    "Midnight": "한밤중의 모습",
+    "Dusk": "황혼의 모습",
+    "Plant": "초목도롱",
+    "Sandy": "모래땅도롱",
+    "Trash": "슈레도롱",
+    "Blue": "파란색",
+    "Red": "빨간색",
+    "Yellow": "노란색",
+    "Green": "초록색",
+    "Orange": "주황색",
+    "Female": "암컷",
+    "Male": "수컷",
+    "Wash": "워시로토무",
+    "Heat": "히트로토무",
+    "Frost": "프로스트로토무",
+    "Fan": "스핀로토무",
+    "Mow": "커트로토무",
+    "Pirouette": "스텝폼",
+    "Aria": "보이스폼",
+    "Confined": "봉인폼",
+    "Unbound": "해방폼"
+
+  };
+
+return names[name] || (name ? `미번역: ${name.replaceAll("_", " ")}` : "기본폼");
+}
+
 function card(p) {
   const image = p.image_url
     ? `<img src="${esc(p.image_url)}" alt="${esc(p.korean_name)}" loading="lazy" onerror="this.remove()">`
@@ -48,7 +104,7 @@ function card(p) {
       </div>
       <h3>
         ${esc(p.korean_name)}
-        <small>${esc(p.form_name || "")}</small>
+      <small>${esc(formNameKo(p.form_name))}</small>
       </h3>
       <div class="tags">${types}</div>
     </article>
@@ -124,7 +180,7 @@ async function openPokemonDetail(id) {
 
   return section(title, items, group =>
     item(
-      `${group.form} 폼`,
+     `${formNameKo(group.form)}`,
       group.moves.map(m =>
         `${m.name_ko || m.name_en} (${m.move_type || "-"}, 위력 ${m.power ?? "-"}, 에너지 ${m.energy ?? "-"})${m.is_legacy ? " · 레거시" : ""}`
       ).join(" / ")
@@ -223,12 +279,13 @@ ${section("본가 기술",
     );
   }
 )}
-      ${section("폼", data.forms,
-        f => item(
-          f.form_name || f.form_name_en,
-          `${f.region || "-"} · ${[f.type1, f.type2].filter(Boolean).join(" / ")}`
-        )
-      )}
+    ${section("폼", data.forms,
+  f => item(
+    formNameKo(f.form_name || f.form_name_en),
+    `${f.region || "-"} · ${[f.type1, f.type2].filter(Boolean).join(" / ")}`
+  )
+)}
+
 
       ${section("코스튬", data.costumes,
         c => item(
