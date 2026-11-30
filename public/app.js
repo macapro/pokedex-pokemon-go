@@ -34,6 +34,8 @@ function formNameKo(name) {
     "terastal": "테라스탈",
   "ancient_paradox": "패러독스(과거)",
 "future_paradox": "패러독스(미래)",
+    "패러독스(과거)": "패러독스(과거)",
+"패러독스(미래)": "패러독스(미래)",
 "paradox_past": "패러독스(과거)",
 "paradox_future": "패러독스(미래)",
     "dynamax": "다이맥스",
