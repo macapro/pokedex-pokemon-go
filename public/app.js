@@ -100,6 +100,38 @@ async function openPokemonDetail(id) {
         <small>${esc(description || "-")}</small>
       </div>
     `;
+    const goMoveSection = (title, slot) => {
+  const groups = new Map();
+
+  (data.go_moves || [])
+    .filter(m => m.move_slot === slot)
+    .forEach(m => {
+      const form = m.form_name || "기본폼";
+
+      if (!groups.has(form)) {
+        groups.set(form, []);
+      }
+
+      groups.get(form).push(m);
+    });
+
+  const items = [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "ko"))
+    .map(([form, moves]) => ({
+      form,
+      moves
+    }));
+
+  return section(title, items, group =>
+    item(
+      `${group.form} 폼`,
+      group.moves.map(m =>
+        `${m.name_ko || m.name_en} (${m.move_type || "-"}, 위력 ${m.power ?? "-"}, 에너지 ${m.energy ?? "-"})${m.is_legacy ? " · 레거시" : ""}`
+      ).join(" / ")
+    )
+  );
+};
+
 
     detailContent.innerHTML = `
       <div class="detail-hero">
@@ -137,31 +169,10 @@ async function openPokemonDetail(id) {
         </section>
       ` : ""}
 
-  ${section("포켓몬 GO 기술 - 노말 기술",
-  (data.go_moves || [])
-    .filter(m => m.move_slot === "노말")
-    .sort((a, b) =>
-      (a.form_name || "").localeCompare(b.form_name || "") ||
-      (a.name_ko || a.name_en).localeCompare(b.name_ko || b.name_en, "ko")
-    ),
-  m => item(
-    `${m.name_ko || m.name_en} · ${m.form_name || "기본폼"}`,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}${m.is_legacy ? " · 레거시" : ""}`
-  )
-)}
+${goMoveSection("포켓몬 GO 기술 - 노말 기술", "노말")}
 
-${section("포켓몬 GO 기술 - 스페셜 기술",
-  (data.go_moves || [])
-    .filter(m => m.move_slot === "스페셜")
-    .sort((a, b) =>
-      (a.form_name || "").localeCompare(b.form_name || "") ||
-      (a.name_ko || a.name_en).localeCompare(b.name_ko || b.name_en, "ko")
-    ),
-  m => item(
-    `${m.name_ko || m.name_en} · ${m.form_name || "기본폼"}`,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}${m.is_legacy ? " · 레거시" : ""}`
-  )
-)}
+${goMoveSection("포켓몬 GO 기술 - 스페셜 기술", "스페셜")}
+
 
 
 ${section("포켓몬 GO 레이드 추천 기술 - 노말 기술",
