@@ -1178,10 +1178,11 @@ await saveImportProgress(
     ])
   );
 
-  const statements = [];
-  const failed = [];
-  const missingMoves = new Set();
-  let linked = 0;
+ const statements = [];
+const failed = [];
+const skipped = [];
+const missingMoves = new Set();
+let linked = 0;
 
   for (const p of pokemonResult.results || []) {
     const sourcePokemon = sourceData.find(item =>
@@ -1189,13 +1190,13 @@ await saveImportProgress(
       (!item.form || item.form === "Normal")
     );
 
-    if (!sourcePokemon) {
-      failed.push({
-        pokemon: p.english_name,
-        error: "PoGoAPI에서 기본폼 데이터를 찾지 못했습니다."
-      });
-      continue;
-    }
+  if (!sourcePokemon) {
+  skipped.push({
+    pokemon: p.english_name,
+    error: "PoGoAPI에서 기본폼 데이터를 찾지 못했습니다."
+  });
+  continue;
+}
 
  const moveGroups = [
   {
@@ -1275,9 +1276,10 @@ await saveImportProgress(
     fetched_pokemon: processed,
     linked_pokemon: linked,
     changes,
-    missing_moves: [...missingMoves],
-    failed,
-    next_offset: offset + processed
+ missing_moves: [...missingMoves],
+skipped,
+failed,
+next_offset: offset + processed
   }, 200, cors);
 }
 
@@ -2283,14 +2285,6 @@ if (existingForm) {
         }
 
         
-
-
-
-
-
-
-
-
         if (path === "/api/admin/pokemon" && request.method === "GET") {
           const result = await env.DB.prepare("SELECT * FROM pokemon ORDER BY national_number, sort_order, id").all();
           return json({ items: result.results || [] }, 200, cors);
