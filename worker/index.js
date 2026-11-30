@@ -1132,7 +1132,130 @@ await saveImportProgress(
 }
 
 
-                // 포켓몬 GO 능력치 조회
+       // 포켓몬 GO 전체 기술 자동 수집
+if (
+  path === "/api/admin/import/go-moves" &&
+  request.method === "POST"
+) {
+  const endpoints = [
+    {
+      url: "https://pogoapi.net/api/v1/fast_moves.json",
+      category: "노말기술"
+    },
+    {
+      url: "https://pogoapi.net/api/v1/charged_moves.json",
+      category: "스페셜기술"
+    }
+  ];
+
+  const typeMap = {
+    Normal: "노말",
+    Fire: "불꽃",
+    Water: "물",
+    Electric: "전기",
+    Grass: "풀",
+    Ice: "얼음",
+    Fighting: "격투",
+    Poison: "독",
+    Ground: "땅",
+    Flying: "비행",
+    Psychic: "에스퍼",
+    Bug: "벌레",
+    Rock: "바위",
+    Ghost: "고스트",
+    Dragon: "드래곤",
+    Dark: "악",
+    Steel: "강철",
+    Fairy: "페어리"
+  };
+
+  const imported = [];
+
+  for (const endpoint of endpoints) {
+    const response = await fetch(endpoint.url);
+
+    if (!response.ok) {
+      throw new Error(
+        `GO 기술 수집 실패: ${endpoint.category}`
+      );
+    }
+
+    const moves = await response.json();
+
+    if (!Array.isArray(moves)) {
+      throw new Error("GO 기술 데이터 형식이 올바르지 않습니다.");
+    }
+
+    for (const move of moves) {
+      if (!move.name) continue;
+
+      imported.push({
+        name_ko: move.name,
+        name_en: move.name,
+        move_type: typeMap[move.type] || move.type || "",
+        category: endpoint.category,
+        power: move.power == null ? null : Number(move.power),
+        energy: move.energy_delta == null
+          ? null : Number(move.energy_delta)
+      });
+    }
+  }
+
+  let inserted = 0;
+
+  for (let i = 0; i < imported.length; i += 50) {
+    const statements = imported
+      .slice(i, i + 50)
+      .map(move =>
+        env.DB.prepare(`
+          INSERT INTO pokemon_go_moves
+          (
+            name_ko,
+            name_en,
+            move_type,
+            category,
+            power,
+            energy
+          )
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(name_en, category) DO UPDATE SET
+            name_ko = excluded.name_ko,
+            move_type = excluded.move_type,
+            power = excluded.power,
+            energy = excluded.energy
+        `).bind(
+          move.name_ko,
+          move.name_en,
+          move.move_type,
+          move.category,
+          move.power,
+          move.energy
+        )
+      );
+
+    const results = await env.DB.batch(statements);
+
+    inserted += results.reduce(
+      (sum, result) =>
+        sum + (result.meta?.changes || 0),
+      0
+    );
+  }
+
+  return json({
+    ok: true,
+    fetched: imported.length,
+    changes: inserted,
+    normal_moves: imported.filter(
+      m => m.category === "노말기술"
+    ).length,
+    charged_moves: imported.filter(
+      m => m.category === "스페셜기술"
+    ).length
+  }, 200, cors);
+}
+         
+        // 포켓몬 GO 능력치 조회
         if (path === "/api/admin/go-stats" && request.method === "GET") {
           const result = await env.DB.prepare(`
             SELECT s.*, p.korean_name, p.national_number
