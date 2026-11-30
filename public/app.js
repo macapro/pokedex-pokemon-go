@@ -346,30 +346,38 @@ ${section("레이드 추천 스페셜기술",
   )
 )}
 ${(() => {
-  const generations = [...new Set(
-    (data.main_moves || [])
-      .map(m => m.generation)
-      .filter(Boolean)
-  )].sort((a, b) => a - b);
+  const moveMap = new Map();
 
-  return generations.map(gen => {
-    const moves = [...new Map(
-      (data.main_moves || [])
-        .filter(m => m.generation === gen)
-        .map(m => [m.name_ko || m.name_en, m])
-    ).values()].sort((a, b) =>
-      (a.name_ko || a.name_en).localeCompare(
-        b.name_ko || b.name_en,
-        "ko"
-      )
-    );
+  (data.main_moves || []).forEach(m => {
+    const name = m.name_ko || m.name_en;
+    if (!name) return;
 
-    return section(
-      `${gen}세대 본가 기술`,
-      moves,
-      m => item(m.name_ko || m.name_en, "")
-    );
-  }).join("");
+    if (!moveMap.has(name)) {
+      moveMap.set(name, {
+        name,
+        generations: new Set()
+      });
+    }
+
+    if (m.generation) {
+      moveMap.get(name).generations.add(m.generation);
+    }
+  });
+
+  const moves = [...moveMap.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, "ko")
+  );
+
+  return section(
+    "본가 기술",
+    moves,
+    m => item(
+      m.name,
+      `(${[...m.generations]
+        .sort((a, b) => a - b)
+        .join(", ")}세대)`
+    )
+  );
 })()}
     ${section("폼", data.forms,
   f => item(
