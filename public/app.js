@@ -270,10 +270,12 @@ async function openPokemonDetail(id) {
         <strong>${esc(title)}</strong>
         <small>${esc(description || "-")}</small>
       </div>
-    `;
-    const goMoveSection = (title, slot) => {
-  const moves = (data.go_moves || [])
-    .filter(m => m.move_slot === slot);
+    `;const goMoveSection = (title, slot) => {
+  const moves = [...new Map(
+    (data.go_moves || [])
+      .filter(m => m.move_slot === slot)
+      .map(m => [m.name_ko || m.name_en, m])
+  ).values()];
 
   return section(title, moves, m =>
     item(
@@ -282,9 +284,6 @@ async function openPokemonDetail(id) {
     )
   );
 };
-
-
-
     detailContent.innerHTML = `
       <div class="detail-hero">
         ${image}
