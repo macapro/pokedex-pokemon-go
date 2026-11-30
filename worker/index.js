@@ -668,16 +668,24 @@ env.DB.prepare(`
     m.name_ko
 `).bind(pokemonId).all(),
 
-  // 2. 포켓몬 GO 레이드 추천 기술
+   // 2. 포켓몬 GO 레이드 추천 기술
   env.DB.prepare(`
-    SELECT r.*, m.name_ko, m.name_en, m.move_type,
-           m.category, m.power, m.energy
+    SELECT
+      r.*,
+      m.name_ko,
+      m.name_en,
+      m.move_type,
+      m.category,
+      m.power,
+      m.energy
     FROM pokemon_go_recommendations r
     JOIN pokemon_go_moves m ON m.id = r.move_id
     WHERE r.pokemon_id = ?
-    ORDER BY r.recommendation_order
+      AND r.battle_mode = 'raid'
+    ORDER BY
+      r.move_slot,
+      r.recommendation_order
   `).bind(pokemonId).all(),
-
   // 3. 본가 기술
   env.DB.prepare(`
     SELECT l.*, m.name_ko, m.name_en, m.move_type,
