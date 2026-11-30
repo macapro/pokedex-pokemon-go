@@ -1185,75 +1185,87 @@ const missingMoves = new Set();
 let linked = 0;
 
   for (const p of pokemonResult.results || []) {
-    const sourcePokemon = sourceData.find(item =>
-      Number(item.pokemon_id) === Number(p.national_number) &&
-      (!item.form || item.form === "Normal")
-    );
+    const sourcePokemonList = sourceData.filter(item =>
+  Number(item.pokemon_id) === Number(p.national_number)
+);
 
-  if (!sourcePokemon) {
+if (sourcePokemonList.length === 0) {
   skipped.push({
     pokemon: p.english_name,
-    error: "PoGoAPI에서 기본폼 데이터를 찾지 못했습니다."
+    error: "PoGoAPI 데이터를 찾지 못했습니다."
   });
   continue;
 }
 
- const moveGroups = [
-  {
-    slot: "노말",
-    moves: [
-      ...(sourcePokemon.fast_moves || []),
-      ...(sourcePokemon.elite_fast_moves || [])
-    ],
-    elite: sourcePokemon.elite_fast_moves || []
-  },
-  {
-    slot: "스페셜",
-    moves: [
-      ...(sourcePokemon.charged_moves || []),
-      ...(sourcePokemon.elite_charged_moves || [])
-    ],
-    elite: sourcePokemon.elite_charged_moves || []
-  }
-];
+for (const sourcePokemon of sourcePokemonList) {
+  const formName = sourcePokemon.form || "기본폼";
 
-    for (const group of moveGroups) {
-      for (const moveName of group.moves) {
-        const moveId = moveMap.get(
-          String(moveName).trim().toLowerCase()
-        );
-
-        if (!moveId) {
-          missingMoves.add(moveName);
-          continue;
-        }
-
-        const isLegacy = group.elite.some(
-          name => String(name).trim().toLowerCase() ===
-                  String(moveName).trim().toLowerCase()
-        ) ? 1 : 0;
-
-        statements.push(
-          env.DB.prepare(`
-            INSERT INTO pokemon_go_learnsets
-            (pokemon_id, move_id, move_slot, is_legacy, source)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(pokemon_id, move_id) DO UPDATE SET
-              move_slot = excluded.move_slot,
-              is_legacy = excluded.is_legacy,
-              source = excluded.source
-          `).bind(
-            p.id,
-            moveId,
-            group.slot,
-            isLegacy,
-            "PoGoAPI"
-          )
-        );
-      }
+  const moveGroups = [
+    {
+      slot: "노말",
+      moves: [
+        ...(sourcePokemon.fast_moves || []),
+        ...(sourcePokemon.elite_fast_moves || [])
+      ],
+      elite: sourcePokemon.elite_fast_moves || []
+    },
+    {
+      slot: "스페셜",
+      moves: [
+        ...(sourcePokemon.charged_moves || []),
+        ...(sourcePokemon.elite_charged_moves || [])
+      ],
+      elite: sourcePokemon.elite_charged_moves || []
     }
+  ];
 
-    linked++;
+  for (const group of moveGroups) {
+    for (const moveName of group.moves) {
+      const moveId = moveMap.get(
+        String(moveName).trim().toLowerCase()
+      );
+
+      if (!moveId) {
+        missingMoves.add(moveName);
+        continue;
+      }
+
+      const isLegacy = group.elite.some(
+        name => String(name).trim().toLowerCase() ===
+                String(moveName).trim().toLowerCase()
+      ) ? 1 : 0;
+
+      statements.push(
+        env.DB.prepare(`
+          INSERT INTO pokemon_go_learnsets
+          (
+            pokemon_id,
+            move_id,
+            form_name,
+            move_slot,
+            is_legacy,
+            source
+          )
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(pokemon_id, move_id, form_name)
+          DO UPDATE SET
+            move_slot = excluded.move_slot,
+            is_legacy = excluded.is_legacy,
+            source = excluded.source
+        `).bind(
+          p.id,
+          moveId,
+          formName,
+          group.slot,
+          isLegacy,
+          "PoGoAPI"
+        )
+      );
+    }
+  }
+}
+
+linked++;
   }
 
   let changes = 0;
