@@ -631,52 +631,83 @@ sql += " ORDER BY national_number, sort_order, id";
           return json({ error: "포켓몬을 찾을 수 없습니다." }, 404, cors);
         }
 
-        const queries = await Promise.all([
-          env.DB.prepare("SELECT * FROM pokemon_go_stats WHERE pokemon_id = ?")
-            .bind(pokemonId).all(),
+const queries = await Promise.all([
+  // 0. 포켓몬 GO 능력치
+  env.DB.prepare(`
+    SELECT *
+    FROM pokemon_go_stats
+    WHERE pokemon_id = ?
+  `).bind(pokemonId).all(),
 
-          env.DB.prepare(`
-            SELECT r.*, m.name_ko, m.name_en, m.move_type,
-                   m.category, m.power, m.energy
-            FROM pokemon_go_recommendations r
-            JOIN pokemon_go_moves m ON m.id = r.move_id
-            WHERE r.pokemon_id = ?
-            ORDER BY r.recommendation_order
-          `).bind(pokemonId).all(),
+  // 1. 포켓몬 GO 전체 기술
+  env.DB.prepare(`
+    SELECT m.*
+    FROM pokemon_go_learnsets l
+    JOIN pokemon_go_moves m ON m.id = l.move_id
+    WHERE l.pokemon_id = ?
+    ORDER BY m.category, m.name_ko
+  `).bind(pokemonId).all(),
 
-          env.DB.prepare(`
-            SELECT l.*, m.name_ko, m.name_en, m.move_type, m.category, m.power
-            FROM pokemon_main_moves l
-            JOIN main_series_moves m ON m.id = l.move_id
-            WHERE l.pokemon_id = ?
-            ORDER BY l.generation, l.level
-          `).bind(pokemonId).all(),
+  // 2. 포켓몬 GO 레이드 추천 기술
+  env.DB.prepare(`
+    SELECT r.*, m.name_ko, m.name_en, m.move_type,
+           m.category, m.power, m.energy
+    FROM pokemon_go_recommendations r
+    JOIN pokemon_go_moves m ON m.id = r.move_id
+    WHERE r.pokemon_id = ?
+    ORDER BY r.recommendation_order
+  `).bind(pokemonId).all(),
 
-          env.DB.prepare("SELECT * FROM pokemon_forms WHERE pokemon_id = ? AND is_published = 1")
-            .bind(pokemonId).all(),
+  // 3. 본가 기술
+  env.DB.prepare(`
+    SELECT l.*, m.name_ko, m.name_en, m.move_type,
+           m.category, m.power
+    FROM pokemon_main_moves l
+    JOIN main_series_moves m ON m.id = l.move_id
+    WHERE l.pokemon_id = ?
+    ORDER BY l.generation, l.level
+  `).bind(pokemonId).all(),
 
-          env.DB.prepare("SELECT * FROM pokemon_costumes WHERE pokemon_id = ? AND is_published = 1")
-            .bind(pokemonId).all(),
+  // 4. 폼
+  env.DB.prepare(`
+    SELECT *
+    FROM pokemon_forms
+    WHERE pokemon_id = ? AND is_published = 1
+  `).bind(pokemonId).all(),
 
-          env.DB.prepare("SELECT * FROM pokemon_transformations WHERE pokemon_id = ? AND is_published = 1")
-            .bind(pokemonId).all(),
+  // 5. 코스튬
+  env.DB.prepare(`
+    SELECT *
+    FROM pokemon_costumes
+    WHERE pokemon_id = ? AND is_published = 1
+  `).bind(pokemonId).all(),
 
-          env.DB.prepare("SELECT * FROM pokemon_descriptions WHERE pokemon_id = ?")
-            .bind(pokemonId).all()
-        ]);
+  // 6. 변신
+  env.DB.prepare(`
+    SELECT *
+    FROM pokemon_transformations
+    WHERE pokemon_id = ? AND is_published = 1
+  `).bind(pokemonId).all(),
 
-        return json({
-          pokemon,
-          go_stats: queries[0].results || [],
-          go_recommendations: queries[1].results || [],
-          main_moves: queries[2].results || [],
-          forms: queries[3].results || [],
-          costumes: queries[4].results || [],
-          transformations: queries[5].results || [],
-          descriptions: queries[6].results || []
-        }, 200, cors);
-      }
+  // 7. 게임별 설명
+  env.DB.prepare(`
+    SELECT *
+    FROM pokemon_descriptions
+    WHERE pokemon_id = ?
+  `).bind(pokemonId).all()
+]);
 
+return json({
+  pokemon,
+  go_stats: queries[0].results || [],
+  go_moves: queries[1].results || [],
+  go_recommendations: queries[2].results || [],
+  main_moves: queries[3].results || [],
+  forms: queries[4].results || [],
+  costumes: queries[5].results || [],
+  transformations: queries[6].results || [],
+  descriptions: queries[7].results || []
+}, 200, cors);
       if (path === "/api/admin/me" && request.method === "GET") {
         return json({ authenticated: admin }, 200, cors);
       }
