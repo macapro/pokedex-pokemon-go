@@ -272,36 +272,17 @@ async function openPokemonDetail(id) {
       </div>
     `;
     const goMoveSection = (title, slot) => {
-  const groups = new Map();
+  const moves = (data.go_moves || [])
+    .filter(m => m.move_slot === slot);
 
-  (data.go_moves || [])
-    .filter(m => m.move_slot === slot)
-    .forEach(m => {
-      const form = m.form_name || "기본폼";
-
-      if (!groups.has(form)) {
-        groups.set(form, []);
-      }
-
-      groups.get(form).push(m);
-    });
-
-  const items = [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b, "ko"))
-    .map(([form, moves]) => ({
-      form,
-      moves
-    }));
-
-  return section(title, items, group =>
+  return section(title, moves, m =>
     item(
-     `${formNameKo(group.form)}`,
-      group.moves.map(m =>
-        `${m.name_ko || m.name_en} (${m.move_type || "-"}, 위력 ${m.power ?? "-"}, 에너지 ${m.energy ?? "-"})${m.is_legacy ? " · 레거시" : ""}`
-      ).join(" / ")
+      m.name_ko || m.name_en,
+      `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}${m.is_legacy ? " · 레거시" : ""}`
     )
   );
 };
+
 
 
     detailContent.innerHTML = `
@@ -339,12 +320,9 @@ async function openPokemonDetail(id) {
           </div>
         </section>
       ` : ""}
+${goMoveSection("노말기술", "노말")}
 
-${goMoveSection("포켓몬 GO 기술 - 노말 기술", "노말")}
-
-${goMoveSection("포켓몬 GO 기술 - 스페셜 기술", "스페셜")}
-
-
+${goMoveSection("스페셜기술", "스페셜")}
 
 ${section("포켓몬 GO 레이드 추천 기술 - 노말 기술",
   (data.go_recommendations || []).filter(m =>
