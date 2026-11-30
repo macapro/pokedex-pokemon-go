@@ -197,29 +197,64 @@
     <div id="goChargedMoveList" class="move-admin-list"></div>
   </div>
 </section>
-
-
 <!-- 레이드 추천 기술 -->
 <section class="admin-section move-editor-section">
-  <h3>포켓몬 GO 레이드 추천 기술</h3>
+  <h3>포켓몬 GO 레이드 추천 기술 관리</h3>
 
-  <div class="move-admin-group">
-    <h4>노말 기술 추천</h4>
-    <div class="move-add-row">
-      <input id="raidFastMoveInput" placeholder="추천 노말 기술 이름">
-      <button type="button" id="raidFastMoveAdd">추천 추가</button>
-    </div>
-    <div id="raidFastMoveList" class="move-admin-list"></div>
+  <input type="hidden" id="raidRecommendationEditId">
+
+  <div class="form-grid">
+    <label>
+      포켓몬
+      <select id="raidPokemonSelect">
+        <option value="">포켓몬 선택</option>
+      </select>
+    </label>
+
+    <label>
+      배틀 모드
+      <select id="raidBattleMode">
+        <option value="레이드">레이드</option>
+      </select>
+    </label>
+
+    <label>
+      추천 기술 구분
+      <select id="raidMoveSlot">
+        <option value="FAST">노말 기술</option>
+        <option value="CHARGED">스페셜 기술</option>
+      </select>
+    </label>
+
+    <label>
+      추천 기술
+      <select id="raidMoveSelect">
+        <option value="">기술 선택</option>
+      </select>
+    </label>
+
+    <label>
+      추천 순서
+      <input id="raidRecommendationOrder" type="number" min="1" value="1">
+    </label>
+
+    <label>
+      출처
+      <input id="raidRecommendationSource" placeholder="예: 직접 입력">
+    </label>
+  </div>
+
+  <div class="move-add-row">
+    <button type="button" id="raidRecommendationSave">추천 기술 등록</button>
+    <button type="button" id="raidRecommendationCancel" class="outline">입력 초기화</button>
   </div>
 
   <div class="move-admin-group">
-    <h4>스페셜 기술 추천</h4>
-    <div class="move-add-row">
-      <input id="raidChargedMoveInput" placeholder="추천 스페셜 기술 이름">
-      <button type="button" id="raidChargedMoveAdd">추천 추가</button>
-    </div>
-    <div id="raidChargedMoveList" class="move-admin-list"></div>
+    <h4>등록된 레이드 추천 기술</h4>
+    <div id="raidRecommendationList" class="move-admin-list"></div>
   </div>
+</section>
+
 </section>
 
 <!-- 본가 기술 -->
