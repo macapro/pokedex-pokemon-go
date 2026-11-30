@@ -122,26 +122,89 @@
 
 <!-- 포켓몬 GO 전체 기술 -->
 <section class="admin-section move-editor-section">
-  <h3>포켓몬 GO 기술</h3>
+  <h3>포켓몬 GO 기술 관리</h3>
+
+  <input type="hidden" id="goMoveEditId">
+
+  <div class="form-grid">
+    <label>
+      기술 구분
+      <select id="goMoveSlot">
+        <option value="노말">노말 기술</option>
+        <option value="스페셜">스페셜 기술</option>
+      </select>
+    </label>
+
+    <label>
+      한글 기술명
+      <input id="goMoveNameKo" placeholder="예: 전광석화">
+    </label>
+
+    <label>
+      영문 기술명
+      <input id="goMoveNameEn" placeholder="예: Quick Attack">
+    </label>
+
+    <label>
+      기술 타입
+      <select id="goMoveType">
+        <option value="">타입 선택</option>
+        <option>노말</option>
+        <option>불꽃</option>
+        <option>물</option>
+        <option>전기</option>
+        <option>풀</option>
+        <option>얼음</option>
+        <option>격투</option>
+        <option>독</option>
+        <option>땅</option>
+        <option>비행</option>
+        <option>에스퍼</option>
+        <option>벌레</option>
+        <option>바위</option>
+        <option>고스트</option>
+        <option>드래곤</option>
+        <option>악</option>
+        <option>강철</option>
+        <option>페어리</option>
+      </select>
+    </label>
+
+    <label>
+      기술 분류
+      <select id="goMoveCategory">
+        <option value="노말">노말</option>
+        <option value="스페셜">스페셜</option>
+      </select>
+    </label>
+
+    <label>
+      위력
+      <input id="goMovePower" type="number" min="0" placeholder="위력">
+    </label>
+
+    <label>
+      에너지
+      <input id="goMoveEnergy" type="number" min="0" placeholder="에너지">
+    </label>
+  </div>
+
+  <div class="move-add-row">
+    <button type="button" id="goMoveSave">기술 등록</button>
+    <button type="button" id="goMoveCancel" class="outline">입력 초기화</button>
+  </div>
 
   <div class="move-admin-group">
-    <h4>노말 기술</h4>
-    <div class="move-add-row">
-      <input id="goFastMoveInput" placeholder="노말 기술 이름">
-      <button type="button" id="goFastMoveAdd">기술 추가</button>
-    </div>
+    <h4>노말 기술 목록</h4>
     <div id="goFastMoveList" class="move-admin-list"></div>
   </div>
 
   <div class="move-admin-group">
-    <h4>스페셜 기술</h4>
-    <div class="move-add-row">
-      <input id="goChargedMoveInput" placeholder="스페셜 기술 이름">
-      <button type="button" id="goChargedMoveAdd">기술 추가</button>
-    </div>
+    <h4>스페셜 기술 목록</h4>
     <div id="goChargedMoveList" class="move-admin-list"></div>
   </div>
 </section>
+
 
 <!-- 레이드 추천 기술 -->
 <section class="admin-section move-editor-section">
