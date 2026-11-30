@@ -185,6 +185,7 @@ function formNameKo(name) {
 
 return names[name] || (name ? `미번역: ${name.replaceAll("_", " ")}` : "기본폼");
 }
+window.formNameKo = formNameKo;
 
 function card(p) {
   const image = p.image_url
