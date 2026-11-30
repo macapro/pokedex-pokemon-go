@@ -185,25 +185,32 @@ async function openPokemonDetail(id) {
         </section>
       ` : ""}
 
-   ${section("포켓몬 GO 기술 - 노말 기술",
-  (data.go_moves || []).filter(m =>
-    m.category === "GO_FAST"
-  ),
+  ${section("포켓몬 GO 기술 - 노말 기술",
+  (data.go_moves || [])
+    .filter(m => m.move_slot === "노말")
+    .sort((a, b) =>
+      (a.form_name || "").localeCompare(b.form_name || "") ||
+      (a.name_ko || a.name_en).localeCompare(b.name_ko || b.name_en, "ko")
+    ),
   m => item(
-    m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
+    `${m.name_ko || m.name_en} · ${m.form_name || "기본폼"}`,
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}${m.is_legacy ? " · 레거시" : ""}`
   )
 )}
 
 ${section("포켓몬 GO 기술 - 스페셜 기술",
-  (data.go_moves || []).filter(m =>
-    m.category === "GO_CHARGED"
-  ),
+  (data.go_moves || [])
+    .filter(m => m.move_slot === "스페셜")
+    .sort((a, b) =>
+      (a.form_name || "").localeCompare(b.form_name || "") ||
+      (a.name_ko || a.name_en).localeCompare(b.name_ko || b.name_en, "ko")
+    ),
   m => item(
-    m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
+    `${m.name_ko || m.name_en} · ${m.form_name || "기본폼"}`,
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}${m.is_legacy ? " · 레거시" : ""}`
   )
 )}
+
 
 ${section("포켓몬 GO 레이드 추천 기술 - 노말 기술",
   (data.go_recommendations || []).filter(m =>
