@@ -1359,7 +1359,13 @@ if (
     Steel: "강철",
     Fairy: "페어리"
   };
-
+const moveNameKo = {
+  "Tackle": "몸통박치기",
+  "Vine Whip": "덩굴채찍",
+  "Power Whip": "파워휩",
+  "Seed Bomb": "씨폭탄",
+  "Sludge Bomb": "오물폭탄"
+};
   const imported = [];
 
   for (const endpoint of endpoints) {
@@ -1379,9 +1385,8 @@ if (
 
     for (const move of moves) {
       if (!move.name) continue;
-
       imported.push({
-        name_ko: move.name,
+        name_ko: moveNameKo[move.name] || move.name,
         name_en: move.name,
         move_type: typeMap[move.type] || move.type || "",
         category: endpoint.category,
