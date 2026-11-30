@@ -1197,18 +1197,24 @@ await saveImportProgress(
       continue;
     }
 
-    const moveGroups = [
-      {
-        slot: "노말",
-        moves: sourcePokemon.fast_moves || [],
-        elite: sourcePokemon.elite_fast_moves || []
-      },
-      {
-        slot: "스페셜",
-        moves: sourcePokemon.charged_moves || [],
-        elite: sourcePokemon.elite_charged_moves || []
-      }
-    ];
+ const moveGroups = [
+  {
+    slot: "노말",
+    moves: [
+      ...(sourcePokemon.fast_moves || []),
+      ...(sourcePokemon.elite_fast_moves || [])
+    ],
+    elite: sourcePokemon.elite_fast_moves || []
+  },
+  {
+    slot: "스페셜",
+    moves: [
+      ...(sourcePokemon.charged_moves || []),
+      ...(sourcePokemon.elite_charged_moves || [])
+    ],
+    elite: sourcePokemon.elite_charged_moves || []
+  }
+];
 
     for (const group of moveGroups) {
       for (const moveName of group.moves) {
