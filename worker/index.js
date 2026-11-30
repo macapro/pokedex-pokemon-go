@@ -84,20 +84,34 @@ function validPokemon(body) {
   const number = Number(body.national_number);
   const name = cleanString(body.korean_name, 80);
   const slug = cleanString(body.slug, 100).toLowerCase();
-  if (!Number.isInteger(number) || number < 1 || number > 99999 || !name || !/^[a-z0-9-]+$/.test(slug)) return null;
+
+  if (
+    !Number.isInteger(number) ||
+    number < 1 ||
+    number > 99999 ||
+    !name ||
+    !/^[a-z0-9-]+$/.test(slug)
+  ) return null;
+
   return {
-    national_number: number, slug, korean_name: name,
+    national_number: number,
+    slug,
+    korean_name: name,
     english_name: cleanString(body.english_name, 100),
     form_name: cleanString(body.form_name, 100) || "기본폼",
     generation: body.generation ? Number(body.generation) : null,
     region: cleanString(body.region, 80),
     image_url: cleanString(body.image_url, 1000),
-    type1: cleanString(body.type1, 30), type2: cleanString(body.type2, 30),
+    type1: cleanString(body.type1, 30),
+    type2: cleanString(body.type2, 30),
     description: cleanString(body.description, 5000),
     is_published: body.is_published ? 1 : 0,
-    sort_order: Number(body.sort_order) || 0
+    sort_order: Number(body.sort_order) || 0,
+    rarity_category: cleanString(body.rarity_category, 30) || "일반",
+    trade_status: cleanString(body.trade_status, 30) || "미설정"
   };
 }
+
 // 포켓몬 전국도감 데이터 가져오기
 const TYPE_KO = {
   normal: "노말",
