@@ -1132,7 +1132,150 @@ await saveImportProgress(
 }
 
 
-       // 포켓몬 GO 전체 기술 자동 수집
+     if (path === "/api/admin/import/go-learnsets" && request.method === "POST") {
+  const body = await request.json().catch(() => ({}));
+  const offset = Number(body.offset ?? 0);
+  const limit = Number(body.limit ?? 5);
+
+  if (
+    !Number.isInteger(offset) || offset < 0 ||
+    !Number.isInteger(limit) || limit < 1 || limit > 5
+  ) {
+    return json({ error: "offset 또는 limit 값이 올바르지 않습니다." }, 400, cors);
+  }
+
+  const response = await fetch(
+    "https://pogoapi.net/api/v1/current_pokemon_moves.json"
+  );
+
+  if (!response.ok) {
+    throw new Error("PoGoAPI 포켓몬 기술 데이터를 가져오지 못했습니다.");
+  }
+
+  const sourceData = await response.json();
+
+  if (!Array.isArray(sourceData)) {
+    throw new Error("포켓몬 기술 데이터 형식이 올바르지 않습니다.");
+  }
+
+  const pokemonResult = await env.DB.prepare(`
+    SELECT id, national_number, korean_name, english_name
+    FROM pokemon
+    WHERE form_name = '기본폼'
+    ORDER BY national_number, id
+    LIMIT ? OFFSET ?
+  `).bind(limit, offset).all();
+
+  const moveResult = await env.DB.prepare(`
+    SELECT id, name_en
+    FROM pokemon_go_moves
+  `).all();
+
+  const moveMap = new Map(
+    (moveResult.results || []).map(m => [
+      String(m.name_en).trim().toLowerCase(),
+      m.id
+    ])
+  );
+
+  const statements = [];
+  const failed = [];
+  const missingMoves = new Set();
+  let linked = 0;
+
+  for (const p of pokemonResult.results || []) {
+    const sourcePokemon = sourceData.find(item =>
+      Number(item.pokemon_id) === Number(p.national_number) &&
+      (!item.form || item.form === "Normal")
+    );
+
+    if (!sourcePokemon) {
+      failed.push({
+        pokemon: p.english_name,
+        error: "PoGoAPI에서 기본폼 데이터를 찾지 못했습니다."
+      });
+      continue;
+    }
+
+    const moveGroups = [
+      {
+        slot: "노말",
+        moves: sourcePokemon.fast_moves || [],
+        elite: sourcePokemon.elite_fast_moves || []
+      },
+      {
+        slot: "스페셜",
+        moves: sourcePokemon.charged_moves || [],
+        elite: sourcePokemon.elite_charged_moves || []
+      }
+    ];
+
+    for (const group of moveGroups) {
+      for (const moveName of group.moves) {
+        const moveId = moveMap.get(
+          String(moveName).trim().toLowerCase()
+        );
+
+        if (!moveId) {
+          missingMoves.add(moveName);
+          continue;
+        }
+
+        const isLegacy = group.elite.some(
+          name => String(name).trim().toLowerCase() ===
+                  String(moveName).trim().toLowerCase()
+        ) ? 1 : 0;
+
+        statements.push(
+          env.DB.prepare(`
+            INSERT INTO pokemon_go_learnsets
+            (pokemon_id, move_id, move_slot, is_legacy, source)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(pokemon_id, move_id) DO UPDATE SET
+              move_slot = excluded.move_slot,
+              is_legacy = excluded.is_legacy,
+              source = excluded.source
+          `).bind(
+            p.id,
+            moveId,
+            group.slot,
+            isLegacy,
+            "PoGoAPI"
+          )
+        );
+      }
+    }
+
+    linked++;
+  }
+
+  let changes = 0;
+
+  for (let i = 0; i < statements.length; i += 50) {
+    const result = await env.DB.batch(
+      statements.slice(i, i + 50)
+    );
+
+    changes += result.reduce(
+      (sum, item) => sum + (item.meta?.changes || 0),
+      0
+    );
+  }
+
+  const processed = pokemonResult.results?.length || 0;
+
+  return json({
+    ok: true,
+    fetched_pokemon: processed,
+    linked_pokemon: linked,
+    changes,
+    missing_moves: [...missingMoves],
+    failed,
+    next_offset: offset + processed
+  }, 200, cors);
+}
+
+        // 포켓몬 GO 전체 기술 자동 수집
 if (
   path === "/api/admin/import/go-moves" &&
   request.method === "POST"
