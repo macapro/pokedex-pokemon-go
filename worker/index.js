@@ -1377,13 +1377,12 @@ await saveImportProgress(
     throw new Error("포켓몬 기술 데이터 형식이 올바르지 않습니다.");
   }
 
-  const pokemonResult = await env.DB.prepare(`
-    SELECT id, national_number, korean_name, english_name
-    FROM pokemon
-    WHERE form_name = '기본폼'
-    ORDER BY national_number, id
-    LIMIT ? OFFSET ?
-  `).bind(limit, offset).all();
+const pokemonResult = await env.DB.prepare(`
+  SELECT id, national_number, korean_name, english_name, form_name
+  FROM pokemon
+  ORDER BY national_number, id
+  LIMIT ? OFFSET ?
+`).bind(limit, offset).all();
 
   const moveResult = await env.DB.prepare(`
     SELECT id, name_en
@@ -1417,7 +1416,16 @@ if (sourcePokemonList.length === 0) {
 }
 
 for (const sourcePokemon of sourcePokemonList) {
-const formName = formNameKo(sourcePokemon.form || "기본폼");
+const sourceForm = String(sourcePokemon.form || "").trim();
+const convertedForm = sourceForm
+  ? formNameKo(sourceForm)
+  : "";
+
+const formName =
+  p.form_name !== "기본폼" &&
+  (!sourceForm || convertedForm === "기본폼")
+    ? p.form_name
+    : (convertedForm || p.form_name || "기본폼");
 
   const moveGroups = [
     {
