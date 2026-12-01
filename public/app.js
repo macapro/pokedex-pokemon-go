@@ -475,6 +475,7 @@ async function loadAdmin() {
   adminItems = data.items;
   await loadGoMoves();
   await loadRaidRecommendations();
+  await loadGoLearnsets();
   $("adminList").innerHTML = adminItems.map(p => `<div class="admin-row"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong> <small>${esc(p.form_name)} · ${esc(p.rarity_category || "일반")} · 교환 ${esc(p.trade_status || "미설정")} · <span class="${p.is_published ? "status" : "status draft"}">${p.is_published ? "공개" : "초안"}</span></small></div><div><button class="outline" data-edit="${p.id}">수정</button><button class="outline" data-delete="${p.id}">삭제</button></div></div>`).join("") || `<p class="muted">등록된 데이터가 없습니다.</p>`;
   $("adminList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => fillForm(adminItems.find(p => p.id == b.dataset.edit)));
   $("adminList").querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
@@ -809,7 +810,143 @@ $("raidRecommendationCancel").addEventListener(
   "click",
   clearRaidRecommendationForm
 );
+// ==========================================
+// 포켓몬별 GO 습득 기술 관리
+// ==========================================
 
+let adminGoLearnsets = [];
+
+function loadGoLearnsetPokemonOptions() {
+  $("goLearnsetPokemon").innerHTML =
+    `<option value="">포켓몬 선택</option>` +
+    adminItems.map(pokemon => `
+      <option value="${pokemon.id}">
+        No.${String(pokemon.national_number).padStart(4, "0")}
+        ${esc(pokemon.korean_name)} · ${esc(pokemon.form_name || "기본폼")}
+      </option>
+    `).join("");
+}
+
+function loadGoLearnsetMoveOptions() {
+  const slot = $("goLearnsetSlot").value;
+  const category = slot === "노말기술" ? "노말" : "스페셜";
+
+  const moves = adminGoMoves.filter(move =>
+    move.category === category
+  );
+
+  $("goLearnsetMove").innerHTML =
+    `<option value="">기술 선택</option>` +
+    moves.map(move => `
+      <option value="${move.id}">
+        ${esc(move.name_ko)} (${esc(move.name_en || "-")})
+      </option>
+    `).join("");
+}
+
+async function loadGoLearnsets() {
+  loadGoLearnsetPokemonOptions();
+  loadGoLearnsetMoveOptions();
+
+  const pokemonId = $("goLearnsetPokemon").value;
+  const formName = $("goLearnsetForm").value.trim() || "기본폼";
+
+  if (!pokemonId) {
+    $("goLearnsetList").innerHTML =
+      `<p class="muted">포켓몬을 선택해 주세요.</p>`;
+    return;
+  }
+
+  const data = await api(
+    `/api/admin/go-learnsets?pokemon_id=${pokemonId}&form_name=${encodeURIComponent(formName)}`
+  );
+
+  adminGoLearnsets = data.items || [];
+
+  $("goLearnsetList").innerHTML =
+    adminGoLearnsets.map(item => `
+      <div class="admin-row">
+        <div>
+          <strong>${esc(item.move_name_ko || "기술 정보 없음")}</strong>
+          <small>
+            ${esc(item.move_slot)}
+            · ${item.is_legacy ? "레거시 기술" : "일반 기술"}
+          </small>
+        </div>
+        <button type="button" class="outline"
+          data-go-learnset-delete="${item.id}">삭제</button>
+      </div>
+    `).join("") ||
+    `<p class="muted">등록된 습득 기술이 없습니다.</p>`;
+
+  document.querySelectorAll("[data-go-learnset-delete]").forEach(button => {
+    button.onclick = async () => {
+      if (!confirm("이 습득 기술을 삭제할까요?")) return;
+
+      try {
+        await api(
+          `/api/admin/go-learnsets/${button.dataset.goLearnsetDelete}`,
+          { method: "DELETE" }
+        );
+
+        $("adminMessage").textContent = "습득 기술을 삭제했습니다.";
+        await loadGoLearnsets();
+      } catch (error) {
+        $("adminMessage").textContent = error.message;
+      }
+    };
+  });
+}
+
+// 포켓몬, 폼, 기술 구분 변경 시 목록 갱신
+$("goLearnsetPokemon").addEventListener(
+  "change",
+  loadGoLearnsets
+);
+
+$("goLearnsetForm").addEventListener(
+  "change",
+  loadGoLearnsets
+);
+
+$("goLearnsetSlot").addEventListener(
+  "change",
+  loadGoLearnsetMoveOptions
+);
+
+// 습득 기술 등록
+$("goLearnsetSave").addEventListener("click", async () => {
+  const learnset = {
+    pokemon_id: Number($("goLearnsetPokemon").value),
+    move_id: Number($("goLearnsetMove").value),
+    form_name: $("goLearnsetForm").value.trim() || "기본폼",
+    move_slot: $("goLearnsetSlot").value,
+    is_legacy: $("goLearnsetLegacy").checked ? 1 : 0
+  };
+
+  if (!learnset.pokemon_id || !learnset.move_id) {
+    $("adminMessage").textContent =
+      "포켓몬과 기술을 선택해 주세요.";
+    return;
+  }
+
+  try {
+    await api("/api/admin/go-learnsets", {
+      method: "POST",
+      body: JSON.stringify(learnset)
+    });
+
+    $("adminMessage").textContent =
+      "포켓몬 습득 기술을 등록했습니다.";
+
+    $("goLearnsetMove").value = "";
+    $("goLearnsetLegacy").checked = false;
+
+    await loadGoLearnsets();
+  } catch (error) {
+    $("adminMessage").textContent = error.message;
+  }
+});
 
 $("search").addEventListener("input", loadPublic);
 $("typeFilter").addEventListener("change", loadPublic);
