@@ -817,6 +817,8 @@ $("raidRecommendationCancel").addEventListener(
 let adminGoLearnsets = [];
 
 function loadGoLearnsetPokemonOptions() {
+  const selected = $("goLearnsetPokemon").value;
+
   $("goLearnsetPokemon").innerHTML =
     `<option value="">포켓몬 선택</option>` +
     adminItems.map(pokemon => `
@@ -825,6 +827,10 @@ function loadGoLearnsetPokemonOptions() {
         ${esc(pokemon.korean_name)} · ${esc(pokemon.form_name || "기본폼")}
       </option>
     `).join("");
+
+  if (adminItems.some(p => String(p.id) === selected)) {
+    $("goLearnsetPokemon").value = selected;
+  }
 }
 
 function loadGoLearnsetMoveOptions() {
