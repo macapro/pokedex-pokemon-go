@@ -56,3 +56,21 @@ CREATE TABLE IF NOT EXISTS evolutions (
   to_pokemon_id INTEGER NOT NULL REFERENCES pokemon(id) ON DELETE CASCADE,
   condition_text TEXT DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS pokemon_go_learnsets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pokemon_id INTEGER NOT NULL REFERENCES pokemon(id) ON DELETE CASCADE,
+  move_id INTEGER NOT NULL REFERENCES pokemon_go_moves(id) ON DELETE CASCADE,
+  form_name TEXT NOT NULL DEFAULT '기본폼',
+  move_slot TEXT NOT NULL,
+  is_legacy INTEGER NOT NULL DEFAULT 0,
+  source TEXT DEFAULT 'manual',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (pokemon_id, move_id, form_name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_go_learnsets_pokemon
+ON pokemon_go_learnsets(pokemon_id);
+
+CREATE INDEX IF NOT EXISTS idx_go_learnsets_move
+ON pokemon_go_learnsets(move_id);
