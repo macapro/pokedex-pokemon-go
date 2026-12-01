@@ -1446,8 +1446,19 @@ const formName =
     }
   ];
 
-  for (const group of moveGroups) {
-    for (const moveName of group.moves) {
+for (const group of moveGroups) {
+  for (const moveName of group.moves) {
+
+    // 패러독스 포켓몬의 잘못된 기본 기술 제외
+    if (
+      p.form_name.startsWith("패러독스") &&
+      !["코라이돈", "미라이돈"].includes(p.korean_name) &&
+      ["splash", "struggle"].includes(
+        String(moveName).trim().toLowerCase()
+      )
+    ) {
+      continue;
+    }
       const moveId = moveMap.get(
         String(moveName).trim().toLowerCase()
       );
