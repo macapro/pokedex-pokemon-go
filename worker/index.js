@@ -743,6 +743,174 @@ return json({
 
       if (path.startsWith("/api/admin/")) {
         if (!admin) return json({ error: "관리자 로그인이 필요합니다." }, 401, cors);
+        // 포켓몬별 GO 기술 목록 조회
+if (
+  path === "/api/admin/go-learnsets" &&
+  request.method === "GET"
+) {
+  const pokemonId = Number(url.searchParams.get("pokemon_id"));
+  const formName = url.searchParams.get("form_name");
+
+  let sql = `
+    SELECT
+      l.*,
+      p.korean_name,
+      p.national_number,
+      p.form_name AS pokemon_form,
+      m.name_ko,
+      m.name_en,
+      m.move_type,
+      m.category,
+      m.power,
+      m.energy
+    FROM pokemon_go_learnsets l
+    JOIN pokemon p ON p.id = l.pokemon_id
+    JOIN pokemon_go_moves m ON m.id = l.move_id
+    WHERE 1 = 1
+  `;
+
+  const args = [];
+
+  if (Number.isInteger(pokemonId) && pokemonId > 0) {
+    sql += " AND l.pokemon_id = ?";
+    args.push(pokemonId);
+  }
+
+  if (formName) {
+    sql += " AND l.form_name = ?";
+    args.push(formName);
+  }
+
+  sql += `
+    ORDER BY
+      p.national_number,
+      l.form_name,
+      l.move_slot,
+      m.name_ko
+  `;
+
+  const result = await env.DB.prepare(sql).bind(...args).all();
+
+  return json({
+    items: result.results || []
+  }, 200, cors);
+}
+
+// 포켓몬별 GO 기술 등록
+if (
+  path === "/api/admin/go-learnsets" &&
+  request.method === "POST"
+) {
+  const body = await request.json();
+
+  const pokemonId = Number(body.pokemon_id);
+  const moveId = Number(body.move_id);
+  const moveSlot = body.move_slot;
+  const formName = formNameKo(body.form_name || "기본폼");
+  const isLegacy = body.is_legacy ? 1 : 0;
+
+  if (
+    !Number.isInteger(pokemonId) ||
+    pokemonId < 1 ||
+    !Number.isInteger(moveId) ||
+    moveId < 1
+  ) {
+    return json({
+      error: "포켓몬 또는 기술 ID가 올바르지 않습니다."
+    }, 400, cors);
+  }
+
+  if (!["노말기술", "스페셜기술"].includes(moveSlot)) {
+    return json({
+      error: "기술 종류가 올바르지 않습니다."
+    }, 400, cors);
+  }
+
+  await env.DB.prepare(`
+    INSERT INTO pokemon_go_learnsets (
+      pokemon_id,
+      move_id,
+      form_name,
+      move_slot,
+      is_legacy,
+      source
+    )
+    VALUES (?, ?, ?, ?, ?, 'manual')
+    ON CONFLICT(pokemon_id, move_id, form_name)
+    DO UPDATE SET
+      move_slot = excluded.move_slot,
+      is_legacy = excluded.is_legacy,
+      source = 'manual',
+      updated_at = CURRENT_TIMESTAMP
+  `).bind(
+    pokemonId,
+    moveId,
+    formName,
+    moveSlot,
+    isLegacy
+  ).run();
+
+  return json({
+    ok: true,
+    message: "포켓몬 GO 기술을 등록했습니다."
+  }, 200, cors);
+}
+
+// 포켓몬별 GO 기술 수정
+const goLearnsetMatch = path.match(
+  /^\/api\/admin\/go-learnsets\/(\d+)$/
+);
+
+if (goLearnsetMatch && request.method === "PUT") {
+  const id = Number(goLearnsetMatch[1]);
+  const body = await request.json();
+
+  const moveSlot = body.move_slot;
+  const formName = formNameKo(body.form_name || "기본폼");
+  const isLegacy = body.is_legacy ? 1 : 0;
+
+  if (!["노말기술", "스페셜기술"].includes(moveSlot)) {
+    return json({
+      error: "기술 종류가 올바르지 않습니다."
+    }, 400, cors);
+  }
+
+  await env.DB.prepare(`
+    UPDATE pokemon_go_learnsets
+    SET
+      form_name = ?,
+      move_slot = ?,
+      is_legacy = ?,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).bind(
+    formName,
+    moveSlot,
+    isLegacy,
+    id
+  ).run();
+
+  return json({
+    ok: true,
+    message: "포켓몬 GO 기술을 수정했습니다."
+  }, 200, cors);
+}
+
+// 포켓몬별 GO 기술 삭제
+if (goLearnsetMatch && request.method === "DELETE") {
+  const id = Number(goLearnsetMatch[1]);
+
+  await env.DB.prepare(`
+    DELETE FROM pokemon_go_learnsets
+    WHERE id = ?
+  `).bind(id).run();
+
+  return json({
+    ok: true,
+    message: "포켓몬 GO 기술을 삭제했습니다."
+  }, 200, cors);
+}
+
         // 수집 진행 상태 조회
 if (
   request.method === "GET" &&
