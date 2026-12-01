@@ -1257,3 +1257,214 @@ if (mainImportEl.retry) {
 }
 
 mainImportRender();
+// ==========================================
+// 포켓몬 GO 기술 자동 수집
+// ==========================================
+
+const goLearnsetImportState = {
+  running: false,
+  paused: false,
+  offset: 0,
+  total: 1024,
+  changes: 0,
+  missingMoves: new Set(),
+  log: []
+};
+
+const goLearnsetImportEl = {
+  start: $("goLearnsetImportStart"),
+  pause: $("goLearnsetImportPause"),
+  resume: $("goLearnsetImportResume"),
+  status: $("goLearnsetImportStatus"),
+  progress: $("goLearnsetImportProgress"),
+  percent: $("goLearnsetImportPercent"),
+  log: $("goLearnsetImportLog")
+};
+
+function goLearnsetImportLog(message) {
+  const time = new Date().toLocaleTimeString();
+
+  goLearnsetImportState.log.unshift(
+    `[${time}] ${message}`
+  );
+
+  goLearnsetImportState.log =
+    goLearnsetImportState.log.slice(0, 100);
+
+  if (goLearnsetImportEl.log) {
+    goLearnsetImportEl.log.textContent =
+      goLearnsetImportState.log.join("\n");
+  }
+}
+
+function goLearnsetImportRender() {
+  const s = goLearnsetImportState;
+
+  if (goLearnsetImportEl.status) {
+    goLearnsetImportEl.status.textContent =
+      s.paused ? "일시정지" :
+      s.running ? `수집 중 (${s.offset}/${s.total})` :
+      s.offset >= s.total ? "수집 완료" : "대기 중";
+  }
+
+  if (goLearnsetImportEl.start) {
+    goLearnsetImportEl.start.disabled = s.running;
+  }
+
+  if (goLearnsetImportEl.pause) {
+    goLearnsetImportEl.pause.disabled =
+      !s.running || s.paused;
+  }
+
+  if (goLearnsetImportEl.resume) {
+    goLearnsetImportEl.resume.disabled =
+      !s.running || !s.paused;
+  }
+
+  const percent = Math.min(
+    100,
+    s.offset / s.total * 100
+  );
+
+  if (goLearnsetImportEl.progress) {
+    goLearnsetImportEl.progress.value = percent;
+  }
+
+  if (goLearnsetImportEl.percent) {
+    goLearnsetImportEl.percent.textContent =
+      `${Math.floor(percent)}%`;
+  }
+}
+
+const goLearnsetImportSleep = ms =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+async function goLearnsetImportWait() {
+  while (
+    goLearnsetImportState.paused &&
+    goLearnsetImportState.running
+  ) {
+    await goLearnsetImportSleep(200);
+  }
+
+  if (!goLearnsetImportState.running) {
+    throw new Error("수집이 중단되었습니다.");
+  }
+}
+
+async function goLearnsetImportRun() {
+  const s = goLearnsetImportState;
+
+  if (s.running) return;
+
+  s.running = true;
+  s.paused = false;
+  goLearnsetImportRender();
+
+  try {
+    while (s.running) {
+      await goLearnsetImportWait();
+
+      const result = await api(
+        "/api/admin/import/go-learnsets",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            offset: s.offset,
+            limit: 5
+          })
+        }
+      );
+
+      if (!result || result.ok !== true) {
+        throw new Error(
+          result?.error || "자동 수집 요청에 실패했습니다."
+        );
+      }
+
+      s.offset = result.next_offset;
+      s.changes += result.changes || 0;
+
+      (result.missing_moves || []).forEach(move => {
+        s.missingMoves.add(move);
+      });
+
+      goLearnsetImportLog(
+        `${result.fetched_pokemon}마리 처리 / 연결 ${result.linked_pokemon}마리 / 기술 ${result.changes}개 등록·갱신`
+      );
+
+      if (result.skipped?.length) {
+        result.skipped.forEach(item => {
+          goLearnsetImportLog(
+            `건너뜀: ${item.pokemon} / ${item.error}`
+          );
+        });
+      }
+
+      goLearnsetImportRender();
+
+      if (result.fetched_pokemon < 5) {
+        break;
+      }
+
+      await goLearnsetImportSleep(300);
+    }
+
+    if (s.running) {
+      goLearnsetImportLog(
+        `전체 수집 완료! 누적 기술 ${s.changes}개 등록·갱신`
+      );
+
+      if (s.missingMoves.size) {
+        goLearnsetImportLog(
+          `누락 기술 ${s.missingMoves.size}개: ${[...s.missingMoves].join(", ")}`
+        );
+      }
+    }
+  } catch (error) {
+    goLearnsetImportLog(
+      `수집 오류: ${error.message}`
+    );
+  } finally {
+    s.running = false;
+    s.paused = false;
+    goLearnsetImportRender();
+  }
+}
+
+// 전체 수집 시작
+if (goLearnsetImportEl.start) {
+  goLearnsetImportEl.start.addEventListener("click", () => {
+    const s = goLearnsetImportState;
+
+    if (s.running) return;
+
+    s.offset = 0;
+    s.changes = 0;
+    s.missingMoves.clear();
+    s.log = [];
+
+    goLearnsetImportLog("GO 기술 전체 자동 수집을 시작합니다.");
+    goLearnsetImportRun();
+  });
+}
+
+// 일시정지
+if (goLearnsetImportEl.pause) {
+  goLearnsetImportEl.pause.addEventListener("click", () => {
+    goLearnsetImportState.paused = true;
+    goLearnsetImportRender();
+    goLearnsetImportLog("수집을 일시정지했습니다.");
+  });
+}
+
+// 재개
+if (goLearnsetImportEl.resume) {
+  goLearnsetImportEl.resume.addEventListener("click", () => {
+    goLearnsetImportState.paused = false;
+    goLearnsetImportRender();
+    goLearnsetImportLog("수집을 재개합니다.");
+  });
+}
+
+goLearnsetImportRender();
