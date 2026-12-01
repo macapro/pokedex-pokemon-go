@@ -548,7 +548,6 @@ async function loadGoMoves() {
       $("goMoveNameKo").value = move.name_ko || "";
       $("goMoveNameEn").value = move.name_en || "";
       $("goMoveType").value = move.move_type || "";
-      $("goMoveCategory").value = move.category || "노말";
       $("goMovePower").value = move.power ?? "";
       $("goMoveEnergy").value = move.energy ?? "";
 
