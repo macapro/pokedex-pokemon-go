@@ -322,6 +322,50 @@
 
   <div id="mainImportGenerationStatus"></div>
   <pre id="mainImportLog"></pre>
+        <!-- 포켓몬별 GO 습득 기술 관리 -->
+<section class="admin-section move-editor-section">
+  <h3>포켓몬별 GO 습득 기술 관리</h3>
+
+  <div class="form-grid">
+    <label>
+      포켓몬
+      <select id="goLearnsetPokemon">
+        <option value="">포켓몬 선택</option>
+      </select>
+    </label>
+
+    <label>
+      폼
+      <input id="goLearnsetForm" value="기본폼">
+    </label>
+
+    <label>
+      기술 구분
+      <select id="goLearnsetSlot">
+        <option value="노말기술">노말 기술</option>
+        <option value="스페셜기술">스페셜 기술</option>
+      </select>
+    </label>
+
+    <label>
+      기술
+      <select id="goLearnsetMove">
+        <option value="">기술 선택</option>
+      </select>
+    </label>
+  </div>
+
+  <label>
+    <input type="checkbox" id="goLearnsetLegacy">
+    레거시 기술
+  </label>
+
+  <div class="move-add-row">
+    <button type="button" id="goLearnsetSave">습득 기술 등록</button>
+  </div>
+
+  <div id="goLearnsetList" class="move-admin-list"></div>
+</section>
 </section>
 
     </div>
