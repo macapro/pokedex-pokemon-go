@@ -198,6 +198,26 @@
   </div>
 </section>
 <!-- 레이드 추천 기술 -->
+      <!-- 포켓몬 GO 포켓몬별 기술 자동 수집 -->
+<section class="admin-section" id="goLearnsetAutoImport">
+  <h2>포켓몬 GO 기술 자동 수집</h2>
+  <p>포켓몬별 노말 기술과 스페셜 기술을 자동으로 수집합니다.</p>
+
+  <div class="import-actions">
+    <button type="button" id="goLearnsetImportStart">전체 자동 수집 시작</button>
+    <button type="button" id="goLearnsetImportPause" disabled>일시정지</button>
+    <button type="button" id="goLearnsetImportResume" disabled>재개</button>
+  </div>
+
+  <div class="import-progress">
+    <div id="goLearnsetImportStatus">대기 중</div>
+    <progress id="goLearnsetImportProgress" max="100" value="0"></progress>
+    <strong id="goLearnsetImportPercent">0%</strong>
+  </div>
+
+  <pre id="goLearnsetImportLog"></pre>
+</section>
+
 <section class="admin-section move-editor-section">
   <h3>포켓몬 GO 레이드 추천 기술 관리</h3>
 
