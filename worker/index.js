@@ -766,7 +766,7 @@ return json({
 
       if (path.startsWith("/api/admin/")) {
         if (!admin) return json({ error: "관리자 로그인이 필요합니다." }, 401, cors);
-        // 포켓몬별 GO 기술 목록 조회
+        // 포켓몬별 GO 습득 기술 목록 조회
 if (
   path === "/api/admin/go-learnsets" &&
   request.method === "GET"
@@ -780,8 +780,8 @@ if (
       p.korean_name,
       p.national_number,
       p.form_name AS pokemon_form,
-      m.name_ko,
-      m.name_en,
+      m.name_ko AS move_name_ko,
+      m.name_en AS move_name_en,
       m.move_type,
       m.category,
       m.power,
