@@ -3,6 +3,29 @@ const json = (data, status = 200, extra = {}) =>
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...extra }
   });
+// 포켓몬 폼 이름 한글 변환
+function formNameKo(name) {
+  const names = {
+    "Normal": "기본폼",
+    "normal": "기본폼",
+    "기본": "기본폼",
+    "기본폼": "기본폼",
+    "Alolan": "알로라폼",
+    "Galarian": "가라르폼",
+    "Hisuian": "히스이폼",
+    "Paldean": "팔데아폼",
+    "mega": "메가진화",
+    "mega_evolution": "메가진화",
+    "primal": "원시회귀",
+    "dynamax": "다이맥스",
+    "gigantamax": "거다이맥스",
+    "ancient_paradox": "패러독스(과거)",
+    "future_paradox": "패러독스(미래)"
+  };
+
+  const value = String(name || "기본폼").trim();
+  return names[value] || value;
+}
 async function saveImportProgress(
   env,
   task,
@@ -1394,11 +1417,11 @@ if (sourcePokemonList.length === 0) {
 }
 
 for (const sourcePokemon of sourcePokemonList) {
-  const formName = sourcePokemon.form || "기본폼";
+const formName = formNameKo(sourcePokemon.form || "기본폼");
 
   const moveGroups = [
     {
-      slot: "노말",
+      slot: "노말기술",
       moves: [
         ...(sourcePokemon.fast_moves || []),
         ...(sourcePokemon.elite_fast_moves || [])
@@ -1406,7 +1429,7 @@ for (const sourcePokemon of sourcePokemonList) {
       elite: sourcePokemon.elite_fast_moves || []
     },
     {
-      slot: "스페셜",
+      slot: "스페셜기술",
       moves: [
         ...(sourcePokemon.charged_moves || []),
         ...(sourcePokemon.elite_charged_moves || [])
