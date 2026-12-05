@@ -1538,14 +1538,14 @@ if (
   path === "/api/admin/import/go-moves" &&
   request.method === "POST"
 ) {
-  const endpoints = [
+const endpoints = [
   {
     url: "https://pogoapi.net/api/v1/fast_moves.json",
-    category: "노말"
+    category: "노말기술"
   },
   {
     url: "https://pogoapi.net/api/v1/charged_moves.json",
-    category: "스페셜"
+    category: "스페셜기술"
   }
 ];
   const typeMap = {
@@ -1652,10 +1652,11 @@ const moveNameKo = {
     fetched: imported.length,
     changes: inserted,
    normal_moves: imported.filter(
-  m => m.category === "노말"
+  m => m.category === "노말기술"
 ).length,
+
 charged_moves: imported.filter(
-  m => m.category === "스페셜"
+  m => m.category === "스페셜기술"
 ).length
   }, 200, cors);
 }
