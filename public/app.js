@@ -520,9 +520,16 @@ async function loadGoMoves() {
   adminGoMoves = data.items || [];
 
   const renderList = (slot, elementId) => {
-    const moves = adminGoMoves.filter(move =>
-  normalizeGoMoveCategory(move.category) === slot
-);
+const moves = adminGoMoves
+  .filter(move =>
+    normalizeGoMoveCategory(move.category) === slot
+  )
+  .sort((a, b) =>
+    new Intl.Collator("ko").compare(
+      a.name_ko || "",
+      b.name_ko || ""
+    )
+  );
 
     $(elementId).innerHTML = moves.map(move => `
       <div class="admin-row">
@@ -657,9 +664,16 @@ function loadRaidMoveOptions() {
   const slot = $("raidMoveSlot").value;
   const category = slot === "FAST" ? "노말" : "스페셜";
 
-const moves = adminGoMoves.filter(move =>
-  normalizeGoMoveCategory(move.category) === category
-);
+const moves = adminGoMoves
+  .filter(move =>
+    normalizeGoMoveCategory(move.category) === category
+  )
+  .sort((a, b) =>
+    new Intl.Collator("ko").compare(
+      a.name_ko || "",
+      b.name_ko || ""
+    )
+  );
 
   $("raidMoveSelect").innerHTML =
     `<option value="">기술 선택</option>` +
@@ -850,9 +864,16 @@ function loadGoLearnsetMoveOptions() {
   const slot = $("goLearnsetSlot").value;
   const category = slot === "노말기술" ? "노말" : "스페셜";
 
-const moves = adminGoMoves.filter(move =>
-  normalizeGoMoveCategory(move.category) === category
-);
+const moves = adminGoMoves
+  .filter(move =>
+    normalizeGoMoveCategory(move.category) === category
+  )
+  .sort((a, b) =>
+    new Intl.Collator("ko").compare(
+      a.name_ko || "",
+      b.name_ko || ""
+    )
+  );
 
   $("goLearnsetMove").innerHTML =
     `<option value="">기술 선택</option>` +
