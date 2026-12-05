@@ -675,7 +675,7 @@ const queries = await Promise.all([
     FROM pokemon_go_stats
     WHERE pokemon_id = ?
   `).bind(pokemonId).all(),
-// 1. 포켓몬 GO 전체 기술
+// 1. 해당 포켓몬 폼의 포켓몬 GO 전체 기술
 env.DB.prepare(`
   SELECT
     m.*,
@@ -685,11 +685,11 @@ env.DB.prepare(`
   FROM pokemon_go_learnsets l
   JOIN pokemon_go_moves m ON m.id = l.move_id
   WHERE l.pokemon_id = ?
+    AND l.form_name = ?
   ORDER BY
-    l.form_name,
     l.move_slot,
     m.name_ko
-`).bind(pokemonId).all(),
+`).bind(pokemonId, pokemon.form_name || "기본폼").all(),
 
    // 2. 포켓몬 GO 레이드 추천 기술
   env.DB.prepare(`
