@@ -277,7 +277,19 @@ async function openPokemonDetail(id) {
     `;const goMoveSection = (title, slot) => {
   const moves = [...new Map(
     (data.go_moves || [])
-      .filter(m => m.move_slot === slot)
+      .filter(m => {
+        const value = String(m.move_slot || "").trim();
+
+        if (slot === "노말") {
+          return ["노말", "노말기술", "FAST"].includes(value);
+        }
+
+        if (slot === "스페셜") {
+          return ["스페셜", "스페셜기술", "CHARGED"].includes(value);
+        }
+
+        return false;
+      })
       .map(m => [m.name_ko || m.name_en, m])
   ).values()];
 
@@ -323,9 +335,6 @@ async function openPokemonDetail(id) {
           </div>
         </section>
       ` : ""}
-${goMoveSection("노말기술", "노말")}
-
-${goMoveSection("스페셜기술", "스페셜")}
 
 ${section("레이드 추천 노말기술",
   (data.go_recommendations || []).filter(m =>
@@ -345,6 +354,9 @@ ${section("레이드 추천 스페셜기술",
     `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
   )
 )}
+${goMoveSection("노말기술", "노말")}
+
+${goMoveSection("스페셜기술", "스페셜")}
 ${(() => {
   const moveMap = new Map();
 
