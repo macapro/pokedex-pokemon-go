@@ -1539,16 +1539,15 @@ if (
   request.method === "POST"
 ) {
   const endpoints = [
-    {
-      url: "https://pogoapi.net/api/v1/fast_moves.json",
-      category: "노말기술"
-    },
-    {
-      url: "https://pogoapi.net/api/v1/charged_moves.json",
-      category: "스페셜기술"
-    }
-  ];
-
+  {
+    url: "https://pogoapi.net/api/v1/fast_moves.json",
+    category: "노말"
+  },
+  {
+    url: "https://pogoapi.net/api/v1/charged_moves.json",
+    category: "스페셜"
+  }
+];
   const typeMap = {
     Normal: "노말",
     Fire: "불꽃",
@@ -1652,12 +1651,12 @@ const moveNameKo = {
     ok: true,
     fetched: imported.length,
     changes: inserted,
-    normal_moves: imported.filter(
-      m => m.category === "노말기술"
-    ).length,
-    charged_moves: imported.filter(
-      m => m.category === "스페셜기술"
-    ).length
+   normal_moves: imported.filter(
+  m => m.category === "노말"
+).length,
+charged_moves: imported.filter(
+  m => m.category === "스페셜"
+).length
   }, 200, cors);
 }
          
