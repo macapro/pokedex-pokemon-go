@@ -489,7 +489,20 @@ async function loadAdmin() {
 // ==========================================
 
 let adminGoMoves = [];
+// GO 기술 구분값 통일
+function normalizeGoMoveCategory(category) {
+  const value = String(category || "").trim();
 
+  if (["노말", "노말기술", "GO_FAST", "FAST"].includes(value)) {
+    return "노말";
+  }
+
+  if (["스페셜", "스페셜기술", "GO_CHARGED", "CHARGED"].includes(value)) {
+    return "스페셜";
+  }
+
+  return value;
+}
 function clearGoMoveForm() {
   $("goMoveEditId").value = "";
   $("goMoveSlot").value = "노말";
@@ -508,8 +521,8 @@ async function loadGoMoves() {
 
   const renderList = (slot, elementId) => {
     const moves = adminGoMoves.filter(move =>
-      move.category === slot
-    );
+  normalizeGoMoveCategory(move.category) === slot
+);
 
     $(elementId).innerHTML = moves.map(move => `
       <div class="admin-row">
@@ -544,8 +557,8 @@ async function loadGoMoves() {
       if (!move) return;
 
       $("goMoveEditId").value = move.id;
-      $("goMoveSlot").value =
-        move.category === "스페셜" ? "스페셜" : "노말";
+     $("goMoveSlot").value =
+  normalizeGoMoveCategory(move.category);
       $("goMoveNameKo").value = move.name_ko || "";
       $("goMoveNameEn").value = move.name_en || "";
       $("goMoveType").value = move.move_type || "";
@@ -644,9 +657,9 @@ function loadRaidMoveOptions() {
   const slot = $("raidMoveSlot").value;
   const category = slot === "FAST" ? "노말" : "스페셜";
 
-  const moves = adminGoMoves.filter(move =>
-    move.category === category
-  );
+const moves = adminGoMoves.filter(move =>
+  normalizeGoMoveCategory(move.category) === category
+);
 
   $("raidMoveSelect").innerHTML =
     `<option value="">기술 선택</option>` +
@@ -837,9 +850,9 @@ function loadGoLearnsetMoveOptions() {
   const slot = $("goLearnsetSlot").value;
   const category = slot === "노말기술" ? "노말" : "스페셜";
 
-  const moves = adminGoMoves.filter(move =>
-    move.category === category
-  );
+const moves = adminGoMoves.filter(move =>
+  normalizeGoMoveCategory(move.category) === category
+);
 
   $("goLearnsetMove").innerHTML =
     `<option value="">기술 선택</option>` +
