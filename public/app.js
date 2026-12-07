@@ -3,6 +3,7 @@ const API_BASE = "https://pokedex-pokemon-go.gaiogaang16.workers.dev";
 const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
+let adminGoStats = [];
 
 function api(path, options = {}) {
   return fetch(API_BASE + path, {
@@ -515,6 +516,10 @@ $("tradeStatus").value = "미설정";
   $("editModeStatus").hidden = true;
   $("editModeStatus").textContent = "";
 }
+async function loadAdminGoStats() {
+  const data = await api("/api/admin/go-stats");
+  adminGoStats = data.items || [];
+}
 function fillForm(p) {
   $("editId").value=p.id; $("number").value=p.national_number; $("koreanName").value=p.korean_name;
   $("englishName").value=p.english_name||""; $("slug").value=p.slug; $("formName").value=p.form_name||"기본폼";
@@ -523,6 +528,13 @@ function fillForm(p) {
   $("published").checked=!!p.is_published;
   $("rarityCategory").value = p.rarity_category || "일반";
   $("tradeStatus").value = p.trade_status || "미설정";
+  const stats = adminGoStats.find(item => Number(item.pokemon_id) === Number(p.id));
+  $("goAttack").value = stats?.attack ?? "";
+  $("goDefense").value = stats?.defense ?? "";
+  $("goStamina").value = stats?.stamina ?? "";
+  $("goMaxCp").value = stats?.max_cp ?? "";
+  $("goMaxHp").value = stats?.max_hp ?? "";
+  $("goBuddyDistance").value = stats?.buddy_distance ?? "";
   $("editModeStatus").textContent = `${p.korean_name} 수정 중 · 저장하기 전까지 도감 데이터는 변경되지 않습니다.`;
   $("editModeStatus").hidden = false;
   $("pokemonForm").scrollIntoView({behavior:"smooth",block:"start"});
@@ -530,6 +542,7 @@ function fillForm(p) {
 async function loadAdmin() {
   const data = await api("/api/admin/pokemon");
   adminItems = data.items;
+  await loadAdminGoStats();
   await loadGoMoves();
   await loadRaidRecommendations();
   await loadGoLearnsets();
@@ -1082,7 +1095,23 @@ $("pokemonForm").onsubmit = async e => {
   };
   try {
     const id=$("editId").value;
-    await api(id ? `/api/admin/pokemon/${id}` : "/api/admin/pokemon", {method:id?"PUT":"POST",body:JSON.stringify(p)});
+    const result = await api(id ? `/api/admin/pokemon/${id}` : "/api/admin/pokemon", {method:id?"PUT":"POST",body:JSON.stringify(p)});
+    const pokemonId = Number(id || result.id);
+    const optionalNumber = fieldId => $(fieldId).value.trim() === "" ? null : Number($(fieldId).value);
+    const stats = {
+      pokemon_id: pokemonId,
+      attack: optionalNumber("goAttack"),
+      defense: optionalNumber("goDefense"),
+      stamina: optionalNumber("goStamina"),
+      max_cp: optionalNumber("goMaxCp"),
+      max_hp: optionalNumber("goMaxHp"),
+      buddy_distance: optionalNumber("goBuddyDistance")
+    };
+    const hasStats = Object.entries(stats).some(([key, value]) => key !== "pokemon_id" && value !== null);
+    const hadStats = adminGoStats.some(item => Number(item.pokemon_id) === pokemonId);
+    if (hasStats || hadStats) {
+      await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
+    }
     $("adminMessage").textContent="저장했습니다.";
     clearForm(); await loadAdmin(); await loadPublic();
   } catch(err) { $("adminMessage").textContent=err.message; }
