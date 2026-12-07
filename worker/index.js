@@ -6,10 +6,6 @@ const json = (data, status = 200, extra = {}) =>
 // 포켓몬 폼 이름 한글 변환
 function formNameKo(name) {
   const names = {
-    "Normal": "기본폼",
-    "normal": "기본폼",
-    "기본": "기본폼",
-    "기본폼": "기본폼",
     "Alolan": "알로라폼",
     "Galarian": "가라르폼",
     "Hisuian": "히스이폼",
@@ -23,7 +19,7 @@ function formNameKo(name) {
     "future_paradox": "패러독스(미래)"
   };
 
-  const value = String(name || "기본폼").trim();
+  const value = String(name || "").trim();
   return names[value] || value;
 }
 async function saveImportProgress(
@@ -121,7 +117,7 @@ function validPokemon(body) {
     slug,
     korean_name: name,
     english_name: cleanString(body.english_name, 100),
-    form_name: cleanString(body.form_name, 100) || "기본폼",
+    form_name: cleanString(body.form_name, 100) || "",
     generation: body.generation ? Number(body.generation) : null,
     region: cleanString(body.region, 80),
     image_url: cleanString(body.image_url, 1000),
@@ -203,7 +199,7 @@ async function fetchPokemonImportItem(id) {
 
   const defaultVariety = species.varieties?.find(v => v.is_default);
   if (!defaultVariety?.pokemon?.url) {
-    throw new Error(`기본 포켓몬 정보를 찾을 수 없습니다: ${id}`);
+    throw new Error(` 포켓몬 정보를 찾을 수 없습니다: ${id}`);
   }
 
   const pokemon = await fetchPokeApi(defaultVariety.pokemon.url);
@@ -224,7 +220,7 @@ async function fetchPokemonImportItem(id) {
     slug: species.name,
     korean_name: koreanName || englishName,
     english_name: englishName,
-    form_name: "기본폼",
+    form_name: "",
     generation,
     region: GENERATION_REGION[generation] || "",
     image_url: imageUrl,
@@ -289,14 +285,7 @@ if (category === "legendary") {
 
 if (category === "mythical") {
   sql += " AND rarity_category = '환상'";
-}
 
-if (category === "legendary_mythical") {
-  sql += " AND rarity_category IN ('전설', '환상')";
-}
-
-if (category === "forms") {
-  sql += " AND form_name != '기본폼'";
 }
 
 if (category === "mega") {
@@ -328,19 +317,19 @@ if (category === "form_change") {
 }
 
 if (category === "alola") {
-  sql += " AND form_name = '알로라'";
+  sql += " AND form_name = '리전폼(알로라)'";
 }
 
 if (category === "galar") {
-  sql += " AND form_name = '가라르'";
+  sql += " AND form_name = '리전폼(가라르)'";
 }
 
 if (category === "hisui") {
-  sql += " AND form_name = '히스이'";
+  sql += " AND form_name = '리전폼(히스이)'";
 }
 
 if (category === "paldea") {
-  sql += " AND form_name = '팔데아'";
+  sql += " AND form_name = '리전폼(팔데아)'";
 }
 
 sql += " ORDER BY national_number, sort_order, id";
