@@ -68,7 +68,7 @@
           <label>한국어 이름<input id="koreanName" required></label>
           <label>영문 이름<input id="englishName"></label>
           <label>고유 ID (영문 소문자)<input id="slug" placeholder="pikachu" pattern="[a-z0-9-]+" required></label>
-          <label>폼 이름<input id="formName" value="기본폼"></label>
+          <label>폼 이름<input id="formName" value=""></label>
           <label>세대<input id="generation" type="number" min="1" max="20"></label>
           <label>지역/폼 설명<input id="region"></label>
           <label>이미지 URL<input id="imageUrl" type="url" placeholder="https://..."></label>
@@ -78,6 +78,18 @@
   <select id="rarityCategory">
     <option value="일반">일반</option>
     <option value="전설">전설</option>
+      <option value="패러독스">패러독스</option>
+     <option value="패러독스전설">패러독스전설</option>
+      <option value="거다이맥스">거다이맥스</option>
+      <option value="다이맥스">다이맥스</option>
+      <option value="메가진화">메가진화</option>
+      <option value="테라스탈">테라스탈</option>
+     <option value="리전폼(알로라)">리전폼(알로라)</option>
+     <option value="리전폼(가라르)">리전폼(가라르)</option>
+     <option value="리전폼(히스이)">리전폼(히스이)</option>
+     <option value="리전폼(팔데아)">리전폼(팔데아)</option>
+     <option value="리전폼(윈드웨이브)">리전폼(윈드웨이브)</option>
+    <option value="울트라비스트">울트라비스트</option>
     <option value="환상">환상</option>
   </select>
 </label>
@@ -94,8 +106,7 @@
         </div>
         <div class="form-actions"><button type="button" id="resetForm" class="outline">새 항목</button><button class="primary" type="submit">저장</button></div>
       </form>
-      <!-- 포켓몬 GO 능력치 관리 -->
-<section class="admin-section move-editor-section">
+     
   <h3>포켓몬 GO 능력치</h3>
 
   <div class="form-grid">
@@ -336,7 +347,7 @@
 
     <label>
       폼
-      <input id="goLearnsetForm" value="기본폼">
+      <input id="goLearnsetForm" value="">
     </label>
 
     <label>
