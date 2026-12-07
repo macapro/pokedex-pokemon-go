@@ -21,7 +21,8 @@
       <div class="section-heading"><div><p class="eyebrow">NATIONAL & FORMS</p><h2>포켓몬 도감</h2></div><span id="count" class="count">불러오는 중…</span></div>
       <div class="filters"><label class="search"><span>⌕</span><input id="search" placeholder="이름 또는 도감 번호 검색"></label><select id="categoryFilter">
   <option value="">전체 도감</option>
-  <option value="legendary_mythical">전설 및 환상</option>
+  <option value="legendary">전설</option>
+  <option value="mythical">환상</option>
   <option value="forms">전체 폼 도감</option>
   <option value="mega">메가진화</option>
   <option value="terastal">테라스탈</option>
@@ -68,7 +69,7 @@
           <label>한국어 이름<input id="koreanName" required></label>
           <label>영문 이름<input id="englishName"></label>
           <label>고유 ID (영문 소문자)<input id="slug" placeholder="pikachu" pattern="[a-z0-9-]+" required></label>
-          <label>폼 이름<input id="formName" value=""></label>
+          <label>폼 이름<input id="formName" value="기본"></label>
           <label>세대<input id="generation" type="number" min="1" max="20"></label>
           <label>지역/폼 설명<input id="region"></label>
           <label>이미지 URL<input id="imageUrl" type="url" placeholder="https://..."></label>
@@ -131,7 +132,6 @@
     <div>
   <div class="form-grid">
     <button type="button" id=""form-gridSave">등록</button>
-    <button type="button" id=""form-gridCancel"class="outline">입력 초기화</button>
   </div>
 </section>
 
@@ -312,6 +312,7 @@
     <label><input type="checkbox" name="mainMoveGeneration" value="7"> 7세대</label>
     <label><input type="checkbox" name="mainMoveGeneration" value="8"> 8세대</label>
     <label><input type="checkbox" name="mainMoveGeneration" value="9"> 9세대</label>
+     <label><input type="checkbox" name="mainMoveGeneration" value="10"> 10세대</label>
   </div>
 
   <div id="mainMoveList" class="move-admin-list"></div>
@@ -351,7 +352,7 @@
 
     <label>
       폼
-      <input id="goLearnsetForm" value="">
+      <input id="goLearnsetForm" value="기본">
     </label>
 
     <label>
