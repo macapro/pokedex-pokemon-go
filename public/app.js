@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
 let adminGoStats = [];
+let publishedPokemonIndexPromise;
 
 function api(path, options = {}) {
   return fetch(API_BASE + path, {
@@ -271,6 +272,17 @@ function card(p) {
     </article>
   `;
 }
+async function getPublishedPokemonIndex() {
+  if (!publishedPokemonIndexPromise) {
+    publishedPokemonIndexPromise = api("/api/pokemon")
+      .then(data => data.items || [])
+      .catch(error => {
+        publishedPokemonIndexPromise = null;
+        throw error;
+      });
+  }
+  return publishedPokemonIndexPromise;
+}
 // 포켓몬 상세 정보 불러오기
 async function openPokemonDetail(id) {
   const detailDialog = $("pokemonDetailDialog");
@@ -284,7 +296,20 @@ async function openPokemonDetail(id) {
   try {
     const data = await api(`/api/pokemon/detail?id=${encodeURIComponent(id)}`);
     const p = data.pokemon;
-    const stats = data.go_stats?.[0];
+    let stats = data.go_stats?.[0];
+    if (!stats && ["거다이맥스", "다이맥스"].includes(p.form_name)) {
+      try {
+        const basePokemon = (await getPublishedPokemonIndex()).find(item =>
+          Number(item.national_number) === Number(p.national_number) && item.form_name === "기본폼"
+        );
+        if (basePokemon) {
+          const baseDetail = await api(`/api/pokemon/detail?id=${encodeURIComponent(basePokemon.id)}`);
+          stats = baseDetail.go_stats?.[0];
+        }
+      } catch (error) {
+        // Keep the rest of the Pokémon detail visible if fallback stats cannot be loaded.
+      }
+    }
 
     $("detailTitle").textContent = p.korean_name;
 
