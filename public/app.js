@@ -512,6 +512,8 @@ async function loadPublic() {
 function clearForm() {
   $("pokemonForm").reset(); $("editId").value = ""; $("formName").value = "기본폼";$("rarityCategory").value = "일반";
 $("tradeStatus").value = "미설정";
+  $("editModeStatus").hidden = true;
+  $("editModeStatus").textContent = "";
 }
 function fillForm(p) {
   $("editId").value=p.id; $("number").value=p.national_number; $("koreanName").value=p.korean_name;
@@ -521,6 +523,8 @@ function fillForm(p) {
   $("published").checked=!!p.is_published;
   $("rarityCategory").value = p.rarity_category || "일반";
   $("tradeStatus").value = p.trade_status || "미설정";
+  $("editModeStatus").textContent = `${p.korean_name} 수정 중 · 저장하기 전까지 도감 데이터는 변경되지 않습니다.`;
+  $("editModeStatus").hidden = false;
   $("pokemonForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 async function loadAdmin() {
