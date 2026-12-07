@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS pokemon (
   slug TEXT NOT NULL UNIQUE,
   korean_name TEXT NOT NULL,
   english_name TEXT DEFAULT '',
-  form_name TEXT DEFAULT '기본',
+  form_name TEXT DEFAULT '기본폼',
   generation INTEGER,
   region TEXT DEFAULT '',
   image_url TEXT DEFAULT '',
