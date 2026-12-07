@@ -663,7 +663,21 @@ const queries = await Promise.all([
     SELECT *
     FROM pokemon_go_stats
     WHERE pokemon_id = ?
-  `).bind(pokemonId).all(),
+      OR (
+        ? IN ('거다이맥스', '다이맥스')
+        AND pokemon_id = (
+          SELECT id
+          FROM pokemon
+          WHERE national_number = ?
+            AND form_name = '기본폼'
+            AND is_published = 1
+          ORDER BY id
+          LIMIT 1
+        )
+      )
+    ORDER BY CASE WHEN pokemon_id = ? THEN 0 ELSE 1 END
+    LIMIT 1
+  `).bind(pokemonId, pokemon.form_name || "기본폼", pokemon.national_number, pokemonId).all(),
 // 1. 해당 포켓몬 폼의 포켓몬 GO 전체 기술
 env.DB.prepare(`
   SELECT
