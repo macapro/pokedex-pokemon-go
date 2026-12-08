@@ -792,8 +792,20 @@ env.DB.prepare(`
     FROM pokemon_main_moves l
     JOIN main_series_moves m ON m.id = l.move_id
     WHERE l.pokemon_id = ?
-    ORDER BY l.generation, l.level
-  `).bind(pokemonId).all(),
+      OR l.pokemon_id = (
+        SELECT id
+        FROM pokemon
+        WHERE national_number = ?
+          AND form_name = '기본폼'
+          AND is_published = 1
+        ORDER BY id
+        LIMIT 1
+      )
+    ORDER BY
+      CASE WHEN l.pokemon_id = ? THEN 0 ELSE 1 END,
+      l.generation,
+      l.level
+  `).bind(pokemonId, pokemon.national_number, pokemonId).all(),
 
   // 4. 폼
   env.DB.prepare(`
