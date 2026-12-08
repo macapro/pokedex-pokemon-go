@@ -318,7 +318,12 @@
 
   <div id="mainMoveList" class="move-admin-list"></div>
 </section>
-      <div id="adminList" class="admin-list"></div>
+      <div id="adminList" class="admin-list">
+        <label class="admin-pokemon-picker">등록된 포켓몬 선택
+          <select id="adminListPicker"><option value="">포켓몬을 선택하세요</option></select>
+        </label>
+        <button type="button" class="outline" id="deleteSelectedPokemon" disabled>선택 포켓몬 삭제</button>
+      </div>
       <p id="adminMessage" class="message"></p>
       <section class="admin-section" id="mainAutoImport">
   <h2>본가 기술 자동 수집</h2>

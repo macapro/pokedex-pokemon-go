@@ -577,23 +577,22 @@ async function loadAdmin() {
   await loadGoMoves();
   await loadRaidRecommendations();
   await loadGoLearnsets();
-  $("adminList").innerHTML = adminItems.map(p => `<div class="admin-row" data-pokemon-row="${p.id}" tabindex="0" aria-label="${esc(p.korean_name)} 정보 선택"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong> <small>${esc(p.form_name)} · ${esc(p.rarity_category || "일반")} · 교환 ${esc(p.trade_status || "미설정")} · <span class="${p.is_published ? "status" : "status draft"}">${p.is_published ? "공개" : "초안"}</span></small></div><div><button type="button" class="outline" data-edit="${p.id}">수정</button><button type="button" class="outline" data-delete="${p.id}">삭제</button></div></div>`).join("") || `<p class="muted">등록된 데이터가 없습니다.</p>`;
-  $("adminList").querySelectorAll("[data-pokemon-row]").forEach(row => {
-    const selectPokemon = () => fillForm(adminItems.find(p => String(p.id) === row.dataset.pokemonRow));
-    row.addEventListener("click", event => { if (!event.target.closest("button")) selectPokemon(); });
-    row.addEventListener("keydown", event => {
-      if ((event.key === "Enter" || event.key === " ") && !event.target.closest("button")) {
-        event.preventDefault(); selectPokemon();
-      }
-    });
-  });
-  $("adminList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => fillForm(adminItems.find(p => p.id == b.dataset.edit)));
-  $("adminList").querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
-    if (!confirm("이 도감 항목을 삭제할까요?")) return;
-    try { await api(`/api/admin/pokemon/${b.dataset.delete}`, {method:"DELETE"}); await loadAdmin(); await loadPublic(); }
-    catch(e) { $("adminMessage").textContent=e.message; }
-  });
+  $("adminListPicker").innerHTML = `<option value="">포켓몬을 선택하세요</option>` + adminItems.map(p =>
+    `<option value="${p.id}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
+  ).join("");
+  $("deleteSelectedPokemon").disabled = true;
 }
+$("adminListPicker").addEventListener("change", () => {
+  const selected = adminItems.find(p => String(p.id) === $("adminListPicker").value);
+  $("deleteSelectedPokemon").disabled = !selected;
+  if (selected) fillForm(selected);
+});
+$("deleteSelectedPokemon").addEventListener("click", async () => {
+  const id = $("adminListPicker").value;
+  if (!id || !confirm("선택한 도감 항목을 삭제할까요?")) return;
+  try { await api(`/api/admin/pokemon/${id}`, {method:"DELETE"}); clearForm(); await loadAdmin(); await loadPublic(); }
+  catch(e) { $("adminMessage").textContent=e.message; }
+});
 $("pokemonEditPicker").addEventListener("change", () => {
   const selected = adminItems.find(p => String(p.id) === $("pokemonEditPicker").value);
   if (selected) fillForm(selected);

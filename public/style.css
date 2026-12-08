@@ -125,4 +125,4 @@
  .edit-mode-status{margin:0 0 14px;padding:11px 13px;border:1px solid #f1b6b1;border-radius:9px;background:#fff1f0;color:#a52b27;font-size:12px;font-weight:800}
 .pokemon-picker{display:flex;flex-direction:column;gap:7px;margin:0 0 16px;color:#69717d;font-size:12px;font-weight:800}
 .pokemon-picker select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff;color:var(--ink);font:inherit}
-.admin-row[data-pokemon-row]{cursor:pointer}.admin-row[data-pokemon-row]:hover,.admin-row[data-pokemon-row]:focus-visible{background:#f8f9fb;outline:2px solid #e4e7ed;outline-offset:-2px}
+.admin-pokemon-picker{display:flex;flex-direction:column;gap:7px;margin:0 0 10px;color:#69717d;font-size:12px;font-weight:800}.admin-pokemon-picker select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff;color:var(--ink);font:inherit}
