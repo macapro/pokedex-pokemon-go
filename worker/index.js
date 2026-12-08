@@ -1208,8 +1208,7 @@ const offset = Number(
   const pokemonList = await env.DB.prepare(`
     SELECT id, national_number, slug
     FROM pokemon
-    WHERE is_published = 1
-    ORDER BY national_number
+    ORDER BY national_number, id
     LIMIT ? OFFSET ?
   `).bind(limit, offset).all();
 
@@ -1221,23 +1220,27 @@ const offset = Number(
     try {
     let data;
 
-try {
-  data = await fetchPokeApi(
-    `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(p.slug)}/`
-  );
-} catch (error) {
-  const species = await fetchPokeApi(
-    `https://pokeapi.co/api/v2/pokemon-species/${encodeURIComponent(p.slug)}/`
-  );
+    try {
+      // 폼 슬러그를 먼저 조회해 폼별 전용 습득 기술을 가져옵니다.
+      data = await fetchPokeApi(
+        `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(p.slug)}/`
+      );
+    } catch (formError) {
+      // 관리자가 직접 등록한 폼 슬러그도 종의 variety 목록에서 찾아봅니다.
+      const species = await fetchPokeApi(
+        `https://pokeapi.co/api/v2/pokemon-species/${p.national_number}/`
+      );
+      const varieties = species.varieties || [];
+      const normalizedSlug = String(p.slug || "").toLowerCase();
+      const matchedVariety = varieties.find(v =>
+        String(v.pokemon?.name || "").toLowerCase() === normalizedSlug
+      );
+      const defaultVariety = varieties.find(v => v.is_default);
+      const fallbackVariety = matchedVariety || defaultVariety;
 
-  const defaultVariety = species.varieties?.find(v => v.is_default);
-
-  if (!defaultVariety?.pokemon?.url) {
-    throw error;
-  }
-
-  data = await fetchPokeApi(defaultVariety.pokemon.url);
-}
+      if (!fallbackVariety?.pokemon?.url) throw formError;
+      data = await fetchPokeApi(fallbackVariety.pokemon.url);
+    }
 
       for (const move of data.moves || []) {
         const moveName = move.move.name;
@@ -1327,7 +1330,6 @@ try {
   const totalResult = await env.DB.prepare(`
     SELECT COUNT(*) AS total
     FROM pokemon
-    WHERE is_published = 1
   `).first();
 
   const processed = pokemonList.results?.length || 0;
