@@ -551,6 +551,7 @@ async function loadPublic() {
 function clearForm() {
   $("pokemonForm").reset(); $("editId").value = ""; $("formName").value = "기본폼";$("rarityCategory").value = "일반";
 $("tradeStatus").value = "미설정";
+  clearGoLearnsetEdit();
   $("pokemonEditPicker").value = "";
   $("editModeStatus").hidden = true;
   $("editModeStatus").textContent = "";
@@ -561,6 +562,7 @@ async function loadAdminGoStats() {
 }
 function fillForm(p) {
   if (!p) return;
+  clearGoLearnsetEdit();
   $("editId").value=p.id; $("number").value=p.national_number; $("koreanName").value=p.korean_name;
   $("englishName").value=p.english_name||""; $("slug").value=p.slug; $("formName").value=p.form_name||"기본폼";
   $("generation").value=p.generation||""; $("region").value=p.region||""; $("imageUrl").value=p.image_url||""; $("shinyImageUrl").value=p.shiny_image_url||"";
@@ -569,6 +571,7 @@ function fillForm(p) {
   $("rarityCategory").value = p.rarity_category || "일반";
   $("tradeStatus").value = p.trade_status || "미설정";
   $("pokemonEditPicker").value = String(p.id);
+  $("goLearnsetPokemon").value = String(p.id);
   const stats = adminGoStats.find(item => Number(item.pokemon_id) === Number(p.id));
   $("goAttack").value = stats?.attack ?? "";
   $("goDefense").value = stats?.defense ?? "";
@@ -1021,7 +1024,6 @@ function clearGoLearnsetEdit() {
   $("goLearnsetCancel").hidden = true;
   $("goLearnsetSave").textContent = "습득 기술 등록";
   $("goLearnsetPokemon").disabled = false;
-  $("goLearnsetPokemon").value = "";
   $("goLearnsetForm").value = "기본폼";
   $("goLearnsetSlot").value = "노말기술";
   loadGoLearnsetMoveOptions();
