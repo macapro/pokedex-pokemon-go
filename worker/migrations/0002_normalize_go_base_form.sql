@@ -2,8 +2,8 @@
 -- used a composite primary key and had no row id, but the admin editor needs it.
 CREATE TABLE pokemon_go_learnsets_new (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  pokemon_id INTEGER NOT NULL REFERENCES pokemon(id) ON DELETE CASCADE,
-  move_id INTEGER NOT NULL REFERENCES pokemon_go_moves(id) ON DELETE CASCADE,
+  pokemon_id INTEGER NOT NULL,
+  move_id INTEGER NOT NULL,
   form_name TEXT NOT NULL DEFAULT '기본폼',
   move_slot TEXT NOT NULL,
   is_legacy INTEGER NOT NULL DEFAULT 0,
