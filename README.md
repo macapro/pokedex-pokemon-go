@@ -29,6 +29,7 @@ npx wrangler secret put AUTH_SECRET
 ## 3. Worker 배포
 ```bash
 npm install
+npx wrangler d1 migrations apply pokedex-pokemon-go-db --remote
 npx wrangler deploy
 ```
 

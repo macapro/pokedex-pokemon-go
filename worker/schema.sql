@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS pokemon (
   generation INTEGER,
   region TEXT DEFAULT '',
   image_url TEXT DEFAULT '',
+  shiny_image_url TEXT DEFAULT '',
   type1 TEXT DEFAULT '',
   type2 TEXT DEFAULT '',
   description TEXT DEFAULT '',

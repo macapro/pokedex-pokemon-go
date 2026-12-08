@@ -313,8 +313,8 @@ async function openPokemonDetail(id) {
 
     $("detailTitle").textContent = p.korean_name;
 
-    const image = p.image_url
-      ? `<img src="${esc(p.image_url)}" alt="${esc(p.korean_name)}">`
+    const image = p.image_url || p.shiny_image_url
+      ? `<div class="detail-image-panel"><img id="detailPokemonImage" src="${esc(p.image_url || p.shiny_image_url)}" alt="${esc(p.korean_name)}"><div class="detail-image-actions"><button type="button" class="outline" id="normalImageButton" ${p.image_url ? "" : "disabled"}>기본색</button>${p.shiny_image_url ? `<button type="button" class="outline" id="shinyImageButton">색이 다른 모습</button>` : ""}</div></div>`
       : "";
 
     const info = (label, value) => `
@@ -487,6 +487,19 @@ ${(() => {
         )
       )}
     `;
+    if (p.shiny_image_url) {
+      const imageElement = $("detailPokemonImage");
+      $("shinyImageButton").onclick = () => {
+        imageElement.src = p.shiny_image_url;
+        imageElement.alt = `${p.korean_name} 색이 다른 모습`;
+      };
+      if (p.image_url) {
+        $("normalImageButton").onclick = () => {
+          imageElement.src = p.image_url;
+          imageElement.alt = p.korean_name;
+        };
+      }
+    }
   } catch (e) {
     detailContent.innerHTML = `
       <div class="detail-error">
@@ -550,7 +563,7 @@ function fillForm(p) {
   if (!p) return;
   $("editId").value=p.id; $("number").value=p.national_number; $("koreanName").value=p.korean_name;
   $("englishName").value=p.english_name||""; $("slug").value=p.slug; $("formName").value=p.form_name||"기본폼";
-  $("generation").value=p.generation||""; $("region").value=p.region||""; $("imageUrl").value=p.image_url||"";
+  $("generation").value=p.generation||""; $("region").value=p.region||""; $("imageUrl").value=p.image_url||""; $("shinyImageUrl").value=p.shiny_image_url||"";
   $("type1").value=p.type1||""; $("type2").value=p.type2||""; $("description").value=p.description||"";
   $("published").checked=!!p.is_published;
   $("rarityCategory").value = p.rarity_category || "일반";
@@ -1132,6 +1145,7 @@ $("pokemonForm").onsubmit = async e => {
     english_name:$("englishName").value, slug:$("slug").value,
     form_name:$("formName").value, generation:$("generation").value,
     region:$("region").value, image_url:$("imageUrl").value,
+    shiny_image_url:$("shinyImageUrl").value,
     type1:$("type1").value, type2:$("type2").value,
     description:$("description").value, is_published:$("published").checked,rarity_category:$("rarityCategory").value,trade_status:$("tradeStatus").value
   };

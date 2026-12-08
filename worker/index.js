@@ -103,11 +103,14 @@ function validPokemon(body) {
   const number = Number(body.national_number);
   const name = cleanString(body.korean_name, 80);
   const slug = cleanString(body.slug, 100).toLowerCase();
+  const generation = body.generation === "" || body.generation == null
+    ? null : Number(body.generation);
 
   if (
     !Number.isInteger(number) ||
     number < 1 ||
     number > 99999 ||
+    (generation !== null && (!Number.isInteger(generation) || generation < 1 || generation > 9)) ||
     !name ||
     !/^[a-z0-9-]+$/.test(slug)
   ) return null;
@@ -118,9 +121,10 @@ function validPokemon(body) {
     korean_name: name,
     english_name: cleanString(body.english_name, 100),
     form_name: cleanString(body.form_name, 100) || "",
-    generation: body.generation ? Number(body.generation) : null,
+    generation,
     region: cleanString(body.region, 80),
     image_url: cleanString(body.image_url, 1000),
+    shiny_image_url: cleanString(body.shiny_image_url, 1000),
     type1: cleanString(body.type1, 30),
     type2: cleanString(body.type2, 30),
     description: cleanString(body.description, 5000),
@@ -2561,6 +2565,7 @@ if (existingForm) {
   generation,
   region,
   image_url,
+  shiny_image_url,
   type1,
   type2,
   description,
@@ -2570,7 +2575,7 @@ if (existingForm) {
   trade_status,
   updated_at
 )
-VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
 `).bind(
   p.national_number,
   p.slug,
@@ -2580,6 +2585,7 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
   p.generation,
   p.region,
   p.image_url,
+  p.shiny_image_url,
   p.type1,
   p.type2,
   p.description,
@@ -2595,8 +2601,8 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
           const p = validPokemon(await request.json());
           if (!p) return json({ error: "입력값을 확인해 주세요." }, 400, cors);
           await env.DB.prepare(`
-            UPDATE pokemon SET national_number=?,slug=?,korean_name=?,english_name=?,form_name=?,generation=?,region=?,image_url=?,type1=?,type2=?,description=?,is_published=?,sort_order=?,rarity_category=?,trade_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?
-          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.generation,p.region,p.image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정",Number(edit[1])).run();
+            UPDATE pokemon SET national_number=?,slug=?,korean_name=?,english_name=?,form_name=?,generation=?,region=?,image_url=?,shiny_image_url=?,type1=?,type2=?,description=?,is_published=?,sort_order=?,rarity_category=?,trade_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?
+          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.generation,p.region,p.image_url,p.shiny_image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정",Number(edit[1])).run();
           return json({ ok: true }, 200, cors);
         }
         if (edit && request.method === "DELETE") {
