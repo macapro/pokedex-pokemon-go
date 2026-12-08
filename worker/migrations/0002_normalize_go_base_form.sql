@@ -2,19 +2,19 @@
 -- Keep one learnset per Pokemon and move before enforcing the canonical label.
 DELETE FROM pokemon_go_learnsets
 WHERE id IN (
-  SELECT duplicate.id
-  FROM pokemon_go_learnsets AS duplicate
-  WHERE LOWER(TRIM(duplicate.form_name)) IN ('normal', 'standard')
+  SELECT old_row.id
+  FROM pokemon_go_learnsets AS old_row
+  WHERE LOWER(TRIM(old_row.form_name)) IN ('normal', 'standard')
     AND EXISTS (
       SELECT 1
-      FROM pokemon_go_learnsets AS keeper
-      WHERE keeper.pokemon_id = duplicate.pokemon_id
-        AND keeper.move_id = duplicate.move_id
+      FROM pokemon_go_learnsets AS keep_row
+      WHERE keep_row.pokemon_id = old_row.pokemon_id
+        AND keep_row.move_id = old_row.move_id
         AND (
-          keeper.form_name = '기본폼'
+          keep_row.form_name = '기본폼'
           OR (
-            LOWER(TRIM(keeper.form_name)) IN ('normal', 'standard')
-            AND keeper.id < duplicate.id
+            LOWER(TRIM(keep_row.form_name)) IN ('normal', 'standard')
+            AND keep_row.id < old_row.id
           )
         )
     )
