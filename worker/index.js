@@ -182,13 +182,66 @@ const GENERATION_REGION = {
 };
 
 async function fetchPokeApi(url) {
-  const response = await fetch(url);
+  const key = String(url);
+  const now = Date.now();
+  const cached = pokeApiResponseCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.promise;
+  if (cached) pokeApiResponseCache.delete(key);
 
-  if (!response.ok) {
-    throw new Error("PokéAPI 요청 실패: " + response.status);
+  const promise = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(key, { signal: controller.signal });
+      if (!response.ok) throw new Error("PokéAPI 요청 실패: " + response.status);
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
+
+  // 같은 Worker 인스턴스에서 반복되는 PokeAPI 조회를 합치고 응답을 재사용합니다.
+  pokeApiResponseCache.set(key, { expiresAt: now + 10 * 60 * 1000, promise });
+  while (pokeApiResponseCache.size > 120) {
+    pokeApiResponseCache.delete(pokeApiResponseCache.keys().next().value);
   }
+  try {
+    return await promise;
+  } catch (error) {
+    pokeApiResponseCache.delete(key);
+    throw error;
+  }
+}
+const pokeApiResponseCache = new Map();
+let pogoLearnsetCache = { expiresAt: 0, promise: null };
 
-  return response.json();
+async function fetchPogoLearnsetSource() {
+  if (pogoLearnsetCache.promise && pogoLearnsetCache.expiresAt > Date.now()) {
+    return pogoLearnsetCache.promise;
+  }
+  const promise = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(
+        "https://pogoapi.net/api/v1/current_pokemon_moves.json",
+        { signal: controller.signal }
+      );
+      if (!response.ok) throw new Error("PoGoAPI 포켓몬 기술 데이터를 가져오지 못했습니다.");
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error("포켓몬 기술 데이터 형식이 올바르지 않습니다.");
+      return data;
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
+  pogoLearnsetCache = { expiresAt: Date.now() + 5 * 60 * 1000, promise };
+  try {
+    return await promise;
+  } catch (error) {
+    pogoLearnsetCache = { expiresAt: 0, promise: null };
+    throw error;
+  }
 }
 
 async function fetchPokemonImportItem(id) {
@@ -339,7 +392,10 @@ if (category === "paldea") {
 sql += " ORDER BY national_number, sort_order, id";
         
         const result = await env.DB.prepare(sql).bind(...args).all();
-        return json({ items: result.results || [] }, 200, cors);
+        return json({ items: result.results || [] }, 200, {
+          ...cors,
+          "Cache-Control": "public, max-age=15, s-maxage=30"
+        });
       }
             // 공개 포켓몬 GO 능력치 조회
       if (path === "/api/pokemon/go-stats" && request.method === "GET") {
@@ -755,7 +811,7 @@ env.DB.prepare(`
   `).bind(pokemonId).all()
 ]);
 
-return json({
+        return json({
   pokemon,
   go_stats: queries[0].results || [],
   go_moves: queries[1].results || [],
@@ -765,7 +821,7 @@ return json({
   costumes: queries[5].results || [],
   transformations: queries[6].results || [],
   descriptions: queries[7].results || []
-}, 200, cors);
+}, 200, { ...cors, "Cache-Control": "public, max-age=15, s-maxage=30" });
         
       }  if (path === "/api/admin/me" && request.method === "GET") {
         return json({ authenticated: admin }, 200, cors);
@@ -1077,9 +1133,9 @@ if (path === "/api/admin/import/main-moves" && request.method === "POST") {
 
   if (
     !Number.isInteger(offset) || offset < 0 ||
-    !Number.isInteger(limit) || limit < 1 || limit > 10
+    !Number.isInteger(limit) || limit < 1 || limit > 3
   ) {
-    return json({ error: "입력값을 확인해 주세요." }, 400, cors);
+    return json({ error: "입력값을 확인해 주세요. 한 번에 최대 3개까지 수집할 수 있습니다." }, 400, cors);
   }
 
   const list = await fetchPokeApi(
@@ -1164,7 +1220,7 @@ const offset = Number(
 
   if (
     !Number.isInteger(offset) || offset < 0 ||
-    !Number.isInteger(limit) || limit < 1 || limit > 5 ||
+    !Number.isInteger(limit) || limit < 1 || limit > 2 ||
     !Number.isInteger(generation) || generation < 1 || generation > 9
   ) {
     return json({ error: "입력값을 확인해 주세요." }, 400, cors);
@@ -1361,30 +1417,18 @@ await saveImportProgress(
 
 
      if (path === "/api/admin/import/go-learnsets" && request.method === "POST") {
-  const body = await request.json().catch(() => ({}));
+     const body = await request.json().catch(() => ({}));
   const offset = Number(body.offset ?? 0);
-  const limit = Number(body.limit ?? 5);
+  const limit = Number(body.limit ?? 2);
 
   if (
     !Number.isInteger(offset) || offset < 0 ||
-    !Number.isInteger(limit) || limit < 1 || limit > 5
+    !Number.isInteger(limit) || limit < 1 || limit > 2
   ) {
     return json({ error: "offset 또는 limit 값이 올바르지 않습니다." }, 400, cors);
   }
 
-  const response = await fetch(
-    "https://pogoapi.net/api/v1/current_pokemon_moves.json"
-  );
-
-  if (!response.ok) {
-    throw new Error("PoGoAPI 포켓몬 기술 데이터를 가져오지 못했습니다.");
-  }
-
-  const sourceData = await response.json();
-
-  if (!Array.isArray(sourceData)) {
-    throw new Error("포켓몬 기술 데이터 형식이 올바르지 않습니다.");
-  }
+  const sourceData = await fetchPogoLearnsetSource();
 
 const pokemonResult = await env.DB.prepare(`
   SELECT id, national_number, korean_name, english_name, form_name

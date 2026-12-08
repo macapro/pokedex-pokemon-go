@@ -1476,7 +1476,7 @@ async function mainImportCollectMoves() {
       "/api/admin/import/main-moves",
       {
         offset: s.moveOffset,
-        limit: 10
+        limit: 3
       }
     );
 
@@ -1487,7 +1487,7 @@ async function mainImportCollectMoves() {
       `본가 기술 ${result.fetched || 0}개 수집 완료`
     );
 
-    await mainImportSleep(200);
+    await mainImportSleep(600);
 
     if (result.completed) {
       mainImportLog("본가 기술 전체 수집 완료!");
@@ -1553,7 +1553,7 @@ async function mainImportCollectGeneration(gen) {
       `${gen}세대 진행: ${s.offset}/${s.total}`
     );
 
-    await mainImportSleep(200);
+    await mainImportSleep(600);
 
     if (result.completed) {
       s.generationStatus[gen] = "완료";
@@ -1799,7 +1799,7 @@ async function goLearnsetImportRun() {
           method: "POST",
           body: JSON.stringify({
             offset: s.offset,
-            limit: 5
+            limit: 2
           })
         }
       );
@@ -1831,11 +1831,11 @@ async function goLearnsetImportRun() {
 
       goLearnsetImportRender();
 
-      if (result.fetched_pokemon < 5) {
+      if (result.fetched_pokemon < 2) {
         break;
       }
 
-      await goLearnsetImportSleep(300);
+      await goLearnsetImportSleep(700);
     }
 
     if (s.running) {
