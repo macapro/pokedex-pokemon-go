@@ -577,7 +577,7 @@ async function loadAdmin() {
   await loadGoMoves();
   await loadRaidRecommendations();
   await loadGoLearnsets();
-  $("adminListPicker").innerHTML = `<option value="">포켓몬을 선택하세요</option>` + adminItems.map(p =>
+  $("adminListPicker").innerHTML = `<option value="">포켓몬 목록</option>` + adminItems.map(p =>
     `<option value="${p.id}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
   ).join("");
   $("deleteSelectedPokemon").disabled = true;
