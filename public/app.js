@@ -603,6 +603,10 @@ $("pokemonEditPicker").addEventListener("change", () => {
 // ==========================================
 
 let adminGoMoves = [];
+const goMoveTypes = [
+  "노말", "불꽃", "물", "전기", "풀", "얼음", "격투", "독", "땅",
+  "비행", "에스퍼", "벌레", "바위", "고스트", "드래곤", "악", "강철", "페어리"
+];
 // GO 기술 구분값 통일
 function normalizeGoMoveCategory(category) {
   const value = String(category || "").trim();
@@ -658,15 +662,15 @@ async function loadGoMoves() {
       (groups[type] ||= []).push(move);
       return groups;
     }, {});
-    const typeNames = Object.keys(byType).sort((a, b) =>
+    const typeNames = [...goMoveTypes, ...Object.keys(byType).filter(type => !goMoveTypes.includes(type)).sort((a, b) =>
       new Intl.Collator("ko").compare(a, b)
-    );
+    )];
 
     $(elementId).innerHTML = typeNames.map(type => {
-      const typeMoves = byType[type].sort((a, b) =>
+      const typeMoves = (byType[type] || []).sort((a, b) =>
         new Intl.Collator("ko").compare(a.name_ko || "", b.name_ko || "")
       );
-      return `<details class="move-type-dropdown"><summary>${esc(type)} 타입 (${typeMoves.length})</summary><div class="move-type-moves">${typeMoves.map(move => `
+      return `<details class="move-type-dropdown"><summary>${esc(type)} 타입 (${typeMoves.length})</summary><div class="move-type-moves">${typeMoves.length ? typeMoves.map(move => `
       <div class="admin-row">
         <div>
           <strong>${esc(move.name_ko)}</strong>
@@ -684,7 +688,7 @@ async function loadGoMoves() {
             data-go-move-delete="${move.id}">삭제</button>
         </div>
       </div>
-      `).join("")}</div></details>`;
+      `).join("") : `<p class="muted">등록된 기술이 없습니다.</p>`}</div></details>`;
     }).join("") || `<p class="muted">등록된 기술이 없습니다.</p>`;
   };
 
