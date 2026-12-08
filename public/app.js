@@ -26,6 +26,48 @@ function api(path, options = {}) {
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
+const searchableSelectStates = new Map();
+function enhanceSearchableSelect(id, placeholder) {
+  const select = $(id);
+  if (!select) return;
+
+  let state = searchableSelectStates.get(id);
+  if (!state) {
+    const input = document.createElement("input");
+    input.type = "search";
+    input.className = "select-search-input";
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", placeholder);
+    input.autocomplete = "off";
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "searchable-select";
+    select.parentNode.insertBefore(wrapper, select);
+    wrapper.append(input, select);
+
+    state = {input, options: []};
+    searchableSelectStates.set(id, state);
+    input.addEventListener("input", () => {
+      const selected = select.value;
+      const query = input.value.trim().toLocaleLowerCase();
+      const visible = state.options.filter(option => {
+        const text = `${option.textContent} ${option.dataset.search || ""}`.toLocaleLowerCase();
+        return !option.value || option.value === selected || text.includes(query);
+      });
+      select.replaceChildren(...visible.map(option => option.cloneNode(true)));
+      if (visible.some(option => option.value === selected)) select.value = selected;
+    });
+    select.addEventListener("change", () => {
+      const selected = select.value;
+      state.input.value = "";
+      select.replaceChildren(...state.options.map(option => option.cloneNode(true)));
+      select.value = selected;
+    });
+  }
+
+  state.options = Array.from(select.options, option => option.cloneNode(true));
+  state.input.value = "";
+}
 // 포켓몬 폼 이름 한글 매핑 상수
 const FORM_NAMES_KO = {
   // 기본 및 시스템 폼
@@ -588,15 +630,17 @@ async function loadAdmin() {
   const data = await api("/api/admin/pokemon");
   adminItems = data.items;
   $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + adminItems.map(p =>
-    `<option value="${p.id}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
+    `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
   ).join("");
+  enhanceSearchableSelect("pokemonEditPicker", "포켓몬 이름 또는 도감 번호 검색");
   await loadAdminGoStats();
   await loadGoMoves();
   await loadRaidRecommendations();
   await loadGoLearnsets();
   $("adminListPicker").innerHTML = `<option value="">포켓몬 목록</option>` + adminItems.map(p =>
-    `<option value="${p.id}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
+    `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
   ).join("");
+  enhanceSearchableSelect("adminListPicker", "포켓몬 이름 또는 도감 번호 검색");
   $("deleteSelectedPokemon").disabled = true;
 }
 $("adminListPicker").addEventListener("change", () => {
@@ -758,7 +802,27 @@ async function loadGoMoves() {
       }
     };
   });
+  $("goMoveCatalogSearch").dispatchEvent(new Event("input"));
 }
+
+$("goMoveCatalogSearch").addEventListener("input", () => {
+  const query = $("goMoveCatalogSearch").value.trim().toLocaleLowerCase();
+  let visibleMoves = 0;
+  document.querySelectorAll("#goFastMoveList .admin-row, #goChargedMoveList .admin-row, #goMaxMoveList .admin-row, #goZMoveList .admin-row").forEach(row => {
+    const matches = !query || row.textContent.toLocaleLowerCase().includes(query);
+    row.hidden = !matches;
+    if (matches) visibleMoves++;
+  });
+  document.querySelectorAll(".move-category-dropdown .move-type-dropdown").forEach(group => {
+    group.hidden = query !== "" && !Array.from(group.querySelectorAll(".admin-row")).some(row => !row.hidden);
+  });
+  document.querySelectorAll(".move-category-dropdown").forEach(category => {
+    if (category.parentElement?.classList.contains("move-admin-group")) {
+      category.parentElement.hidden = query !== "" && !Array.from(category.querySelectorAll(".admin-row")).some(row => !row.hidden);
+    }
+  });
+  $("goMoveSearchEmpty").hidden = !query || visibleMoves > 0;
+});
 
 // 기술 등록 및 수정
 $("goMoveSave").addEventListener("click", async () => {
@@ -812,10 +876,11 @@ function loadRaidPokemonOptions() {
   $("raidPokemonSelect").innerHTML =
     `<option value="">포켓몬 선택</option>` +
     adminItems.map(pokemon => `
-      <option value="${pokemon.id}">
-        ${esc(pokemon.korean_name)}
+      <option value="${pokemon.id}" data-search="${esc(`${pokemon.english_name || ""} ${pokemon.slug || ""}`)}">
+        No.${String(pokemon.national_number).padStart(4,"0")} ${esc(pokemon.korean_name)} · ${esc(pokemon.form_name || "기본폼")}
       </option>
     `).join("");
+  enhanceSearchableSelect("raidPokemonSelect", "포켓몬 이름 또는 도감 번호 검색");
 }
 
 function loadRaidMoveOptions() {
@@ -836,10 +901,11 @@ const moves = adminGoMoves
   $("raidMoveSelect").innerHTML =
     `<option value="">기술 선택</option>` +
     moves.map(move => `
-      <option value="${move.id}">
+      <option value="${move.id}" data-search="${esc(move.name_en || "")}">
         ${esc(move.name_ko)} (${esc(move.name_en || "-")})
       </option>
     `).join("");
+  enhanceSearchableSelect("raidMoveSelect", "기술 이름 검색");
 }
 
 function clearRaidRecommendationForm() {
@@ -867,7 +933,8 @@ async function loadRaidRecommendations() {
   const picker = $("raidRecommendationPicker");
   const previous = picker.value;
   picker.innerHTML = `<option value="">추천 기술을 선택하세요</option>` +
-    adminRaidRecommendations.map(item => `<option value="${item.id}">${esc(item.korean_name || "포켓몬 정보 없음")} · ${esc(item.move_name_ko || "기술 정보 없음")} · ${item.move_slot === "FAST" ? "노말" : "스페셜"}</option>`).join("");
+    adminRaidRecommendations.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">${esc(item.korean_name || "포켓몬 정보 없음")} · ${esc(item.move_name_ko || "기술 정보 없음")} · ${item.move_slot === "FAST" ? "노말" : "스페셜"}</option>`).join("");
+  enhanceSearchableSelect("raidRecommendationPicker", "포켓몬 또는 추천 기술 검색");
   if (adminRaidRecommendations.some(item => String(item.id) === previous)) picker.value = previous;
 }
 
@@ -969,11 +1036,12 @@ function loadGoLearnsetPokemonOptions() {
   $("goLearnsetPokemon").innerHTML =
     `<option value="">포켓몬 선택</option>` +
     adminItems.map(pokemon => `
-      <option value="${pokemon.id}">
+      <option value="${pokemon.id}" data-search="${esc(`${pokemon.english_name || ""} ${pokemon.slug || ""}`)}">
         No.${String(pokemon.national_number).padStart(4, "0")}
         ${esc(pokemon.korean_name)} · ${esc(pokemon.form_name || "기본폼")}
       </option>
     `).join("");
+  enhanceSearchableSelect("goLearnsetPokemon", "포켓몬 이름 또는 도감 번호 검색");
 
   if (adminItems.some(p => String(p.id) === selected)) {
     $("goLearnsetPokemon").value = selected;
@@ -998,10 +1066,11 @@ const moves = adminGoMoves
   $("goLearnsetMove").innerHTML =
     `<option value="">기술 선택</option>` +
     moves.map(move => `
-      <option value="${move.id}">
+      <option value="${move.id}" data-search="${esc(move.name_en || "")}">
         ${esc(move.name_ko)} (${esc(move.name_en || "-")})
       </option>
     `).join("");
+  enhanceSearchableSelect("goLearnsetMove", "기술 이름 검색");
 }
 
 async function loadGoLearnsets() {
@@ -1013,7 +1082,8 @@ async function loadGoLearnsets() {
   const picker = $("goLearnsetListPicker");
   const previous = picker.value;
   picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` +
-    adminGoLearnsets.map(item => `<option value="${item.id}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(item.korean_name)} · ${esc(item.form_name || item.pokemon_form || "기본폼")} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`).join("");
+    adminGoLearnsets.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(item.korean_name)} · ${esc(item.form_name || item.pokemon_form || "기본폼")} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`).join("");
+  enhanceSearchableSelect("goLearnsetListPicker", "포켓몬 또는 기술 검색");
   if (adminGoLearnsets.some(item => String(item.id) === previous)) picker.value = previous;
   $("goLearnsetDelete").disabled = !picker.value;
 }
