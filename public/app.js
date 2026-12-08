@@ -390,11 +390,15 @@ async function openPokemonDetail(id) {
         const value = String(m.move_slot || "").trim();
 
         if (slot === "노말") {
-          return ["노말", "노말기술", "FAST"].includes(value);
+          return normalizeGoMoveCategory(value) === "노말";
         }
 
         if (slot === "스페셜") {
-          return ["스페셜", "스페셜기술", "CHARGED"].includes(value);
+          return normalizeGoMoveCategory(value) === "스페셜";
+        }
+
+        if (slot === "거다이기술" || slot === "Z기술") {
+          return normalizeGoMoveCategory(value) === slot;
         }
 
         return false;
@@ -446,7 +450,7 @@ async function openPokemonDetail(id) {
       ` : ""}
 
 ${section("레이드 추천 노말기술",
-  (data.go_recommendations || []).filter(m =>
+    (data.go_recommendations || []).filter(m =>
     m.move_slot === "FAST"
   ),
   m => item(
@@ -463,9 +467,21 @@ ${section("레이드 추천 스페셜기술",
     `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
   )
 )}
+${section("레이드 추천 거다이기술",
+  (data.go_recommendations || []).filter(m => m.move_slot === "GMAX"),
+  m => item(m.name_ko || m.name_en,
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`)
+)}
+${section("레이드 추천 Z기술",
+  (data.go_recommendations || []).filter(m => m.move_slot === "Z"),
+  m => item(m.name_ko || m.name_en,
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`)
+)}
 ${goMoveSection("노말기술", "노말")}
 
 ${goMoveSection("스페셜기술", "스페셜")}
+${goMoveSection("거다이기술", "거다이기술")}
+${goMoveSection("Z기술", "Z기술")}
 ${(() => {
   const moveMap = new Map();
 
@@ -885,11 +901,16 @@ function loadRaidPokemonOptions() {
 
 function loadRaidMoveOptions() {
   const slot = $("raidMoveSlot").value;
-  const category = slot === "FAST" ? "노말" : "스페셜";
+  const category = ({
+    FAST: "노말",
+    CHARGED: "스페셜",
+    GMAX: "거다이기술",
+    Z: "Z기술"
+  })[slot] || "스페셜";
 
 const moves = adminGoMoves
   .filter(move =>
-    normalizeGoMoveCategory(move.category) === category
+    goMoveListCategory(move) === category
   )
   .sort((a, b) =>
     new Intl.Collator("ko").compare(
@@ -933,7 +954,7 @@ async function loadRaidRecommendations() {
   const picker = $("raidRecommendationPicker");
   const previous = picker.value;
   picker.innerHTML = `<option value="">추천 기술을 선택하세요</option>` +
-    adminRaidRecommendations.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">${esc(item.korean_name || "포켓몬 정보 없음")} · ${esc(item.move_name_ko || "기술 정보 없음")} · ${item.move_slot === "FAST" ? "노말" : "스페셜"}</option>`).join("");
+    adminRaidRecommendations.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">${esc(item.korean_name || "포켓몬 정보 없음")} · ${esc(item.move_name_ko || "기술 정보 없음")} · ${{FAST:"노말",CHARGED:"스페셜",GMAX:"거다이",Z:"Z"}[item.move_slot] || "기술"}</option>`).join("");
   enhanceSearchableSelect("raidRecommendationPicker", "포켓몬 또는 추천 기술 검색");
   if (adminRaidRecommendations.some(item => String(item.id) === previous)) picker.value = previous;
 }
@@ -1050,11 +1071,11 @@ function loadGoLearnsetPokemonOptions() {
 
 function loadGoLearnsetMoveOptions() {
   const slot = $("goLearnsetSlot").value;
-  const category = slot === "노말기술" ? "노말" : "스페셜";
+  const category = normalizeGoMoveCategory(slot);
 
 const moves = adminGoMoves
   .filter(move =>
-    normalizeGoMoveCategory(move.category) === category
+    goMoveListCategory(move) === category
   )
   .sort((a, b) =>
     new Intl.Collator("ko").compare(

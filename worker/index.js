@@ -850,7 +850,7 @@ if (
     }, 400, cors);
   }
 
-  if (!["노말기술", "스페셜기술"].includes(moveSlot)) {
+  if (!["노말기술", "스페셜기술", "거다이기술", "Z기술"].includes(moveSlot)) {
     return json({
       error: "기술 종류가 올바르지 않습니다."
     }, 400, cors);
@@ -899,7 +899,7 @@ if (goLearnsetMatch && request.method === "PUT") {
   const formName = formNameKo(body.form_name || "기본폼");
   const isLegacy = body.is_legacy ? 1 : 0;
 
-  if (!["노말기술", "스페셜기술"].includes(moveSlot)) {
+  if (!["노말기술", "스페셜기술", "거다이기술", "Z기술"].includes(moveSlot)) {
     return json({
       error: "기술 종류가 올바르지 않습니다."
     }, 400, cors);
