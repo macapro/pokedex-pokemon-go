@@ -552,6 +552,7 @@ function clearForm() {
   $("pokemonForm").reset(); $("editId").value = ""; $("formName").value = "기본폼";$("rarityCategory").value = "일반";
 $("tradeStatus").value = "미설정";
   clearGoLearnsetEdit();
+  $("goLearnsetPokemon").value = "";
   $("pokemonEditPicker").value = "";
   $("editModeStatus").hidden = true;
   $("editModeStatus").textContent = "";
