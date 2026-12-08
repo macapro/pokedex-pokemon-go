@@ -62,6 +62,11 @@
     <div id="loginPanel"><p class="muted">관리자 비밀번호를 입력하세요.</p><form id="loginForm"><input id="adminPassword" type="password" placeholder="관리자 비밀번호" required><button class="primary" type="submit">로그인</button></form><p id="loginMessage" class="message"></p></div>
     <div id="adminPanel" hidden>
       <div class="admin-toolbar"><strong>도감 데이터 관리</strong><button id="logout" class="outline">로그아웃</button></div>
+      <label class="pokemon-picker">기존 포켓몬 선택
+        <select id="pokemonEditPicker">
+          <option value="">새 포켓몬 등록</option>
+        </select>
+      </label>
       <form id="pokemonForm" class="editor">
         <input type="hidden" id="editId">
         <p id="editModeStatus" class="edit-mode-status" role="status" hidden></p>
