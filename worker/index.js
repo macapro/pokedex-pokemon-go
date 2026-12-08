@@ -748,11 +748,10 @@ env.DB.prepare(`
   FROM pokemon_go_learnsets l
   JOIN pokemon_go_moves m ON m.id = l.move_id
   WHERE l.pokemon_id = ?
-    AND l.form_name = ?
   ORDER BY
     l.move_slot,
     m.name_ko
-`).bind(pokemonId, pokemon.form_name || "기본폼").all(),
+`).bind(pokemonId).all(),
 
    // 2. 포켓몬 GO 레이드 추천 기술
   env.DB.prepare(`
@@ -821,7 +820,7 @@ env.DB.prepare(`
   costumes: queries[5].results || [],
   transformations: queries[6].results || [],
   descriptions: queries[7].results || []
-}, 200, { ...cors, "Cache-Control": "public, max-age=15, s-maxage=30" });
+}, 200, { ...cors, "Cache-Control": "no-store" });
         
       }  if (path === "/api/admin/me" && request.method === "GET") {
         return json({ authenticated: admin }, 200, cors);
