@@ -74,6 +74,7 @@ function enhanceSearchableSelect(id, placeholder) {
 const FORM_NAMES_KO = {
   // 기본 및 시스템 폼
   "normal": "기본",
+  "Normal": "기본폼",
   "기본폼": "기본",
   "폼체인지": "폼체인지",
   "Standard": "기본폼", // 불비달마 기준 '노말모드'로 변경 가능

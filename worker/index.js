@@ -6,6 +6,10 @@ const json = (data, status = 200, extra = {}) =>
 // 포켓몬 폼 이름 한글 변환
 function formNameKo(name) {
   const names = {
+    "Normal": "기본폼",
+    "normal": "기본폼",
+    "Standard": "기본폼",
+    "standard": "기본폼",
     "Alolan": "알로라폼",
     "Galarian": "가라르폼",
     "Hisuian": "히스이폼",
