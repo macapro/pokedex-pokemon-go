@@ -5,6 +5,8 @@ const dialog = $("adminDialog");
 let adminItems = [];
 let adminGoStats = [];
 let publishedPokemonIndexPromise;
+let adminDataLoaded = false;
+let adminLoadPromise = null;
 
 function api(path, options = {}) {
   return fetch(API_BASE + path, {
@@ -642,22 +644,34 @@ function fillForm(p) {
   $("editModeStatus").hidden = false;
   $("pokemonForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
-async function loadAdmin() {
-  const data = await api("/api/admin/pokemon");
-  adminItems = data.items;
-  $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + adminItems.map(p =>
-    `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
-  ).join("");
-  enhanceSearchableSelect("pokemonEditPicker", "포켓몬 이름 또는 도감 번호 검색");
-  await loadAdminGoStats();
-  await loadGoMoves();
-  await loadRaidRecommendations();
-  await loadGoLearnsets();
-  $("adminListPicker").innerHTML = `<option value="">포켓몬 목록</option>` + adminItems.map(p =>
-    `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
-  ).join("");
-  enhanceSearchableSelect("adminListPicker", "포켓몬 이름 또는 도감 번호 검색");
-  $("deleteSelectedPokemon").disabled = true;
+async function loadAdmin(force = false) {
+  if (adminDataLoaded && !force) return;
+  if (adminLoadPromise) return adminLoadPromise;
+
+  adminLoadPromise = (async () => {
+    const data = await api("/api/admin/pokemon");
+    adminItems = data.items;
+    $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + adminItems.map(p =>
+      `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
+    ).join("");
+    enhanceSearchableSelect("pokemonEditPicker", "포켓몬 이름 또는 도감 번호 검색");
+
+    await Promise.all([loadAdminGoStats(), loadGoMoves()]);
+    await Promise.all([loadRaidRecommendations(), loadGoLearnsets()]);
+
+    $("adminListPicker").innerHTML = `<option value="">포켓몬 목록</option>` + adminItems.map(p =>
+      `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
+    ).join("");
+    enhanceSearchableSelect("adminListPicker", "포켓몬 이름 또는 도감 번호 검색");
+    $("deleteSelectedPokemon").disabled = true;
+  })();
+
+  try {
+    await adminLoadPromise;
+    adminDataLoaded = true;
+  } finally {
+    adminLoadPromise = null;
+  }
 }
 $("adminListPicker").addEventListener("change", () => {
   const selected = adminItems.find(p => String(p.id) === $("adminListPicker").value);
@@ -667,7 +681,7 @@ $("adminListPicker").addEventListener("change", () => {
 $("deleteSelectedPokemon").addEventListener("click", async () => {
   const id = $("adminListPicker").value;
   if (!id || !confirm("선택한 도감 항목을 삭제할까요?")) return;
-  try { await api(`/api/admin/pokemon/${id}`, {method:"DELETE"}); clearForm(); await loadAdmin(); await loadPublic(); }
+  try { await api(`/api/admin/pokemon/${id}`, {method:"DELETE"}); clearForm(); await loadAdmin(true); await loadPublic(); }
   catch(e) { $("adminMessage").textContent=e.message; }
 });
 $("pokemonEditPicker").addEventListener("change", () => {
@@ -1263,7 +1277,7 @@ $("pokemonForm").onsubmit = async e => {
       await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
     }
     $("adminMessage").textContent="저장했습니다.";
-    clearForm(); await loadAdmin(); await loadPublic();
+    clearForm(); await loadAdmin(true); await loadPublic();
   } catch(err) { $("adminMessage").textContent=err.message; }
 };
 loadPublic();
