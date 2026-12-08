@@ -748,9 +748,7 @@ env.DB.prepare(`
   FROM pokemon_go_learnsets l
   JOIN pokemon_go_moves m ON m.id = l.move_id
   WHERE l.pokemon_id = ?
-    OR (
-      ? IN ('거다이맥스', '다이맥스')
-      AND l.pokemon_id = (
+    OR l.pokemon_id = (
         SELECT id
         FROM pokemon
         WHERE national_number = ?
@@ -759,14 +757,12 @@ env.DB.prepare(`
         ORDER BY id
         LIMIT 1
       )
-    )
   ORDER BY
     CASE WHEN l.pokemon_id = ? THEN 0 ELSE 1 END,
     l.move_slot,
     m.name_ko
 `).bind(
   pokemonId,
-  pokemon.form_name || '기본폼',
   pokemon.national_number,
   pokemonId
 ).all(),
