@@ -625,6 +625,12 @@ function normalizeGoMoveCategory(category) {
 
   return value;
 }
+function goMoveListCategory(move) {
+  if (String(move.name_ko || "").trim().startsWith("거다이")) {
+    return "거다이기술";
+  }
+  return normalizeGoMoveCategory(move.category);
+}
 function clearGoMoveForm() {
   $("goMoveEditId").value = "";
   $("goMoveSlot").value = "노말";
@@ -642,7 +648,7 @@ async function loadGoMoves() {
 
   const renderList = (slot, elementId) => {
     const moves = adminGoMoves.filter(move =>
-      normalizeGoMoveCategory(move.category) === slot
+      goMoveListCategory(move) === slot
     );
     const byType = moves.reduce((groups, move) => {
       const type = move.move_type || "타입 미지정";
