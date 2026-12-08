@@ -629,6 +629,9 @@ function goMoveListCategory(move) {
   if (String(move.name_ko || "").trim().startsWith("거다이")) {
     return "거다이기술";
   }
+  if (/[（(]\s*z\s*[）)]/i.test(`${move.name_ko || ""} ${move.name_en || ""}`)) {
+    return "Z기술";
+  }
   return normalizeGoMoveCategory(move.category);
 }
 function clearGoMoveForm() {
