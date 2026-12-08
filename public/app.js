@@ -800,6 +800,8 @@ const moves = adminGoMoves
 
 function clearRaidRecommendationForm() {
   $("raidRecommendationEditId").value = "";
+  $("raidRecommendationPicker").value = "";
+  $("raidRecommendationDelete").disabled = true;
   $("raidPokemonSelect").value = "";
   $("raidBattleMode").value = "raid";
   $("raidMoveSlot").value = "FAST";
@@ -818,78 +820,38 @@ async function loadRaidRecommendations() {
   const data = await api("/api/admin/go-recommendations");
   adminRaidRecommendations = data.items || [];
 
-  $("raidRecommendationList").innerHTML =
-    adminRaidRecommendations.map(item => `
-      <div class="admin-row">
-        <div>
-          <strong>
-            ${esc(item.korean_name || "포켓몬 정보 없음")}
-            · ${esc(item.move_slot === "FAST" ? "노말" : "스페셜")}
-          </strong>
-          <small>
-            ${esc(item.move_name_ko || "기술 정보 없음")}
-            · ${esc(item.battle_mode)}
-            · 추천 순서 ${item.recommendation_order}
-          </small>
-        </div>
-        <div>
-          <button type="button" class="outline"
-            data-raid-edit="${item.id}">수정</button>
-          <button type="button" class="outline"
-            data-raid-delete="${item.id}">삭제</button>
-        </div>
-      </div>
-    `).join("") ||
-    `<p class="muted">등록된 추천 기술이 없습니다.</p>`;
-
-  document.querySelectorAll("[data-raid-edit]").forEach(button => {
-    button.onclick = () => {
-      const item = adminRaidRecommendations.find(row =>
-        row.id == button.dataset.raidEdit
-      );
-
-      if (!item) return;
-
-      $("raidRecommendationEditId").value = item.id;
-      $("raidPokemonSelect").value = item.pokemon_id;
-      $("raidBattleMode").value = item.battle_mode;
-      $("raidMoveSlot").value = item.move_slot;
-      loadRaidMoveOptions();
-      $("raidMoveSelect").value = item.move_id;
-      $("raidRecommendationOrder").value =
-        item.recommendation_order || 1;
-      $("raidRecommendationSource").value = item.source || "";
-
-      $("raidRecommendationSave").textContent = "추천 기술 수정";
-    };
-  });
-
-  document.querySelectorAll("[data-raid-delete]").forEach(button => {
-    button.onclick = async () => {
-      const item = adminRaidRecommendations.find(row =>
-        row.id == button.dataset.raidDelete
-      );
-
-      if (!item) return;
-
-      if (!confirm("이 레이드 추천 기술을 삭제할까요?")) return;
-
-      try {
-        await api(`/api/admin/go-recommendations/${item.id}`, {
-          method: "DELETE"
-        });
-
-        $("adminMessage").textContent =
-          "레이드 추천 기술을 삭제했습니다.";
-
-        clearRaidRecommendationForm();
-        await loadRaidRecommendations();
-      } catch (error) {
-        $("adminMessage").textContent = error.message;
-      }
-    };
-  });
+  const picker = $("raidRecommendationPicker");
+  const previous = picker.value;
+  picker.innerHTML = `<option value="">추천 기술을 선택하세요</option>` +
+    adminRaidRecommendations.map(item => `<option value="${item.id}">${esc(item.korean_name || "포켓몬 정보 없음")} · ${esc(item.move_name_ko || "기술 정보 없음")} · ${item.move_slot === "FAST" ? "노말" : "스페셜"}</option>`).join("");
+  if (adminRaidRecommendations.some(item => String(item.id) === previous)) picker.value = previous;
 }
+
+$("raidRecommendationPicker").addEventListener("change", () => {
+  const item = adminRaidRecommendations.find(row => String(row.id) === $("raidRecommendationPicker").value);
+  $("raidRecommendationDelete").disabled = !item;
+  if (!item) { clearRaidRecommendationForm(); return; }
+  $("raidRecommendationEditId").value = item.id;
+  $("raidPokemonSelect").value = item.pokemon_id;
+  $("raidBattleMode").value = item.battle_mode;
+  $("raidMoveSlot").value = item.move_slot;
+  loadRaidMoveOptions();
+  $("raidMoveSelect").value = item.move_id;
+  $("raidRecommendationOrder").value = item.recommendation_order || 1;
+  $("raidRecommendationSource").value = item.source || "";
+  $("raidRecommendationSave").textContent = "추천 기술 수정";
+});
+
+$("raidRecommendationDelete").addEventListener("click", async () => {
+  const id = $("raidRecommendationPicker").value;
+  if (!id || !confirm("선택한 레이드 추천 기술을 삭제할까요?")) return;
+  try {
+    await api(`/api/admin/go-recommendations/${id}`, {method:"DELETE"});
+    $("adminMessage").textContent = "레이드 추천 기술을 삭제했습니다.";
+    clearRaidRecommendationForm();
+    await loadRaidRecommendations();
+  } catch (error) { $("adminMessage").textContent = error.message; }
+});
 
 // 기술 구분을 바꾸면 해당 기술 목록 갱신
 $("raidMoveSlot").addEventListener("change", loadRaidMoveOptions);
@@ -1001,56 +963,62 @@ const moves = adminGoMoves
 async function loadGoLearnsets() {
   loadGoLearnsetPokemonOptions();
   loadGoLearnsetMoveOptions();
-
-  const pokemonId = $("goLearnsetPokemon").value;
-  const formName = $("goLearnsetForm").value.trim() || "기본폼";
-
-  if (!pokemonId) {
-    $("goLearnsetList").innerHTML =
-      `<p class="muted">포켓몬을 선택해 주세요.</p>`;
-    return;
-  }
-
-  const data = await api(
-    `/api/admin/go-learnsets?pokemon_id=${pokemonId}&form_name=${encodeURIComponent(formName)}`
-  );
+  const data = await api("/api/admin/go-learnsets");
 
   adminGoLearnsets = data.items || [];
-
-  $("goLearnsetList").innerHTML =
-    adminGoLearnsets.map(item => `
-      <div class="admin-row">
-        <div>
-          <strong>${esc(item.move_name_ko || "기술 정보 없음")}</strong>
-          <small>
-            ${esc(item.move_slot)}
-            · ${item.is_legacy ? "레거시 기술" : "일반 기술"}
-          </small>
-        </div>
-        <button type="button" class="outline"
-          data-go-learnset-delete="${item.id}">삭제</button>
-      </div>
-    `).join("") ||
-    `<p class="muted">등록된 습득 기술이 없습니다.</p>`;
-
-  document.querySelectorAll("[data-go-learnset-delete]").forEach(button => {
-    button.onclick = async () => {
-      if (!confirm("이 습득 기술을 삭제할까요?")) return;
-
-      try {
-        await api(
-          `/api/admin/go-learnsets/${button.dataset.goLearnsetDelete}`,
-          { method: "DELETE" }
-        );
-
-        $("adminMessage").textContent = "습득 기술을 삭제했습니다.";
-        await loadGoLearnsets();
-      } catch (error) {
-        $("adminMessage").textContent = error.message;
-      }
-    };
-  });
+  const picker = $("goLearnsetListPicker");
+  const previous = picker.value;
+  picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` +
+    adminGoLearnsets.map(item => `<option value="${item.id}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(item.korean_name)} · ${esc(item.form_name || item.pokemon_form || "기본폼")} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`).join("");
+  if (adminGoLearnsets.some(item => String(item.id) === previous)) picker.value = previous;
+  $("goLearnsetDelete").disabled = !picker.value;
 }
+
+function clearGoLearnsetEdit() {
+  $("goLearnsetEditId").value = "";
+  $("goLearnsetListPicker").value = "";
+  $("goLearnsetDelete").disabled = true;
+  $("goLearnsetCancel").hidden = true;
+  $("goLearnsetSave").textContent = "습득 기술 등록";
+  $("goLearnsetPokemon").disabled = false;
+  $("goLearnsetPokemon").value = "";
+  $("goLearnsetForm").value = "기본폼";
+  $("goLearnsetSlot").value = "노말기술";
+  loadGoLearnsetMoveOptions();
+  $("goLearnsetMove").disabled = false;
+  $("goLearnsetMove").value = "";
+  $("goLearnsetLegacy").checked = false;
+}
+
+$("goLearnsetListPicker").addEventListener("change", () => {
+  const item = adminGoLearnsets.find(row => String(row.id) === $("goLearnsetListPicker").value);
+  if (!item) { clearGoLearnsetEdit(); return; }
+  $("goLearnsetEditId").value = item.id;
+  $("goLearnsetPokemon").value = item.pokemon_id;
+  $("goLearnsetPokemon").disabled = true;
+  $("goLearnsetForm").value = item.form_name || item.pokemon_form || "기본폼";
+  $("goLearnsetSlot").value = item.move_slot;
+  loadGoLearnsetMoveOptions();
+  $("goLearnsetMove").value = item.move_id;
+  $("goLearnsetMove").disabled = true;
+  $("goLearnsetLegacy").checked = !!item.is_legacy;
+  $("goLearnsetSave").textContent = "습득 기술 수정";
+  $("goLearnsetCancel").hidden = false;
+  $("goLearnsetDelete").disabled = false;
+});
+
+$("goLearnsetCancel").addEventListener("click", clearGoLearnsetEdit);
+
+$("goLearnsetDelete").addEventListener("click", async () => {
+  const id = $("goLearnsetListPicker").value;
+  if (!id || !confirm("선택한 습득 기술을 삭제할까요?")) return;
+  try {
+    await api(`/api/admin/go-learnsets/${id}`, {method:"DELETE"});
+    $("adminMessage").textContent = "습득 기술을 삭제했습니다.";
+    clearGoLearnsetEdit();
+    await loadGoLearnsets();
+  } catch (error) { $("adminMessage").textContent = error.message; }
+});
 
 // 포켓몬, 폼, 기술 구분 변경 시 목록 갱신
 $("goLearnsetPokemon").addEventListener(
@@ -1085,14 +1053,17 @@ $("goLearnsetSave").addEventListener("click", async () => {
   }
 
   try {
-    await api("/api/admin/go-learnsets", {
-      method: "POST",
+    const editId = $("goLearnsetEditId").value;
+    await api(editId ? `/api/admin/go-learnsets/${editId}` : "/api/admin/go-learnsets", {
+      method: editId ? "PUT" : "POST",
       body: JSON.stringify(learnset)
     });
 
-    $("adminMessage").textContent =
-      "포켓몬 습득 기술을 등록했습니다.";
+    $("adminMessage").textContent = editId
+      ? "포켓몬 습득 기술을 수정했습니다."
+      : "포켓몬 습득 기술을 등록했습니다.";
 
+    clearGoLearnsetEdit();
     $("goLearnsetMove").value = "";
     $("goLearnsetLegacy").checked = false;
 

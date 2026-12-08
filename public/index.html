@@ -287,7 +287,10 @@
 
   <div class="move-admin-group">
     <h4>등록된 레이드 추천 기술</h4>
-    <div id="raidRecommendationList" class="move-admin-list"></div>
+    <label class="admin-pokemon-picker">등록된 추천 기술 목록
+      <select id="raidRecommendationPicker"><option value="">추천 기술을 선택하세요</option></select>
+    </label>
+    <button type="button" class="outline" id="raidRecommendationDelete" disabled>선택 추천 기술 삭제</button>
   </div>
 </section>
 
@@ -386,7 +389,14 @@
     <button type="button" id="goLearnsetSave">습득 기술 등록</button>
   </div>
 
-  <div id="goLearnsetList" class="move-admin-list"></div>
+  <input type="hidden" id="goLearnsetEditId">
+  <label class="admin-pokemon-picker">등록된 포켓몬별 GO 습득 기술
+    <select id="goLearnsetListPicker"><option value="">습득 기술을 선택하세요</option></select>
+  </label>
+  <div class="move-add-row">
+    <button type="button" class="outline" id="goLearnsetCancel" hidden>수정 취소</button>
+    <button type="button" class="outline" id="goLearnsetDelete" disabled>선택 습득 기술 삭제</button>
+  </div>
 </section>
 </section>
 
