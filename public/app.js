@@ -615,6 +615,14 @@ function normalizeGoMoveCategory(category) {
     return "스페셜";
   }
 
+  if (["거다이기술", "거다이맥스"].includes(value) || ["GMAX", "MAX"].includes(value.toUpperCase())) {
+    return "거다이기술";
+  }
+
+  if (value === "Z기술" || ["Z", "Z_MOVE", "Z-MOVE"].includes(value.toUpperCase())) {
+    return "Z기술";
+  }
+
   return value;
 }
 function clearGoMoveForm() {
@@ -623,7 +631,6 @@ function clearGoMoveForm() {
   $("goMoveNameKo").value = "";
   $("goMoveNameEn").value = "";
   $("goMoveType").value = "";
-  $("goMoveCategory").value = "노말";
   $("goMovePower").value = "";
   $("goMoveEnergy").value = "";
   $("goMoveSave").textContent = "기술 등록";
@@ -634,18 +641,23 @@ async function loadGoMoves() {
   adminGoMoves = data.items || [];
 
   const renderList = (slot, elementId) => {
-const moves = adminGoMoves
-  .filter(move =>
-    normalizeGoMoveCategory(move.category) === slot
-  )
-  .sort((a, b) =>
-    new Intl.Collator("ko").compare(
-      a.name_ko || "",
-      b.name_ko || ""
-    )
-  );
+    const moves = adminGoMoves.filter(move =>
+      normalizeGoMoveCategory(move.category) === slot
+    );
+    const byType = moves.reduce((groups, move) => {
+      const type = move.move_type || "타입 미지정";
+      (groups[type] ||= []).push(move);
+      return groups;
+    }, {});
+    const typeNames = Object.keys(byType).sort((a, b) =>
+      new Intl.Collator("ko").compare(a, b)
+    );
 
-    $(elementId).innerHTML = moves.map(move => `
+    $(elementId).innerHTML = typeNames.map(type => {
+      const typeMoves = byType[type].sort((a, b) =>
+        new Intl.Collator("ko").compare(a.name_ko || "", b.name_ko || "")
+      );
+      return `<details class="move-type-dropdown"><summary>${esc(type)} 타입 (${typeMoves.length})</summary><div class="move-type-moves">${typeMoves.map(move => `
       <div class="admin-row">
         <div>
           <strong>${esc(move.name_ko)}</strong>
@@ -663,11 +675,14 @@ const moves = adminGoMoves
             data-go-move-delete="${move.id}">삭제</button>
         </div>
       </div>
-    `).join("") || `<p class="muted">등록된 기술이 없습니다.</p>`;
+      `).join("")}</div></details>`;
+    }).join("") || `<p class="muted">등록된 기술이 없습니다.</p>`;
   };
 
   renderList("노말", "goFastMoveList");
   renderList("스페셜", "goChargedMoveList");
+  renderList("거다이기술", "goMaxMoveList");
+  renderList("Z기술", "goZMoveList");
 
   document.querySelectorAll("[data-go-move-edit]").forEach(button => {
     button.onclick = () => {
@@ -678,8 +693,7 @@ const moves = adminGoMoves
       if (!move) return;
 
       $("goMoveEditId").value = move.id;
-     $("goMoveSlot").value =
-  normalizeGoMoveCategory(move.category);
+      $("goMoveSlot").value = normalizeGoMoveCategory(move.category);
       $("goMoveNameKo").value = move.name_ko || "";
       $("goMoveNameEn").value = move.name_en || "";
       $("goMoveType").value = move.move_type || "";
