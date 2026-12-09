@@ -274,9 +274,13 @@ const FORM_NAMES_KO = {
 
   // 포켓몬 GO 이벤트/코스튬
   "Fall_2019": "2019 가을 코스튬",
+   "2019 가을 코스튬": "2019 가을 코스튬",
   "Winter_2020": "2020 겨울 코스튬",
+  "2020 겨울 코스튬": "2020 겨울 코스튬",
   "Wildarea_2025": "와일드에리어 2025",
-  "Gofest_2025_train_conductor": "2025 고페스트 열차장 코스튬"
+   "와일드에리어 2025":  "와일드에리어 2025",
+  "Gofest_2025_train_conductor": "2025 고페스트 열차장 코스튬",
+"2025 고페스트 열차장 코스튬":"2025 고페스트 열차장 코스튬"
 };
 
 // 포켓몬 폼 이름 한글 변환
@@ -1694,7 +1698,7 @@ const goLearnsetImportState = {
   running: false,
   paused: false,
   offset: 0,
-  total: 1024,
+  total: 1044,
   changes: 0,
   missingMoves: new Set(),
   log: []
