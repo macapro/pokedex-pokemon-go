@@ -1,0 +1,1 @@
+ALTER TABLE pokemon ADD COLUMN shiny_image_url TEXT NOT NULL DEFAULT '';

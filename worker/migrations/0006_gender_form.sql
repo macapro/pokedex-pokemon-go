@@ -1,0 +1,2 @@
+ALTER TABLE pokemon
+ADD COLUMN gender_form TEXT NOT NULL DEFAULT '';
