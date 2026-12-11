@@ -98,7 +98,7 @@ const FORM_NAMES_KO = {
   "울트라비스트": "울트라비스트",
 
   // 리전폼
-  "alola": "리전폼(알로라)",
+  "Alolan": "리전폼(알로라)",
   "리전폼(알로라)": "리전폼(알로라)",
   "Galarian": "리전폼(가라르)",
   "리전폼(가라르)": "리전폼(가라르)",
@@ -136,6 +136,7 @@ const FORM_NAMES_KO = {
   "Ice_rider": "백마 탄 모습",
   "Shadow_rider": "흑마 탄 모습",
   "Single_strike": "일격의 태세",
+  "일격의 태세": "일격의 태세",
   "Rapid_strike": "연격의 태세",
   "Complete": "퍼펙트폼",
   "Complete_fifty_percent": "50%폼",
@@ -185,8 +186,8 @@ const FORM_NAMES_KO = {
   "Jungle": "정글무늬",
   "Marine": "마린무늬",
   "Meadow": "화원무늬",
+  " Modern": "모던무늬",
   "Monsoon": "스콜무늬",
-  "Modern": "모던무늬",
   "Ocean": "오션무늬",
   "Polar": "설국무늬",
   "River": "대하무늬",
@@ -275,19 +276,15 @@ const FORM_NAMES_KO = {
 
   // 포켓몬 GO 이벤트/코스튬
   "Fall_2019": "2019 가을 코스튬",
-   "2019 가을 코스튬": "2019 가을 코스튬",
   "Winter_2020": "2020 겨울 코스튬",
-  "2020 겨울 코스튬": "2020 겨울 코스튬",
   "Wildarea_2025": "와일드에리어 2025",
-   "와일드에리어 2025":  "와일드에리어 2025",
-  "Gofest_2025_train_conductor": "2025 고페스트 열차장 코스튬",
-"2025 고페스트 열차장 코스튬":"2025 고페스트 열차장 코스튬"
+  "Gofest_2025_train_conductor": "2025 고페스트 열차장 코스튬"
 };
 
 // 포켓몬 폼 이름 한글 변환
 function formNameKo(name) {
   if (!name) return "기본폼";
-  return FORM_NAMES_KO[name] || `미번역: ${name.replaceAll("_", " ")}`;
+  return FORM_NAMES_KO[name] || "기타 폼";
 }
 
 window.formNameKo = formNameKo;
@@ -297,6 +294,14 @@ function card(p) {
   const image = p.image_url
     ? `<img src="${esc(p.image_url)}" alt="${esc(p.korean_name)}" loading="lazy" onerror="this.remove()">`
     : "";
+
+  const zygardeMatch = Number(p.national_number) === 718
+    ? p.korean_name.match(/^지가르데\((.+)\)$/)
+    : null;
+  const zygardeFormLabel = zygardeMatch
+    ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
+    : "";
+  const displayName = zygardeMatch ? "지가르데" : p.korean_name;
 
   const types = [p.type1,p.type2]
     .filter(Boolean)
@@ -316,8 +321,8 @@ function card(p) {
         No. ${String(p.national_number).padStart(4,"0")}
       </div>
       <h3>
-        ${esc(p.korean_name)}
-      <small>${esc(formNameKo(p.form_name))}</small>
+        ${esc(displayName)}
+        ${zygardeFormLabel ? `<small>${esc(zygardeFormLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
     </article>
@@ -430,6 +435,7 @@ async function openPokemonDetail(id) {
           ${info("영문 이름", p.english_name)}
           ${info("타입", [p.type1, p.type2].filter(Boolean).join(" / "))}
           ${info("폼", p.form_name)}
+          ${p.gender_form ? info("성별", p.gender_form) : ""}
           ${info("세대", p.generation)}
           ${info("지역", p.region)}
           ${info("포켓몬 분류", p.rarity_category || "일반")}
@@ -603,20 +609,47 @@ async function loadPublic() {
   const q = $("search").value.trim();
   const type = $("typeFilter").value;
   const category = $("categoryFilter").value;
+  const generation = $("generationFilter").value;
+  const formCategory = $("formFilter").value;
   try {
    const data = await api(
-  `/api/pokemon?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&category=${encodeURIComponent(category)}`
+  `/api/pokemon?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&category=${encodeURIComponent(category)}&generation=${encodeURIComponent(generation)}&form_category=${encodeURIComponent(formCategory)}`
 );
     $("count").textContent = `${data.items.length}개 항목`;
-    $("grid").innerHTML = data.items.length ? data.items.map(card).join("") : `<div class="empty">검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.</div>`;
+    const emptyMessage = formCategory === "costume"
+      ? "등록된 공개 이벤트·코스튬 데이터가 없습니다."
+      : "검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.";
+    $("grid").innerHTML = data.items.length ? data.items.map(card).join("") : `<div class="empty">${emptyMessage}</div>`;
     document.querySelectorAll(".pokemon-art img").forEach(img => img.addEventListener("error", () => { img.parentElement.querySelector(".placeholder").hidden = false; }));
   } catch (e) {
     $("count").textContent = "연결 필요";
     $("grid").innerHTML = `<div class="empty">도감 API에 연결할 수 없습니다.<br>${esc(e.message)}<br><br>배포 후 public/app.js의 API_BASE를 Worker 주소로 설정하세요.</div>`;
   }
 }
+function getFormCategories() {
+  try {
+    const categories = JSON.parse($("formCategories").value || "[]");
+    return Array.isArray(categories) ? categories : [];
+  } catch {
+    return [];
+  }
+}
+function setFormCategories(categories) {
+  const allowed = new Set([...document.querySelectorAll("[data-form-category]")]
+    .map(button => button.dataset.formCategory).filter(Boolean));
+  const selected = [...new Set((Array.isArray(categories) ? categories : []).filter(category => allowed.has(category)))];
+  $("formCategories").value = JSON.stringify(selected);
+  document.querySelectorAll("[data-form-category]").forEach(button => {
+    const category = button.dataset.formCategory || "";
+    button.setAttribute("aria-pressed", category ? (selected.includes(category) ? "true" : "false") : (selected.length ? "false" : "true"));
+  });
+}
 function clearForm() {
   $("pokemonForm").reset(); $("editId").value = ""; $("formName").value = "기본폼";$("rarityCategory").value = "일반";
+  setFormCategories([]);
+  $("isBaseForm").checked = true;
+  $("genderForm").value = "";
+  $("isBaseForm").disabled = false;
 $("tradeStatus").value = "미설정";
   clearGoLearnsetEdit();
   $("goLearnsetPokemon").value = "";
@@ -633,6 +666,11 @@ function fillForm(p) {
   clearGoLearnsetEdit();
   $("editId").value=p.id; $("number").value=p.national_number; $("koreanName").value=p.korean_name;
   $("englishName").value=p.english_name||""; $("slug").value=p.slug; $("formName").value=p.form_name||"기본폼";
+  const hasGenderCategory = Boolean(p.gender_form) || (p.form_categories || []).includes("gender_forms");
+  $("isBaseForm").checked=!!p.is_base_form && !hasGenderCategory;
+  $("genderForm").value=p.gender_form||"";
+  setFormCategories(p.form_categories || (p.gender_form ? ["gender_forms"] : []));
+  $("isBaseForm").disabled=hasGenderCategory;
   $("generation").value=p.generation||""; $("region").value=p.region||""; $("imageUrl").value=p.image_url||""; $("shinyImageUrl").value=p.shiny_image_url||"";
   $("type1").value=p.type1||""; $("type2").value=p.type2||""; $("description").value=p.description||"";
   $("published").checked=!!p.is_published;
@@ -659,7 +697,7 @@ async function loadAdmin(force = false) {
     const data = await api("/api/admin/pokemon");
     adminItems = data.items;
     $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + adminItems.map(p =>
-      `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
+      `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.gender_form || p.form_name || "기본폼")}</option>`
     ).join("");
     enhanceSearchableSelect("pokemonEditPicker", "포켓몬 이름 또는 도감 번호 검색");
 
@@ -1231,6 +1269,8 @@ $("goLearnsetSave").addEventListener("click", async () => {
 $("search").addEventListener("input", loadPublic);
 $("typeFilter").addEventListener("change", loadPublic);
 $("categoryFilter").addEventListener("change", loadPublic);
+$("generationFilter").addEventListener("change", loadPublic);
+$("formFilter").addEventListener("change", loadPublic);
 $("adminOpen").onclick = async () => {
   dialog.showModal();
   try {
@@ -1253,12 +1293,42 @@ $("logout").onclick = async () => {
   await api("/api/admin/logout",{method:"POST"}); $("adminPanel").hidden=true; $("loginPanel").hidden=false;
 };
 $("resetForm").onclick = clearForm;
+$("genderForm").addEventListener("change", () => {
+  const isGenderForm = Boolean($("genderForm").value);
+  if (isGenderForm) $("isBaseForm").checked = false;
+  $("isBaseForm").disabled = isGenderForm;
+  const categories = getFormCategories().filter(category => category !== "gender_forms");
+  if (isGenderForm) categories.push("gender_forms");
+  setFormCategories(categories);
+});
+document.querySelectorAll("[data-form-category]").forEach(button => {
+  button.addEventListener("click", () => {
+    const category = button.dataset.formCategory || "";
+    const categories = getFormCategories();
+    if (!category) {
+      setFormCategories([]);
+      $("genderForm").value = "";
+      $("isBaseForm").disabled = false;
+      return;
+    }
+    const selected = categories.includes(category);
+    setFormCategories(selected ? categories.filter(item => item !== category) : [...categories, category]);
+    if (category === "gender_forms") {
+      if (selected) $("genderForm").value = "";
+      $("isBaseForm").checked = false;
+      $("isBaseForm").disabled = !selected;
+    }
+  });
+});
 $("pokemonForm").onsubmit = async e => {
   e.preventDefault();
   const p = {
     national_number:$("number").value, korean_name:$("koreanName").value,
     english_name:$("englishName").value, slug:$("slug").value,
     form_name:$("formName").value, generation:$("generation").value,
+    is_base_form:$("isBaseForm").checked,
+    gender_form:$("genderForm").value,
+    form_categories:getFormCategories(),
     region:$("region").value, image_url:$("imageUrl").value,
     shiny_image_url:$("shinyImageUrl").value,
     type1:$("type1").value, type2:$("type2").value,
@@ -1699,7 +1769,7 @@ const goLearnsetImportState = {
   running: false,
   paused: false,
   offset: 0,
-  total: 1044,
+  total: 1024,
   changes: 0,
   missingMoves: new Set(),
   log: []
