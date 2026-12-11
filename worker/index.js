@@ -109,12 +109,26 @@ function validPokemon(body) {
   const slug = cleanString(body.slug, 100).toLowerCase();
   const generation = body.generation === "" || body.generation == null
     ? null : Number(body.generation);
+  const genderForm = cleanString(body.gender_form, 10);
+  const allowedFormCategories = new Set([
+    "other_forms", "costume", "mega", "terastal", "dynamax", "gigantamax",
+    "gender_forms", "paradox_past", "paradox_future", "ultra_beast",
+    "alola", "galar", "hisui", "paldea"
+  ]);
+  const formCategories = Array.isArray(body.form_categories)
+    ? [...new Set(body.form_categories.map(category => cleanString(category, 30)))]
+    : [];
+  if (formCategories.some(category => !allowedFormCategories.has(category))) return null;
+  if (genderForm && !formCategories.includes("gender_forms")) {
+    formCategories.push("gender_forms");
+  }
 
   if (
     !Number.isInteger(number) ||
     number < 1 ||
     number > 99999 ||
     (generation !== null && (!Number.isInteger(generation) || generation < 1 || generation > 9)) ||
+    !["", "수컷", "암컷"].includes(genderForm) ||
     !name ||
     !/^[a-z0-9-]+$/.test(slug)
   ) return null;
@@ -125,6 +139,9 @@ function validPokemon(body) {
     korean_name: name,
     english_name: cleanString(body.english_name, 100),
     form_name: cleanString(body.form_name, 100) || "",
+    is_base_form: formCategories.includes("gender_forms") ? 0 : (body.is_base_form ? 1 : 0),
+    gender_form: genderForm,
+    form_categories: formCategories,
     generation,
     region: cleanString(body.region, 80),
     image_url: cleanString(body.image_url, 1000),
@@ -332,12 +349,26 @@ export default {
         const q = cleanString(url.searchParams.get("q"), 100);
         const type = cleanString(url.searchParams.get("type"), 30);
         const category = cleanString(url.searchParams.get("category"), 30);
+        const generation = cleanString(url.searchParams.get("generation"), 2);
+        const formCategory = cleanString(url.searchParams.get("form_category"), 30);
         let sql = "SELECT * FROM pokemon WHERE is_published = 1";
         const args = [];
         if (q) { sql += " AND (korean_name LIKE ? OR english_name LIKE ? OR CAST(national_number AS TEXT) LIKE ?)"; args.push(`%${q}%`,`%${q}%`,`%${q}%`); }
        if (type) {
   sql += " AND (type1 = ? OR type2 = ?)";
   args.push(type, type);
+}
+if (/^[1-9]$/.test(generation)) {
+  sql += " AND generation = ?";
+  args.push(Number(generation));
+}
+const showAllZygardeForms = /지가르데|zygarde/i.test(q);
+if (!formCategory && !showAllZygardeForms) {
+  sql += ` AND is_base_form = 1
+    AND NOT EXISTS (
+      SELECT 1 FROM pokemon_form_categories fc
+      WHERE fc.pokemon_id = pokemon.id AND fc.category = 'gender_forms'
+    )`;
 }
 
 if (category === "legendary") {
@@ -350,7 +381,7 @@ if (category === "mythical") {
 }
 
 if (category === "mega") {
-  sql += " AND form_name = '메가진화'";
+  sql += " AND form_name IN ('메가진화', '원시회귀')";
 }
 
 if (category === "paradox_past") {
@@ -393,6 +424,113 @@ if (category === "paldea") {
   sql += " AND form_name = '리전폼(팔데아)'";
 }
 
+const formCategoryNames = {
+  mega: "메가진화",
+  terastal: "테라스탈",
+  dynamax: "다이맥스",
+  gigantamax: "거다이맥스",
+  form_change: "폼체인지",
+  paradox_past: "패러독스(과거)",
+  paradox_future: "패러독스(미래)",
+  ultra_beast: "울트라비스트",
+  alola: "리전폼(알로라)",
+  galar: "리전폼(가라르)",
+  hisui: "리전폼(히스이)",
+  paldea: "리전폼(팔데아)"
+};
+if (formCategory === "gender_forms") {
+  sql += ` AND (
+    gender_form IN ('수컷', '암컷')
+    OR EXISTS (
+      SELECT 1 FROM pokemon_form_categories fc
+      WHERE fc.pokemon_id = pokemon.id AND fc.category = 'gender_forms'
+    )
+  )`;
+} else if (formCategory === "gigantamax") {
+  sql += ` AND (
+    form_name = '거다이맥스'
+    OR EXISTS (
+      SELECT 1 FROM pokemon_form_categories fc
+      WHERE fc.pokemon_id = pokemon.id AND fc.category = 'gigantamax'
+    )
+    OR (
+      is_base_form = 1
+      AND EXISTS (
+        SELECT 1 FROM pokemon gmax
+        WHERE gmax.national_number = pokemon.national_number
+          AND gmax.is_published = 1
+          AND (gmax.form_name = '거다이맥스' OR EXISTS (
+            SELECT 1 FROM pokemon_form_categories fc
+            WHERE fc.pokemon_id = gmax.id AND fc.category = 'gigantamax'
+          ))
+      )
+    )
+  )`;
+} else if (formCategoryNames[formCategory]) {
+  if (formCategory === "mega") {
+    sql += ` AND (
+      EXISTS (
+        SELECT 1 FROM pokemon_form_categories fc
+        WHERE fc.pokemon_id = pokemon.id AND fc.category = 'mega'
+      )
+      OR form_name IN ('메가진화', '원시회귀')
+    )`;
+  } else {
+    sql += ` AND (
+      EXISTS (
+        SELECT 1 FROM pokemon_form_categories fc
+        WHERE fc.pokemon_id = pokemon.id AND fc.category = ?
+      )
+      OR form_name = ?
+    )`;
+    args.push(formCategory, formCategoryNames[formCategory]);
+  }
+}
+if (formCategory === "costume") {
+  sql += ` AND (
+    EXISTS (
+      SELECT 1 FROM pokemon_form_categories fc
+      WHERE fc.pokemon_id = pokemon.id AND fc.category = 'costume'
+    )
+    OR
+    EXISTS (
+      SELECT 1 FROM pokemon_costumes c
+      WHERE c.pokemon_id = pokemon.id AND c.is_published = 1
+    )
+    OR form_name IN ('Fall_2019', 'Winter_2020', 'Wildarea_2025', 'Gofest_2025_train_conductor')
+  )`;
+}
+if (formCategory === "other_forms" || formCategory === "form_change") {
+  sql += ` AND (
+    EXISTS (
+      SELECT 1 FROM pokemon_form_categories fc
+      WHERE fc.pokemon_id = pokemon.id AND fc.category = 'other_forms'
+    )
+    OR (
+      NOT EXISTS (
+        SELECT 1 FROM pokemon_form_categories fc
+        WHERE fc.pokemon_id = pokemon.id
+      )
+      AND (
+        (national_number = 773 AND form_name = '기본폼')
+        OR form_name IS NULL
+        OR form_name = ''
+        OR form_name NOT IN (
+          '기본폼', '메가진화', '원시회귀', '테라스탈', '다이맥스', '거다이맥스',
+          '울트라비스트', '패러독스(과거)', '패러독스(미래)',
+          '리전폼(알로라)', '리전폼(가라르)',
+          '리전폼(히스이)', '리전폼(팔데아)',
+          'Fall_2019', 'Winter_2020', 'Wildarea_2025',
+          'Gofest_2025_train_conductor'
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM pokemon_costumes c
+        WHERE c.pokemon_id = pokemon.id AND c.is_published = 1
+      )
+    )
+  )`;
+}
 sql += " ORDER BY national_number, sort_order, id";
         
         const result = await env.DB.prepare(sql).bind(...args).all();
@@ -2623,8 +2761,22 @@ if (existingForm) {
 
         
         if (path === "/api/admin/pokemon" && request.method === "GET") {
-          const result = await env.DB.prepare("SELECT * FROM pokemon ORDER BY national_number, sort_order, id").all();
-          return json({ items: result.results || [] }, 200, cors);
+          const [pokemonResult, categoryResult] = await Promise.all([
+            env.DB.prepare("SELECT * FROM pokemon ORDER BY national_number, sort_order, id").all(),
+            env.DB.prepare("SELECT pokemon_id, category FROM pokemon_form_categories ORDER BY pokemon_id, category").all()
+          ]);
+          const categoriesByPokemon = new Map();
+          for (const row of categoryResult.results || []) {
+            const categories = categoriesByPokemon.get(Number(row.pokemon_id)) || [];
+            categories.push(row.category);
+            categoriesByPokemon.set(Number(row.pokemon_id), categories);
+          }
+          return json({
+            items: (pokemonResult.results || []).map(pokemon => ({
+              ...pokemon,
+              form_categories: categoriesByPokemon.get(Number(pokemon.id)) || []
+            }))
+          }, 200, cors);
         }
         if (path === "/api/admin/pokemon" && request.method === "POST") {
           const body = await request.json();
@@ -2637,6 +2789,8 @@ if (existingForm) {
   korean_name,
   english_name,
   form_name,
+  is_base_form,
+  gender_form,
   generation,
   region,
   image_url,
@@ -2650,13 +2804,15 @@ if (existingForm) {
   trade_status,
   updated_at
 )
-VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
 `).bind(
   p.national_number,
   p.slug,
   p.korean_name,
   p.english_name,
   p.form_name,
+  p.is_base_form,
+  p.gender_form,
   p.generation,
   p.region,
   p.image_url,
@@ -2669,15 +2825,29 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
   p.rarity_category || "일반",
   p.trade_status || "미설정"
 ).run();
-          return json({ ok: true, id: result.meta.last_row_id }, 201, cors);
+          const pokemonId = result.meta.last_row_id;
+          if (p.form_categories.length) {
+            await env.DB.batch(p.form_categories.map(category => env.DB.prepare(`
+              INSERT OR IGNORE INTO pokemon_form_categories (pokemon_id, category)
+              VALUES (?, ?)
+            `).bind(pokemonId, category)));
+          }
+          return json({ ok: true, id: pokemonId }, 201, cors);
         }
         const edit = path.match(/^\/api\/admin\/pokemon\/(\d+)$/);
         if (edit && request.method === "PUT") {
           const p = validPokemon(await request.json());
           if (!p) return json({ error: "입력값을 확인해 주세요." }, 400, cors);
           await env.DB.prepare(`
-            UPDATE pokemon SET national_number=?,slug=?,korean_name=?,english_name=?,form_name=?,generation=?,region=?,image_url=?,shiny_image_url=?,type1=?,type2=?,description=?,is_published=?,sort_order=?,rarity_category=?,trade_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?
-          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.generation,p.region,p.image_url,p.shiny_image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정",Number(edit[1])).run();
+            UPDATE pokemon SET national_number=?,slug=?,korean_name=?,english_name=?,form_name=?,is_base_form=?,gender_form=?,generation=?,region=?,image_url=?,shiny_image_url=?,type1=?,type2=?,description=?,is_published=?,sort_order=?,rarity_category=?,trade_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?
+          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.is_base_form,p.gender_form,p.generation,p.region,p.image_url,p.shiny_image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정",Number(edit[1])).run();
+          await env.DB.prepare("DELETE FROM pokemon_form_categories WHERE pokemon_id=?").bind(Number(edit[1])).run();
+          if (p.form_categories.length) {
+            await env.DB.batch(p.form_categories.map(category => env.DB.prepare(`
+              INSERT OR IGNORE INTO pokemon_form_categories (pokemon_id, category)
+              VALUES (?, ?)
+            `).bind(Number(edit[1]), category)));
+          }
           return json({ ok: true }, 200, cors);
         }
         if (edit && request.method === "DELETE") {
