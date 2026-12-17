@@ -10,4 +10,4 @@ database_id = ""
 migrations_dir = "worker/migrations"
 
 [vars]
-SITE_ORIGIN = ""
+SITE_ORIGIN = "https://pokedex-pokemon-go.pages.dev"
