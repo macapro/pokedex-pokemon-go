@@ -297,9 +297,8 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
   if (path === "/api/public/pokemon-detail") {
     const id = Number(url.searchParams.get("pokemon_id") || 0); const selected = published.find(item => Number(item.id) === id);
     if (!selected) return json({ error: "포켓몬을 찾을 수 없습니다." }, 404, cors);
-    const base = published.find(item => Number(item.national_number) === Number(selected.national_number) && item.form_name === "기본폼");
-    const isVivillon = Number(selected.national_number) === 666;
-    const related = new Set((isVivillon ? published.filter(item => Number(item.national_number) === 666).map(item => item.id) : [selected.id, base?.id]).filter(Boolean).map(Number));
+    const base = published.find(item => Number(item.national_number) === Number(selected.national_number) && (Number(item.is_base_form) === 1 || item.form_name === "기본폼"));
+    const related = new Set([selected.id, base?.id].filter(Boolean).map(Number));
     const extrasRelated = new Set([selected.id, base?.id].filter(Boolean).map(Number));
     const [stats, learnsets, moves, recommendations, mainMoves, mainRows, forms, costumes, transformations, descriptions] = await Promise.all([
       read(env, COLLECTIONS["go-stats"]), read(env, COLLECTIONS["go-learnsets"]), read(env, COLLECTIONS["go-moves"]), read(env, COLLECTIONS["go-recommendations"]), read(env, COLLECTIONS["main-moves"]),

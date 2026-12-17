@@ -33,22 +33,22 @@ function api(path, options = {}) {
   });
 }
 async function refreshD1Status() {
-  const badge = $("d1Status");
-  if (!badge) return;
-  try {
-    const response = await fetch(`${API_BASE}/api/health`, { cache: "no-store" });
-    const health = await response.json();
-    const online = response.ok && health.d1 === "online";
+  const badges = [$("d1Status"), $("adminD1Status")].filter(Boolean);
+  if (!badges.length) return;
+  const setStatus = online => badges.forEach(badge => {
     badge.classList.toggle("is-online", online);
     badge.classList.toggle("is-offline", !online);
     badge.classList.remove("is-checking");
     badge.querySelector("span").textContent = online ? "온라인" : "오프라인";
     badge.title = online ? "D1 연결됨" : "D1에 연결할 수 없습니다";
+  });
+  try {
+    const response = await fetch(`${API_BASE}/api/health`, { cache: "no-store" });
+    const health = await response.json();
+    const online = response.ok && health.d1 === "online";
+    setStatus(online);
   } catch {
-    badge.classList.remove("is-checking", "is-online");
-    badge.classList.add("is-offline");
-    badge.querySelector("span").textContent = "오프라인";
-    badge.title = "D1에 연결할 수 없습니다";
+    setStatus(false);
   }
 }
 function esc(s) {
@@ -417,14 +417,13 @@ async function getMainMoveSummaries(pokemonIds) {
 async function getStaticPokemonDetail(id) {
   const pokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
   if (!pokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
+  let latest = null;
   try {
-    const latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(id)}`);
-    if (latest?.pokemon) return latest;
+    latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(id)}`);
   } catch { /* use the published static snapshot if the shared store is offline */ }
   const items = await getPublishedPokemonIndex();
-  const base = items.find(item => Number(item.national_number) === Number(pokemon.national_number) && item.form_name === "기본폼");
-  const isVivillon = Number(pokemon.national_number) === 666;
-  const relatedIds = [...new Set((isVivillon ? items.filter(item => Number(item.national_number) === 666).map(item => item.id) : [pokemon.id, base?.id]).filter(Boolean).map(Number))];
+  const base = items.find(item => Number(item.national_number) === Number(pokemon.national_number) && (Number(item.is_base_form) === 1 || item.form_name === "기본폼"));
+  const relatedIds = [...new Set([pokemon.id, base?.id].filter(Boolean).map(Number))];
   const extrasIds = new Set([pokemon.id, base?.id].filter(Boolean).map(Number));
   const [{go, extras}, mainMoveSummaries] = await Promise.all([
     getStaticDetailData(),
@@ -456,7 +455,7 @@ async function getStaticPokemonDetail(id) {
   const mainMoves = relatedIds.flatMap(pokemonId => (mainMoveSummaries[String(pokemonId)] || []).flatMap(move =>
     (move.generations || []).map(generation => ({name_ko: move.name, generation}))
   ));
-  return {
+  const snapshot = {
     pokemon,
     go_stats: (go.pokemon_go_stats || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id)),
     go_moves: goMoves,
@@ -466,6 +465,24 @@ async function getStaticPokemonDetail(id) {
     costumes: findRelated(extras.pokemon_costumes).filter(row => Number(row.is_published) === 1),
     transformations: findRelated(extras.pokemon_transformations).filter(row => Number(row.is_published) === 1),
     descriptions: findRelated(extras.pokemon_descriptions)
+  };
+  if (!latest?.pokemon) return snapshot;
+  const merge = (field, keyOf) => {
+    const rows = new Map();
+    for (const row of [...(snapshot[field] || []), ...(latest[field] || [])]) rows.set(keyOf(row), row);
+    return [...rows.values()];
+  };
+  return {
+    ...snapshot,
+    ...latest,
+    go_stats: merge("go_stats", row => String(row.pokemon_id)),
+    go_moves: merge("go_moves", row => `${row.id ?? row.move_id}:${row.move_slot}`),
+    go_recommendations: merge("go_recommendations", row => `${row.id ?? row.move_id}:${row.battle_mode || "raid"}`),
+    main_moves: merge("main_moves", row => `${String(row.name_ko || row.name_en).toLocaleLowerCase()}:${row.generation || 0}`),
+    forms: merge("forms", row => String(row.id ?? `${row.pokemon_id}:${row.form_name}`)),
+    costumes: merge("costumes", row => String(row.id ?? `${row.pokemon_id}:${row.costume_name}`)),
+    transformations: merge("transformations", row => String(row.id ?? `${row.pokemon_id}:${row.transformation_name}`)),
+    descriptions: merge("descriptions", row => String(row.id ?? `${row.pokemon_id}:${row.language || "ko"}`))
   };
 }
 function roundedPath(context, x, y, width, height, radius) {

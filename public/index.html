@@ -90,7 +90,7 @@
     <div class="dialog-head"><div><p class="eyebrow">ADMIN CONSOLE</p><h2>관리자 센터</h2></div><button class="icon-btn" id="adminClose" aria-label="닫기">×</button></div>
     <div id="loginPanel"><p class="muted">관리자 비밀번호를 입력하세요.</p><form id="loginForm"><input id="adminPassword" type="password" placeholder="관리자 비밀번호" required><button class="primary" type="submit">로그인</button></form><p id="loginMessage" class="message"></p></div>
     <div id="adminPanel" hidden>
-      <div class="admin-toolbar"><strong>도감 데이터 관리</strong><button id="logout" class="outline">로그아웃</button></div>
+      <div class="admin-toolbar"><div class="admin-toolbar-status"><strong>도감 데이터 관리</strong><span id="adminD1Status" class="connection-status is-checking" role="status" aria-live="polite" title="D1 연결 상태"><i class="status-dot" aria-hidden="true"></i><span>D1 확인 중</span></span></div><button id="logout" class="outline">로그아웃</button></div>
       <label class="pokemon-picker">기존 포켓몬 선택
         <select id="pokemonEditPicker">
           <option value="">새 포켓몬 등록</option>
