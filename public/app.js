@@ -832,12 +832,12 @@ ${(() => {
         };
       }
     }
+    const shareText = `No. ${String(p.national_number).padStart(4, "0")} ${p.korean_name} · ${[p.form_name, p.type1, p.type2].filter(Boolean).join(" · ")} 포켓몬 도감`;
     const shareButton = $("sharePokemonButton");
     if (shareButton) shareButton.onclick = async () => {
       const currentImage = $("detailPokemonImage")?.src || normalImageUrl;
       const isShiny = Boolean(shinyImageUrl && currentImage === new URL(shinyImageUrl, location.href).href);
       const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(p.id)}${isShiny ? "?shiny=1" : ""}`, API_BASE).href;
-      const shareText = `No. ${String(p.national_number).padStart(4, "0")} ${p.korean_name} · ${[p.form_name, p.type1, p.type2].filter(Boolean).join(" · ")} 포켓몬 도감`;
       try {
         if (navigator.share) await navigator.share({ title: `${p.korean_name} | POKÉDEX포켓몬고`, text: shareText, url: shareUrl });
         else {
@@ -875,10 +875,12 @@ ${(() => {
       shareImageButton.textContent = "이미지 만드는 중…";
       try {
         const currentImage = $("detailPokemonImage")?.src || normalImageUrl || defaultPokemonArtwork(p);
+        const isShiny = Boolean(shinyImageUrl && currentImage === new URL(shinyImageUrl, location.href).href);
+        const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(p.id)}${isShiny ? "?shiny=1" : ""}`, API_BASE).href;
         const blob = await makePokemonShareImage(p, currentImage);
         const file = new File([blob], `${p.slug || "pokemon"}-pokedex-share.png`, { type: "image/png" });
         if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ title: `${p.korean_name} | POKÉDEX포켓몬고`, text: `${shareText} · ${new URL(`/share/pokemon/${encodeURIComponent(p.id)}`, API_BASE).href}`, files: [file] });
+          await navigator.share({ title: `${p.korean_name} | POKÉDEX포켓몬고`, text: `${shareText} · ${shareUrl}`, files: [file] });
         } else {
           const objectUrl = URL.createObjectURL(blob);
           const link = document.createElement("a");
