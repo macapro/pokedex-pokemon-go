@@ -298,17 +298,32 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
     const id = Number(url.searchParams.get("pokemon_id") || 0); const selected = published.find(item => Number(item.id) === id);
     if (!selected) return json({ error: "포켓몬을 찾을 수 없습니다." }, 404, cors);
     const base = published.find(item => Number(item.national_number) === Number(selected.national_number) && item.form_name === "기본폼");
-    const related = new Set([selected.id, base?.id].filter(Boolean).map(Number));
+    const isVivillon = Number(selected.national_number) === 666;
+    const related = new Set((isVivillon ? published.filter(item => Number(item.national_number) === 666).map(item => item.id) : [selected.id, base?.id]).filter(Boolean).map(Number));
+    const extrasRelated = new Set([selected.id, base?.id].filter(Boolean).map(Number));
     const [stats, learnsets, moves, recommendations, mainMoves, mainRows, forms, costumes, transformations, descriptions] = await Promise.all([
       read(env, COLLECTIONS["go-stats"]), read(env, COLLECTIONS["go-learnsets"]), read(env, COLLECTIONS["go-moves"]), read(env, COLLECTIONS["go-recommendations"]), read(env, COLLECTIONS["main-moves"]),
       Promise.all([...related].map(pokemonId => mainRows(env, pokemonId))).then(groups => groups.flat()),
       read(env, COLLECTIONS.forms), read(env, COLLECTIONS.costumes), read(env, COLLECTIONS.transformations), read(env, COLLECTIONS.descriptions)
     ]);
     const moveIndex = new Map(moves.map(item => [Number(item.id), item])); const mainMoveIndex = new Map(mainMoves.map(item => [Number(item.id), item]));
-    const goMoves = learnsets.filter(row => related.has(Number(row.pokemon_id))).map(row => { const move = moveIndex.get(Number(row.move_id)); return move ? { ...move, pokemon_id: row.pokemon_id, form_name: row.form_name, move_slot: row.move_slot, is_legacy: row.is_legacy } : null; }).filter(Boolean).sort((a,b)=>(Number(a.pokemon_id)===id?-1:1)-(Number(b.pokemon_id)===id?-1:1)||String(a.move_slot).localeCompare(String(b.move_slot))||String(a.name_ko).localeCompare(String(b.name_ko),"ko"));
+    const goMoveMap = new Map();
+    for (const row of learnsets.filter(item => related.has(Number(item.pokemon_id)))) {
+      const move = moveIndex.get(Number(row.move_id)); if (!move) continue;
+      const key = `${row.move_id}:${row.move_slot}`;
+      const prior = goMoveMap.get(key);
+      if (!prior || Number(row.pokemon_id) === id) goMoveMap.set(key, { ...move, pokemon_id: row.pokemon_id, form_name: row.form_name, move_slot: row.move_slot, is_legacy: row.is_legacy });
+    }
+    const goMoves = [...goMoveMap.values()].sort((a,b)=>(Number(a.pokemon_id)===id?-1:1)-(Number(b.pokemon_id)===id?-1:1)||String(a.move_slot).localeCompare(String(b.move_slot))||String(a.name_ko).localeCompare(String(b.name_ko),"ko"));
     const recs = recommendations.filter(row => Number(row.pokemon_id)===id&&row.battle_mode==="raid").map(row=>{const move=moveIndex.get(Number(row.move_id));return move?{...row,name_ko:move.name_ko,name_en:move.name_en,move_type:move.move_type,category:move.category,power:move.power,energy:move.energy}:null;}).filter(Boolean);
-    const extrasFilter = rows => rows.filter(row=>related.has(Number(row.pokemon_id)));
-    return respond({pokemon:selected,go_stats:stats.filter(row=>Number(row.pokemon_id)===id),go_moves:goMoves,go_recommendations:recs,main_moves:mainRows.map(row=>({name_ko:mainMoveIndex.get(Number(row.move_id))?.name_ko||"",name_en:mainMoveIndex.get(Number(row.move_id))?.name_en||"",generation:row.generation})),forms:extrasFilter(forms).filter(row=>Number(row.is_published)===1),costumes:extrasFilter(costumes).filter(row=>Number(row.is_published)===1),transformations:extrasFilter(transformations).filter(row=>Number(row.is_published)===1),descriptions:extrasFilter(descriptions)});
+    const mainMoveMap = new Map();
+    for (const row of mainRows) {
+      const move = mainMoveIndex.get(Number(row.move_id)); if (!move) continue;
+      const key = `${row.move_id}:${row.generation}`;
+      if (!mainMoveMap.has(key)) mainMoveMap.set(key, { name_ko: move.name_ko || "", name_en: move.name_en || "", generation: row.generation });
+    }
+    const extrasFilter = rows => rows.filter(row=>extrasRelated.has(Number(row.pokemon_id)));
+    return respond({pokemon:selected,go_stats:stats.filter(row=>Number(row.pokemon_id)===id),go_moves:goMoves,go_recommendations:recs,main_moves:[...mainMoveMap.values()],forms:extrasFilter(forms).filter(row=>Number(row.is_published)===1),costumes:extrasFilter(costumes).filter(row=>Number(row.is_published)===1),transformations:extrasFilter(transformations).filter(row=>Number(row.is_published)===1),descriptions:extrasFilter(descriptions)});
   }
   return null;
 }

@@ -423,18 +423,26 @@ async function getStaticPokemonDetail(id) {
   } catch { /* use the published static snapshot if the shared store is offline */ }
   const items = await getPublishedPokemonIndex();
   const base = items.find(item => Number(item.national_number) === Number(pokemon.national_number) && item.form_name === "기본폼");
-  const relatedIds = [...new Set([pokemon.id, base?.id].filter(Boolean).map(Number))];
+  const isVivillon = Number(pokemon.national_number) === 666;
+  const relatedIds = [...new Set((isVivillon ? items.filter(item => Number(item.national_number) === 666).map(item => item.id) : [pokemon.id, base?.id]).filter(Boolean).map(Number))];
+  const extrasIds = new Set([pokemon.id, base?.id].filter(Boolean).map(Number));
   const [{go, extras}, mainMoveSummaries] = await Promise.all([
     getStaticDetailData(),
     getMainMoveSummaries(relatedIds)
   ]);
   const idSet = new Set(relatedIds);
   const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
-  const findRelated = table => (table || []).filter(row => idSet.has(Number(row.pokemon_id)));
-  const goMoves = findRelated(go.pokemon_go_learnsets).map(learnset => {
+  const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
+  const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)));
+  const goMoveMap = new Map();
+  for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));
-    return move ? {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: learnset.move_slot, is_legacy: learnset.is_legacy} : null;
-  }).filter(Boolean).sort((a, b) => {
+    if (!move) continue;
+    const key = `${learnset.move_id}:${learnset.move_slot}`;
+    const prior = goMoveMap.get(key);
+    if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: learnset.move_slot, is_legacy: learnset.is_legacy});
+  }
+  const goMoves = [...goMoveMap.values()].sort((a, b) => {
     const aDirect = Number(a.pokemon_id) === Number(pokemon.id) ? 0 : 1;
     const bDirect = Number(b.pokemon_id) === Number(pokemon.id) ? 0 : 1;
     return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
