@@ -42,12 +42,12 @@ async function refreshD1Status() {
     badge.classList.toggle("is-online", online);
     badge.classList.toggle("is-offline", !online);
     badge.classList.remove("is-checking");
-    badge.querySelector("span").textContent = online ? "D1 온라인" : "D1 오프라인";
+    badge.querySelector("span").textContent = online ? "온라인" : "오프라인";
     badge.title = online ? "D1 연결됨" : "D1에 연결할 수 없습니다";
   } catch {
     badge.classList.remove("is-checking", "is-online");
     badge.classList.add("is-offline");
-    badge.querySelector("span").textContent = "D1 오프라인";
+    badge.querySelector("span").textContent = "오프라인";
     badge.title = "D1에 연결할 수 없습니다";
   }
 }
