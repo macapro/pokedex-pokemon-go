@@ -26,6 +26,12 @@ function api(path, options = {}) {
       : data.error || `요청 실패 (${r.status})`
   );
 }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("API 응답 형식이 올바르지 않습니다.");
+    }
+    return data;
+  });
+}
 async function refreshD1Status() {
   const badge = $("d1Status");
   if (!badge) return;
@@ -44,12 +50,6 @@ async function refreshD1Status() {
     badge.querySelector("span").textContent = "D1 오프라인";
     badge.title = "D1에 연결할 수 없습니다";
   }
-}
-    if (!data || typeof data !== "object" || Array.isArray(data)) {
-      throw new Error("API 응답 형식이 올바르지 않습니다.");
-    }
-    return data;
-  });
 }
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
