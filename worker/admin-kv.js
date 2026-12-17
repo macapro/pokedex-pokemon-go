@@ -301,7 +301,7 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
     const base = published.find(item => Number(item.national_number) === Number(selected.national_number) && (Number(item.is_base_form) === 1 || item.form_name === "기본폼"));
     const related = new Set([selected.id, base?.id].filter(Boolean).map(Number));
     const extrasRelated = new Set([selected.id, base?.id].filter(Boolean).map(Number));
-    const [stats, learnsets, moves, recommendations, mainMoves, mainRows, forms, costumes, transformations, descriptions] = await Promise.all([
+    const [stats, learnsets, moves, recommendations, mainMoves, mainLearnsetRows, forms, costumes, transformations, descriptions] = await Promise.all([
       read(env, COLLECTIONS["go-stats"]), read(env, COLLECTIONS["go-learnsets"]), read(env, COLLECTIONS["go-moves"]), read(env, COLLECTIONS["go-recommendations"]), read(env, COLLECTIONS["main-moves"]),
       Promise.all([...related].map(pokemonId => mainRows(env, pokemonId))).then(groups => groups.flat()),
       read(env, COLLECTIONS.forms), read(env, COLLECTIONS.costumes), read(env, COLLECTIONS.transformations), read(env, COLLECTIONS.descriptions)
@@ -317,7 +317,7 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
     const goMoves = [...goMoveMap.values()].sort((a,b)=>(Number(a.pokemon_id)===id?-1:1)-(Number(b.pokemon_id)===id?-1:1)||String(a.move_slot).localeCompare(String(b.move_slot))||String(a.name_ko).localeCompare(String(b.name_ko),"ko"));
     const recs = recommendations.filter(row => Number(row.pokemon_id)===id&&row.battle_mode==="raid").map(row=>{const move=moveIndex.get(Number(row.move_id));return move?{...row,name_ko:move.name_ko,name_en:move.name_en,move_type:move.move_type,category:move.category,power:move.power,energy:move.energy}:null;}).filter(Boolean);
     const mainMoveMap = new Map();
-    for (const row of mainRows) {
+    for (const row of mainLearnsetRows) {
       const move = mainMoveIndex.get(Number(row.move_id)); if (!move) continue;
       const key = `${row.move_id}:${row.generation}`;
       if (!mainMoveMap.has(key)) mainMoveMap.set(key, { name_ko: move.name_ko || "", name_en: move.name_en || "", generation: row.generation });
