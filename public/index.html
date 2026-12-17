@@ -4,7 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e53935">
-  <title>POKÉDEX포켓몬고</title>
+  <title>POKÉDEX포켓몬고 | 포켓몬 도감</title>
+  <meta name="description" content="전국도감부터 다양한 폼과 포켓몬 GO 정보까지, POKÉDEX포켓몬고에서 확인하세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:site_name" content="POKÉDEX포켓몬고">
+  <meta property="og:title" content="POKÉDEX포켓몬고 | 포켓몬 도감">
+  <meta property="og:description" content="전국도감부터 다양한 폼과 포켓몬 GO 정보까지 한눈에 확인하세요.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
+  <meta property="og:image:alt" content="테라파고스 3D 이미지">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="POKÉDEX포켓몬고 | 포켓몬 도감">
+  <meta name="twitter:description" content="전국도감부터 다양한 폼과 포켓몬 GO 정보까지 한눈에 확인하세요.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
+  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -18,7 +32,7 @@
       <div class="hero-orb"><div class="pokeball"><i></i></div><span>GOTTA KNOW THEM ALL</span></div>
     </section>
     <section id="dex" class="dex-section">
-      <div class="section-heading"><div><p class="eyebrow">NATIONAL & FORMS</p><h2>포켓몬 도감</h2></div><span id="count" class="count">불러오는 중…</span></div>
+      <div class="section-heading"><div><p class="eyebrow">NATIONAL & FORMS</p><h2>포켓몬 도감</h2></div><div class="dex-status"><span id="count" class="count">불러오는 중…</span><span id="d1Status" class="connection-status is-checking" role="status" aria-live="polite" title="D1 연결 상태"><i class="status-dot" aria-hidden="true"></i><span>D1 확인 중</span></span></div></div>
       <div class="filters"><label class="search"><span>⌕</span><input id="search" placeholder="이름 또는 도감 번호 검색"></label><select id="categoryFilter">
   <option value="">전체 도감</option>
   <option value="legendary">전설</option>
@@ -63,7 +77,7 @@
         <p class="eyebrow">POKÉMON DETAIL</p>
         <h2 id="detailTitle">포켓몬 상세 정보</h2>
       </div>
-      <button id="detailClose" class="icon-btn" aria-label="닫기">×</button>
+      <div class="detail-header-actions"><button id="sharePokemonButton" class="outline" type="button">공유 링크</button><button id="sharePokemonImageButton" class="outline" type="button">공유 이미지</button><button id="detailClose" class="icon-btn" aria-label="닫기">×</button></div>
     </div>
 
     <div id="detailContent">
@@ -214,7 +228,7 @@
       <input id="goBuddyDistance" type="number" min="0" step="0.1">
     </label>
     <div>
-        <div class="form-actions"><button type="button" id="resetForm" class="outline">새 항목</button><button class="primary" type="submit">저장</button></div>
+        <div class="form-actions"><button type="button" id="resetForm" class="outline">새 항목</button><button type="button" id="saveGoStats" class="outline">능력치 저장</button><button type="button" id="deleteGoStats" class="outline" disabled>능력치 삭제</button><button class="primary" type="submit">포켓몬 저장</button></div>
       </div>
       </form>
 
@@ -440,28 +454,35 @@
 
 <!-- 본가 기술 -->
 <section class="admin-section move-editor-section">
-  <h3>본가 기술</h3>
-
-  <div class="move-add-row">
-    <input id="mainMoveInput" placeholder="기술 이름 (예: 나뭇잎)">
-    <button type="button" id="mainMoveAdd">기술 추가</button>
+  <h3>본가 기술 관리</h3>
+  <input type="hidden" id="mainMoveEditId">
+  <div class="form-grid">
+    <label>한글 기술명<input id="mainMoveInput" placeholder="예: 나뭇잎"></label>
+    <label>영문 기술명<input id="mainMoveEnglishInput" placeholder="razor-leaf"></label>
+    <label>기술 타입<select id="mainMoveType"><option value="">타입 선택</option><option>노말</option><option>불꽃</option><option>물</option><option>전기</option><option>풀</option><option>얼음</option><option>격투</option><option>독</option><option>땅</option><option>비행</option><option>에스퍼</option><option>벌레</option><option>바위</option><option>고스트</option><option>드래곤</option><option>악</option><option>강철</option><option>페어리</option></select></label>
+    <label>기술 분류<select id="mainMoveCategory"><option value="physical">물리</option><option value="special">특수</option><option value="status">변화</option></select></label>
+    <label>위력<input id="mainMovePower" type="number" min="0"></label>
   </div>
-
+  <div class="move-add-row"><button type="button" id="mainMoveAdd">기술 등록</button><button type="button" id="mainMoveCancel" class="outline">입력 초기화</button></div>
+  <div id="mainMoveList" class="move-admin-list"><input id="mainMoveSearch" placeholder="본가 기술 검색"><select id="mainMovePicker" size="8" aria-label="등록된 본가 기술"></select><button type="button" class="outline" id="mainMoveDelete" disabled>선택 기술 삭제</button></div>
+  <hr>
+  <h4>포켓몬별 본가 습득 기술</h4>
+  <input type="hidden" id="mainLearnsetEditId">
+  <div class="form-grid">
+    <label>포켓몬<select id="mainLearnsetPokemon"><option value="">포켓몬 선택</option></select></label>
+    <label>기술<select id="mainLearnsetMove"><option value="">기술 선택</option></select></label>
+    <label>습득 방법<select id="mainLearnsetMethod"><option value="level-up">레벨업</option><option value="machine">기술머신</option><option value="egg">알</option><option value="tutor">기술 가르침</option><option value="manual">직접 입력</option></select></label>
+    <label>레벨<input id="mainLearnsetLevel" type="number" min="0"></label>
+    <label>기술머신명<input id="mainLearnsetMachine"></label>
+    <label>메모<input id="mainLearnsetNote"></label>
+  </div>
   <label class="generation-label">습득 세대</label>
   <div class="generation-checkboxes">
-    <label><input type="checkbox" name="mainMoveGeneration" value="1"> 1세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="2"> 2세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="3"> 3세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="4"> 4세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="5"> 5세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="6"> 6세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="7"> 7세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="8"> 8세대</label>
-    <label><input type="checkbox" name="mainMoveGeneration" value="9"> 9세대</label>
-     <label><input type="checkbox" name="mainMoveGeneration" value="10"> 10세대</label>
+    <label><input type="checkbox" name="mainMoveGeneration" value="1"> 1세대</label><label><input type="checkbox" name="mainMoveGeneration" value="2"> 2세대</label><label><input type="checkbox" name="mainMoveGeneration" value="3"> 3세대</label><label><input type="checkbox" name="mainMoveGeneration" value="4"> 4세대</label><label><input type="checkbox" name="mainMoveGeneration" value="5"> 5세대</label><label><input type="checkbox" name="mainMoveGeneration" value="6"> 6세대</label><label><input type="checkbox" name="mainMoveGeneration" value="7"> 7세대</label><label><input type="checkbox" name="mainMoveGeneration" value="8"> 8세대</label><label><input type="checkbox" name="mainMoveGeneration" value="9"> 9세대</label><label><input type="checkbox" name="mainMoveGeneration" value="10"> 10세대</label>
   </div>
-
-  <div id="mainMoveList" class="move-admin-list"></div>
+  <div class="move-add-row"><button type="button" id="mainLearnsetSave">습득 기술 등록</button><button type="button" id="mainLearnsetCancel" class="outline">입력 초기화</button></div>
+  <label class="admin-pokemon-picker">포켓몬의 등록된 습득 기술<select id="mainLearnsetListPicker"><option value="">포켓몬을 선택하세요</option></select></label>
+  <button type="button" class="outline" id="mainLearnsetDelete" disabled>선택 습득 기술 삭제</button>
 </section>
       <div id="adminList" class="admin-list">
         <label class="admin-pokemon-picker">포켓몬 목록
@@ -493,6 +514,6 @@
 
     </div>
   </dialog>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261217-pokemon-share-image"></script>
 </body>
 </html>

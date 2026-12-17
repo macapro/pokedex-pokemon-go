@@ -5,6 +5,10 @@ const dialog = $("adminDialog");
 let adminItems = [];
 let adminGoStats = [];
 let publishedPokemonIndexPromise;
+let publicSnapshotPromise;
+let detailDataPromise;
+let autoOpenedSharedPokemon = false;
+const mainMoveShardCache = new Map();
 let adminDataLoaded = false;
 let adminLoadPromise = null;
 
@@ -22,6 +26,28 @@ function api(path, options = {}) {
       : data.error || `요청 실패 (${r.status})`
   );
 }
+async function refreshD1Status() {
+  const badge = $("d1Status");
+  if (!badge) return;
+  try {
+    const response = await fetch(`${API_BASE}/api/health`, { cache: "no-store" });
+    const health = await response.json();
+    const online = response.ok && health.d1 === "online";
+    badge.classList.toggle("is-online", online);
+    badge.classList.toggle("is-offline", !online);
+    badge.classList.remove("is-checking");
+    badge.querySelector("span").textContent = online ? "D1 온라인" : "D1 오프라인";
+    badge.title = online ? "D1 연결됨" : "D1에 연결할 수 없습니다";
+  } catch {
+    badge.classList.remove("is-checking", "is-online");
+    badge.classList.add("is-offline");
+    badge.querySelector("span").textContent = "D1 오프라인";
+    badge.title = "D1에 연결할 수 없습니다";
+  }
+}
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("API 응답 형식이 올바르지 않습니다.");
+    }
     return data;
   });
 }
@@ -176,25 +202,25 @@ const FORM_NAMES_KO = {
   "Kabuki": "가부키컷",
 
   // 비비용 무늬 (띄어쓰기 통일)
-  "Archipelago": "군도의모양",
-  "Continental": "대륙의모양",
-  "Elegant": "우아한모양",
-  "Fancy": "팬시한모양",
-  "Garden": "정원의모양",
-  "High_plains": "황야의모양",
-  "Icy_snow": "빙설의모양",
-  "Jungle": "정글의모양",
-  "Marine": "마린의모양",
-  "Meadow": "화원의모양",
-  " Modern": "모던의모양",
-  "Monsoon": "스콜의모양",
-  "Ocean": "오션의모양",
-  "Polar": "설국의모양",
-  "River": "대하의모양",
-  "Sandstorm": "사진의모양",
-  "Savanna": "사바나의모양",
-  "Sun": "태양의모양",
-  "Tundra": "설원의모양",
+  "Archipelago": "군도무늬",
+  "Continental": "대륙무늬",
+  "Elegant": "우아한무늬",
+  "Fancy": "팬시무늬",
+  "Garden": "정원무늬",
+  "High_plains": "황야무늬",
+  "Icy_snow": "빙설무늬",
+  "Jungle": "정글무늬",
+  "Marine": "마린무늬",
+  "Meadow": "화원무늬",
+  " Modern": "모던무늬",
+  "Monsoon": "스콜무늬",
+  "Ocean": "오션무늬",
+  "Polar": "설국무늬",
+  "River": "대하무늬",
+  "Sandstorm": "사진무늬",
+  "Savanna": "사바나무늬",
+  "Sun": "태양무늬",
+  "Tundra": "설원무늬",
 
   // 일반 포켓몬 폼
   "East_sea": "동쪽바다폼",
@@ -289,10 +315,18 @@ function formNameKo(name) {
 
 window.formNameKo = formNameKo;
 
+function defaultPokemonArtwork(p) {
+  const number = Number(p.national_number);
+  return Number.isInteger(number) && number > 0
+    ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${number}.png`
+    : "";
+}
 
 function card(p) {
-  const image = p.image_url
-    ? `<img src="${esc(p.image_url)}" alt="${esc(p.korean_name)}" loading="lazy" onerror="this.remove()">`
+  const imageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
+  const fallbackImageUrl = [p.image_url, defaultPokemonArtwork(p)].find(url => url && url !== imageUrl) || "";
+  const image = imageUrl
+    ? `<img src="${esc(imageUrl)}" alt="${esc(p.korean_name)}" loading="lazy"${fallbackImageUrl ? ` data-fallback-src="${esc(fallbackImageUrl)}"` : ""}>`
     : "";
 
   const zygardeMatch = Number(p.national_number) === 718
@@ -315,7 +349,7 @@ function card(p) {
       tabindex="0">
       <div class="pokemon-art">
         ${image}
-        <span class="placeholder" ${p.image_url ? "hidden" : ""}>?</span>
+        <span class="placeholder" ${imageUrl ? "hidden" : ""}>?</span>
       </div>
       <div class="poke-number">
         No. ${String(p.national_number).padStart(4,"0")}
@@ -330,14 +364,204 @@ function card(p) {
 }
 async function getPublishedPokemonIndex() {
   if (!publishedPokemonIndexPromise) {
-    publishedPokemonIndexPromise = api("/api/pokemon")
-      .then(data => data.items || [])
-      .catch(error => {
-        publishedPokemonIndexPromise = null;
-        throw error;
-      });
+    publishedPokemonIndexPromise = api("/api/pokemon?include_forms=1")
+      .then(data => {
+        if (Array.isArray(data.items)) return data.items;
+        throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
+      })
+      .catch(() => fetchStaticJson("./data/pokemon.json?v=20261217-pokeapi-home-shiny-all").then(data => {
+        if (!Array.isArray(data.items)) throw new Error("저장된 도감 데이터 형식이 올바르지 않습니다.");
+        return data.items;
+      }))
+      .catch(error => { publishedPokemonIndexPromise = null; throw error; });
   }
   return publishedPokemonIndexPromise;
+}
+async function fetchStaticJson(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error("저장된 포켓몬 상세 데이터를 불러오지 못했습니다.");
+  return response.json();
+}
+async function getStaticDetailData() {
+  if (!detailDataPromise) {
+    detailDataPromise = Promise.all([
+      api("/api/public/go-data?v=1").catch(() => fetchStaticJson("./data/details-go.json?v=20261217-admin-detail")),
+      api("/api/public/extras?v=1").catch(() => fetchStaticJson("./data/details-extras.json?v=20261217-admin-detail"))
+    ]).then(([go, extras]) => ({go, extras})).catch(error => {
+      detailDataPromise = null;
+      throw error;
+    });
+  }
+  return detailDataPromise;
+}
+async function getMainMoveSummaries(pokemonIds) {
+  const buckets = [...new Set(pokemonIds.filter(Boolean).map(id => Math.floor((Number(id) - 1) / 50)))];
+  const results = await Promise.all(buckets.map(bucket => {
+    if (!mainMoveShardCache.has(bucket)) {
+      const filename = `./data/main-moves-${String(bucket).padStart(2, "0")}.json?v=20261217-admin-detail`;
+      mainMoveShardCache.set(bucket, fetchStaticJson(filename).catch(error => {
+        mainMoveShardCache.delete(bucket);
+        throw error;
+      }));
+    }
+    return mainMoveShardCache.get(bucket);
+  }));
+  const summaries = {};
+  for (const result of results) {
+    for (const id of pokemonIds) {
+      if (result[String(id)]) summaries[String(id)] = result[String(id)];
+    }
+  }
+  return summaries;
+}
+async function getStaticPokemonDetail(id) {
+  const pokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
+  if (!pokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
+  try {
+    const latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(id)}`);
+    if (latest?.pokemon) return latest;
+  } catch { /* use the published static snapshot if the shared store is offline */ }
+  const items = await getPublishedPokemonIndex();
+  const base = items.find(item => Number(item.national_number) === Number(pokemon.national_number) && item.form_name === "기본폼");
+  const relatedIds = [...new Set([pokemon.id, base?.id].filter(Boolean).map(Number))];
+  const [{go, extras}, mainMoveSummaries] = await Promise.all([
+    getStaticDetailData(),
+    getMainMoveSummaries(relatedIds)
+  ]);
+  const idSet = new Set(relatedIds);
+  const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
+  const findRelated = table => (table || []).filter(row => idSet.has(Number(row.pokemon_id)));
+  const goMoves = findRelated(go.pokemon_go_learnsets).map(learnset => {
+    const move = goMoveById.get(Number(learnset.move_id));
+    return move ? {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: learnset.move_slot, is_legacy: learnset.is_legacy} : null;
+  }).filter(Boolean).sort((a, b) => {
+    const aDirect = Number(a.pokemon_id) === Number(pokemon.id) ? 0 : 1;
+    const bDirect = Number(b.pokemon_id) === Number(pokemon.id) ? 0 : 1;
+    return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
+  });
+  const goRecommendations = (go.pokemon_go_recommendations || [])
+    .filter(row => Number(row.pokemon_id) === Number(pokemon.id) && row.battle_mode === "raid")
+    .map(row => {
+      const move = goMoveById.get(Number(row.move_id));
+      return move ? {...row, name_ko: move.name_ko, name_en: move.name_en, move_type: move.move_type, category: move.category, power: move.power, energy: move.energy} : null;
+    }).filter(Boolean).sort((a, b) => String(a.move_slot).localeCompare(String(b.move_slot)) || Number(a.recommendation_order) - Number(b.recommendation_order));
+  const mainMoves = relatedIds.flatMap(pokemonId => (mainMoveSummaries[String(pokemonId)] || []).flatMap(move =>
+    (move.generations || []).map(generation => ({name_ko: move.name, generation}))
+  ));
+  return {
+    pokemon,
+    go_stats: (go.pokemon_go_stats || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id)),
+    go_moves: goMoves,
+    go_recommendations: goRecommendations,
+    main_moves: mainMoves,
+    forms: findRelated(extras.pokemon_forms).filter(row => Number(row.is_published) === 1),
+    costumes: findRelated(extras.pokemon_costumes).filter(row => Number(row.is_published) === 1),
+    transformations: findRelated(extras.pokemon_transformations).filter(row => Number(row.is_published) === 1),
+    descriptions: findRelated(extras.pokemon_descriptions)
+  };
+}
+function roundedPath(context, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.lineTo(x + width - r, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + r);
+  context.lineTo(x + width, y + height - r);
+  context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  context.lineTo(x + r, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - r);
+  context.lineTo(x, y + r);
+  context.quadraticCurveTo(x, y, x + r, y);
+  context.closePath();
+}
+async function makePokemonShareImage(pokemon, imageUrl) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = imageUrl || defaultPokemonArtwork(pokemon);
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 1200;
+  canvas.height = 630;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("공유 이미지를 만들 수 없습니다.");
+  context.fillStyle = "#f4f6f9";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  roundedPath(context, 28, 28, 1144, 574, 28);
+  context.fillStyle = "#ffffff";
+  context.fill();
+  context.strokeStyle = "#e3e7ee";
+  context.lineWidth = 2;
+  context.stroke();
+  roundedPath(context, 58, 74, 430, 482, 22);
+  const gradient = context.createLinearGradient(58, 74, 488, 556);
+  gradient.addColorStop(0, "#f8f9fb");
+  gradient.addColorStop(1, "#edf1f6");
+  context.fillStyle = gradient;
+  context.fill();
+  const scale = Math.min(360 / image.width, 410 / image.height);
+  const imageWidth = image.width * scale;
+  const imageHeight = image.height * scale;
+  context.drawImage(image, 58 + (430 - imageWidth) / 2, 74 + (482 - imageHeight) / 2, imageWidth, imageHeight);
+  roundedPath(context, 548, 74, 58, 58, 17);
+  context.fillStyle = "#e53935";
+  context.fill();
+  context.fillStyle = "#fff";
+  context.font = "900 34px system-ui, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("P", 577, 104);
+  context.textAlign = "left";
+  context.fillStyle = "#22252e";
+  context.font = "900 25px system-ui, sans-serif";
+  context.fillText("POKÉDEX", 622, 96);
+  context.fillStyle = "#858c99";
+  context.font = "700 13px system-ui, sans-serif";
+  context.fillText("포켓몬고 · NATIONAL & FORMS", 622, 119);
+  context.fillStyle = "#9aa1ac";
+  context.font = "900 18px system-ui, sans-serif";
+  context.fillText(`NATIONAL DEX  ·  No. ${String(pokemon.national_number).padStart(4, "0")}`, 548, 183);
+  context.fillStyle = "#22252e";
+  context.font = "900 56px system-ui, sans-serif";
+  context.fillText(String(pokemon.korean_name || "포켓몬"), 548, 256, 530);
+  context.fillStyle = "#737c8b";
+  context.font = "600 25px system-ui, sans-serif";
+  context.fillText(String(pokemon.english_name || ""), 552, 297, 520);
+  const chips = [pokemon.form_name, pokemon.type1, pokemon.type2, pokemon.rarity_category].filter(Boolean);
+  let chipX = 548;
+  for (const chip of chips) {
+    context.font = "800 16px system-ui, sans-serif";
+    const chipWidth = Math.min(170, context.measureText(String(chip)).width + 28);
+    roundedPath(context, chipX, 329, chipWidth, 38, 19);
+    context.fillStyle = "#f1f2f5";
+    context.fill();
+    context.fillStyle = "#4f5867";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(String(chip), chipX + chipWidth / 2, 348, chipWidth - 14);
+    context.textAlign = "left";
+    chipX += chipWidth + 9;
+    if (chipX > 1080) break;
+  }
+  const description = String(pokemon.description || `${pokemon.korean_name}의 도감 정보를 확인해 보세요.`);
+  context.fillStyle = "#606978";
+  context.font = "500 20px system-ui, sans-serif";
+  const words = description.split(/\s+/);
+  let line = "";
+  let lineY = 414;
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (context.measureText(candidate).width > 555 && line) {
+      context.fillText(line, 550, lineY);
+      line = word;
+      lineY += 31;
+      if (lineY > 505) break;
+    } else line = candidate;
+  }
+  if (line && lineY <= 505) context.fillText(line, 550, lineY);
+  context.fillStyle = "#a0a6b0";
+  context.font = "700 15px system-ui, sans-serif";
+  context.fillText("pokedex-pokemon-go.pages.dev", 548, 545);
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("이미지 파일로 저장하지 못했습니다.")), "image/png"));
 }
 // 포켓몬 상세 정보 불러오기
 async function openPokemonDetail(id) {
@@ -350,27 +574,23 @@ async function openPokemonDetail(id) {
   detailContent.innerHTML = `<div class="detail-loading">정보를 불러오는 중입니다...</div>`;
 
   try {
-    const data = await api(`/api/pokemon/detail?id=${encodeURIComponent(id)}`);
+    const data = await getStaticPokemonDetail(id);
     const p = data.pokemon;
     let stats = data.go_stats?.[0];
-    if (!stats && ["거다이맥스", "다이맥스"].includes(p.form_name)) {
-      try {
-        const basePokemon = (await getPublishedPokemonIndex()).find(item =>
-          Number(item.national_number) === Number(p.national_number) && item.form_name === "기본폼"
-        );
-        if (basePokemon) {
-          const baseDetail = await api(`/api/pokemon/detail?id=${encodeURIComponent(basePokemon.id)}`);
-          stats = baseDetail.go_stats?.[0];
-        }
-      } catch (error) {
-        // Keep the rest of the Pokémon detail visible if fallback stats cannot be loaded.
-      }
+    if (!stats) {
+      const items = await getPublishedPokemonIndex();
+      const basePokemon = items.find(item => Number(item.national_number) === Number(p.national_number) && item.form_name === "기본폼");
+      const go = (await getStaticDetailData()).go;
+      stats = (go.pokemon_go_stats || []).find(row => Number(row.pokemon_id) === Number(basePokemon?.id));
     }
 
     $("detailTitle").textContent = p.korean_name;
 
-    const image = p.image_url || p.shiny_image_url
-      ? `<div class="detail-image-panel"><img id="detailPokemonImage" src="${esc(p.image_url || p.shiny_image_url)}" alt="${esc(p.korean_name)}"><div class="detail-image-actions"><button type="button" class="outline" id="normalImageButton" ${p.image_url ? "" : "disabled"}>기본색</button>${p.shiny_image_url ? `<button type="button" class="outline" id="shinyImageButton">색이 다른 모습</button>` : ""}</div></div>`
+    const normalImageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
+    const shinyImageUrl = p.home_shiny_image_url || p.shiny_image_url || "";
+    const firstImageUrl = normalImageUrl || shinyImageUrl;
+    const image = firstImageUrl
+      ? `<div class="detail-image-panel"><img id="detailPokemonImage" src="${esc(firstImageUrl)}" alt="${esc(p.korean_name)}"><span id="detailImageFallback" hidden>이미지를 불러오지 못했습니다.</span><div class="detail-image-actions"><button type="button" class="outline" id="normalImageButton" ${normalImageUrl ? "" : "disabled"}>기본색</button>${shinyImageUrl ? `<button type="button" class="outline" id="shinyImageButton">색이 다른 모습</button>` : ""}</div></div>`
       : "";
 
     const info = (label, value) => `
@@ -560,19 +780,96 @@ ${(() => {
         )
       )}
     `;
-    if (p.shiny_image_url) {
+    const detailImage = $("detailPokemonImage");
+    if (detailImage) detailImage.addEventListener("error", () => {
+      if (detailImage.src !== new URL(defaultPokemonArtwork(p), location.href).href && defaultPokemonArtwork(p)) {
+        detailImage.src = defaultPokemonArtwork(p);
+        return;
+      }
+      detailImage.hidden = true;
+      $("detailImageFallback").hidden = false;
+    });
+    if (shinyImageUrl) {
       const imageElement = $("detailPokemonImage");
       $("shinyImageButton").onclick = () => {
-        imageElement.src = p.shiny_image_url;
+        imageElement.src = shinyImageUrl;
         imageElement.alt = `${p.korean_name} 색이 다른 모습`;
+        imageElement.hidden = false;
+        $("detailImageFallback").hidden = true;
       };
-      if (p.image_url) {
+      if (normalImageUrl) {
         $("normalImageButton").onclick = () => {
-          imageElement.src = p.image_url;
+          imageElement.src = normalImageUrl;
           imageElement.alt = p.korean_name;
+          imageElement.hidden = false;
+          $("detailImageFallback").hidden = true;
         };
       }
     }
+    const shareButton = $("sharePokemonButton");
+    if (shareButton) shareButton.onclick = async () => {
+      const currentImage = $("detailPokemonImage")?.src || normalImageUrl;
+      const isShiny = Boolean(shinyImageUrl && currentImage === new URL(shinyImageUrl, location.href).href);
+      const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(p.id)}${isShiny ? "?shiny=1" : ""}`, API_BASE).href;
+      const shareText = `No. ${String(p.national_number).padStart(4, "0")} ${p.korean_name} · ${[p.form_name, p.type1, p.type2].filter(Boolean).join(" · ")} 포켓몬 도감`;
+      try {
+        if (navigator.share) await navigator.share({ title: `${p.korean_name} | POKÉDEX포켓몬고`, text: shareText, url: shareUrl });
+        else {
+          let copied = false;
+          try {
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(shareUrl);
+              copied = true;
+            }
+          } catch { /* try the legacy clipboard path in older browsers and app webviews */ }
+          if (!copied) {
+            const field = document.createElement("textarea");
+            field.value = shareUrl;
+            field.setAttribute("readonly", "");
+            field.style.position = "fixed";
+            field.style.opacity = "0";
+            document.body.append(field);
+            field.select();
+            try { copied = document.execCommand("copy"); } catch { copied = false; }
+            field.remove();
+          }
+          if (copied) {
+          shareButton.textContent = "링크 복사 완료";
+          setTimeout(() => { shareButton.textContent = "공유 링크"; }, 1800);
+          } else window.prompt("링크를 복사해 공유하세요.", shareUrl);
+        }
+      } catch (error) {
+        if (error?.name !== "AbortError") alert(error.message || "공유 링크를 만들지 못했습니다.");
+      }
+    };
+    const shareImageButton = $("sharePokemonImageButton");
+    if (shareImageButton) shareImageButton.onclick = async () => {
+      const previousLabel = shareImageButton.textContent;
+      shareImageButton.disabled = true;
+      shareImageButton.textContent = "이미지 만드는 중…";
+      try {
+        const currentImage = $("detailPokemonImage")?.src || normalImageUrl || defaultPokemonArtwork(p);
+        const blob = await makePokemonShareImage(p, currentImage);
+        const file = new File([blob], `${p.slug || "pokemon"}-pokedex-share.png`, { type: "image/png" });
+        if (navigator.share && navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ title: `${p.korean_name} | POKÉDEX포켓몬고`, text: `${shareText} · ${new URL(`/share/pokemon/${encodeURIComponent(p.id)}`, API_BASE).href}`, files: [file] });
+        } else {
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = objectUrl;
+          link.download = file.name;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+          shareImageButton.textContent = "이미지 저장 완료";
+          setTimeout(() => { shareImageButton.textContent = previousLabel; }, 1800);
+        }
+      } catch (error) {
+        if (error?.name !== "AbortError") alert(error.message || "공유 이미지를 만들지 못했습니다.");
+      } finally {
+        shareImageButton.disabled = false;
+        if (shareImageButton.textContent === "이미지 만드는 중…") shareImageButton.textContent = previousLabel;
+      }
+    };
   } catch (e) {
     detailContent.innerHTML = `
       <div class="detail-error">
@@ -612,20 +909,63 @@ async function loadPublic() {
   const generation = $("generationFilter").value;
   const formCategory = $("formFilter").value;
   try {
-   const data = await api(
-  `/api/pokemon?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&category=${encodeURIComponent(category)}&generation=${encodeURIComponent(generation)}&form_category=${encodeURIComponent(formCategory)}`
-);
-    $("count").textContent = `${data.items.length}개 항목`;
+    if (!publicSnapshotPromise) publicSnapshotPromise = getPublishedPokemonIndex();
+    const allItems = await publicSnapshotPromise;
+    const query = q.toLocaleLowerCase();
+    const formNames = {
+      mega: ["메가진화", "원시회귀"], terastal: ["테라스탈"], dynamax: ["다이맥스"],
+      gigantamax: ["거다이맥스"], paradox_past: ["패러독스(과거)"],
+      paradox_future: ["패러독스(미래)"], ultra_beast: ["울트라비스트"],
+      alola: ["리전폼(알로라)"], galar: ["리전폼(가라르)"],
+      hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
+    };
+    const items = allItems.filter(p => {
+      const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
+      const name = `${p.korean_name || ""} ${p.english_name || ""} ${p.national_number || ""}`.toLocaleLowerCase();
+      if (query && !name.includes(query)) return false;
+      // 기본 목록에는 기본폼만 표시하고, 폼 분류를 선택하면 아래 분류별 조건으로 변형폼을 표시한다.
+      if (!formCategory && Number(p.is_base_form) !== 1) return false;
+      if (type && p.type1 !== type && p.type2 !== type) return false;
+      if (generation && Number(p.generation) !== Number(generation)) return false;
+      if (category === "legendary" && p.rarity_category !== "전설") return false;
+      if (category === "mythical" && p.rarity_category !== "환상") return false;
+      if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
+      if (formCategory === "costume" && !formCategories.includes("costume") && !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name)) return false;
+      if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
+      if (formNames[formCategory] && !formCategories.includes(formCategory) && !formNames[formCategory].includes(p.form_name)) return false;
+      return true;
+    });
+    $("count").textContent = `${items.length}개 항목 · 저장 데이터`;
     const emptyMessage = formCategory === "costume"
       ? "등록된 공개 이벤트·코스튬 데이터가 없습니다."
       : "검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.";
-    $("grid").innerHTML = data.items.length ? data.items.map(card).join("") : `<div class="empty">${emptyMessage}</div>`;
-    document.querySelectorAll(".pokemon-art img").forEach(img => img.addEventListener("error", () => { img.parentElement.querySelector(".placeholder").hidden = false; }));
+    $("grid").innerHTML = items.length ? items.map(card).join("") : `<div class="empty">${emptyMessage}</div>`;
+    document.querySelectorAll(".pokemon-art img").forEach(img => img.addEventListener("error", () => {
+      const fallback = img.dataset.fallbackSrc;
+      if (fallback && !img.dataset.fallbackTried) {
+        img.dataset.fallbackTried = "true";
+        img.src = fallback;
+        return;
+      }
+      const placeholder = img.parentElement?.querySelector(".placeholder");
+      if (placeholder) placeholder.hidden = false;
+      img.remove();
+    }));
+    const sharedId = new URLSearchParams(location.search).get("pokemon_id");
+    if (!autoOpenedSharedPokemon && sharedId) {
+      const sharedPokemon = allItems.find(item => String(item.id) === String(sharedId));
+      if (sharedPokemon) {
+        autoOpenedSharedPokemon = true;
+        requestAnimationFrame(() => openPokemonDetail(sharedPokemon.id));
+      }
+    }
   } catch (e) {
-    $("count").textContent = "연결 필요";
-    $("grid").innerHTML = `<div class="empty">도감 API에 연결할 수 없습니다.<br>${esc(e.message)}<br><br>배포 후 public/app.js의 API_BASE를 Worker 주소로 설정하세요.</div>`;
+    $("count").textContent = "저장 데이터 확인 필요";
+    $("grid").innerHTML = `<div class="empty">저장된 도감 데이터를 불러오지 못했습니다.<br>${esc(e.message)}</div>`;
   }
 }
+refreshD1Status();
+setInterval(refreshD1Status, 60_000);
 function getFormCategories() {
   try {
     const categories = JSON.parse($("formCategories").value || "[]");
@@ -656,11 +996,56 @@ $("tradeStatus").value = "미설정";
   $("pokemonEditPicker").value = "";
   $("editModeStatus").hidden = true;
   $("editModeStatus").textContent = "";
+  $("deleteGoStats").disabled = true;
+  $("saveGoStats").disabled = true;
 }
 async function loadAdminGoStats() {
   const data = await api("/api/admin/go-stats");
   adminGoStats = data.items || [];
 }
+function invalidatePublicData() {
+  publishedPokemonIndexPromise = null;
+  publicSnapshotPromise = null;
+  detailDataPromise = null;
+  loadPublic();
+}
+function currentGoStatsPayload(pokemonId) {
+  const number = fieldId => $(fieldId).value.trim() === "" ? null : Number($(fieldId).value);
+  return {
+    pokemon_id: Number(pokemonId),
+    attack: number("goAttack"), defense: number("goDefense"), stamina: number("goStamina"),
+    max_cp: number("goMaxCp"), max_hp: number("goMaxHp"), buddy_distance: number("goBuddyDistance")
+  };
+}
+$("saveGoStats").addEventListener("click", async () => {
+  const pokemonId = Number($("editId").value);
+  if (!pokemonId) { $("adminMessage").textContent = "먼저 저장된 포켓몬을 선택해 주세요."; return; }
+  const stats = currentGoStatsPayload(pokemonId);
+  if (Object.entries(stats).some(([key, value]) => key !== "pokemon_id" && value !== null && (!Number.isFinite(value) || value < 0))) {
+    $("adminMessage").textContent = "능력치 값을 확인해 주세요."; return;
+  }
+  const button = $("saveGoStats"); button.disabled = true;
+  try {
+    await api("/api/admin/go-stats", {method:"POST", body:JSON.stringify(stats)});
+    adminGoStats = adminGoStats.filter(row => Number(row.pokemon_id) !== pokemonId).concat(stats);
+    $("deleteGoStats").disabled = false;
+    $("adminMessage").textContent = "포켓몬 GO 능력치를 저장했습니다.";
+    invalidatePublicData();
+  } catch (error) { $("adminMessage").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("deleteGoStats").addEventListener("click", async () => {
+  const pokemonId = Number($("editId").value);
+  if (!pokemonId || !confirm("선택한 포켓몬의 GO 능력치를 삭제할까요?")) return;
+  const button = $("deleteGoStats"); button.disabled = true;
+  try {
+    await api(`/api/admin/go-stats/${pokemonId}`, {method:"DELETE"});
+    adminGoStats = adminGoStats.filter(row => Number(row.pokemon_id) !== pokemonId);
+    ["goAttack", "goDefense", "goStamina", "goMaxCp", "goMaxHp", "goBuddyDistance"].forEach(id => $(id).value = "");
+    $("adminMessage").textContent = "포켓몬 GO 능력치를 삭제했습니다.";
+    invalidatePublicData();
+  } catch (error) { $("adminMessage").textContent = error.message; button.disabled = false; }
+});
 function fillForm(p) {
   if (!p) return;
   clearGoLearnsetEdit();
@@ -679,6 +1064,8 @@ function fillForm(p) {
   $("pokemonEditPicker").value = String(p.id);
   $("goLearnsetPokemon").value = String(p.id);
   const stats = adminGoStats.find(item => Number(item.pokemon_id) === Number(p.id));
+  $("saveGoStats").disabled = false;
+  $("deleteGoStats").disabled = !stats;
   $("goAttack").value = stats?.attack ?? "";
   $("goDefense").value = stats?.defense ?? "";
   $("goStamina").value = stats?.stamina ?? "";
@@ -689,6 +1076,94 @@ function fillForm(p) {
   $("editModeStatus").hidden = false;
   $("pokemonForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
+let adminMainMoves = [];
+let adminMainLearnsets = [];
+async function loadMainMoves() {
+  const selectedId = $("mainMovePicker").value;
+  const data = await api("/api/admin/main-moves");
+  adminMainMoves = data.items || [];
+  const query = $("mainMoveSearch").value.trim().toLocaleLowerCase();
+  const visible = adminMainMoves.filter(move => `${move.name_ko||""} ${move.name_en||""}`.toLocaleLowerCase().includes(query));
+  $("mainMovePicker").innerHTML = visible.map(move => `<option value="${move.id}">${esc(move.name_ko)} · ${esc(move.name_en)} · ${esc(move.move_type)} · ${esc(move.category)}</option>`).join("");
+  if (visible.some(move => String(move.id) === selectedId)) $("mainMovePicker").value = selectedId;
+  $("mainLearnsetMove").innerHTML = `<option value="">기술 선택</option>` + adminMainMoves.slice().sort((a,b)=>new Intl.Collator("ko").compare(a.name_ko||"",b.name_ko||"")).map(move=>`<option value="${move.id}">${esc(move.name_ko)} (${esc(move.name_en)})</option>`).join("");
+}
+function clearMainMoveForm() {
+  $("mainMoveEditId").value = ""; $("mainMoveInput").value = ""; $("mainMoveEnglishInput").value = "";
+  $("mainMoveType").value = ""; $("mainMoveCategory").value = "physical"; $("mainMovePower").value = "";
+  $("mainMoveAdd").textContent = "기술 등록"; $("mainMoveDelete").disabled = true; $("mainMovePicker").value = "";
+}
+$("mainMovePicker").addEventListener("change", () => {
+  const move = adminMainMoves.find(row => String(row.id) === $("mainMovePicker").value);
+  if (!move) { clearMainMoveForm(); return; }
+  $("mainMoveEditId").value = move.id; $("mainMoveInput").value = move.name_ko || ""; $("mainMoveEnglishInput").value = move.name_en || "";
+  $("mainMoveType").value = move.move_type || ""; $("mainMoveCategory").value = move.category || "physical"; $("mainMovePower").value = move.power ?? "";
+  $("mainMoveAdd").textContent = "기술 수정 저장"; $("mainMoveDelete").disabled = false;
+});
+$("mainMoveSearch").addEventListener("input", loadMainMoves);
+$("mainMoveCancel").addEventListener("click", clearMainMoveForm);
+$("mainMoveAdd").addEventListener("click", async () => {
+  const id = $("mainMoveEditId").value;
+  const power = $("mainMovePower").value.trim() === "" ? null : Number($("mainMovePower").value);
+  const move = { name_ko: $("mainMoveInput").value.trim(), name_en: $("mainMoveEnglishInput").value.trim().toLowerCase(), move_type: $("mainMoveType").value, category: $("mainMoveCategory").value, power };
+  try {
+    await api(id ? `/api/admin/main-moves/${id}` : "/api/admin/main-moves", {method:id?"PUT":"POST",body:JSON.stringify(move)});
+    $("adminMessage").textContent = id ? "본가 기술을 수정했습니다." : "본가 기술을 등록했습니다.";
+    clearMainMoveForm(); await loadMainMoves(); invalidatePublicData();
+  } catch(error) { $("adminMessage").textContent = error.message; }
+});
+$("mainMoveDelete").addEventListener("click", async () => {
+  const id = $("mainMoveEditId").value; if (!id || !confirm("선택한 본가 기술을 삭제할까요?")) return;
+  try { await api(`/api/admin/main-moves/${id}`, {method:"DELETE"}); clearMainMoveForm(); await loadMainMoves(); $("adminMessage").textContent="본가 기술을 삭제했습니다."; invalidatePublicData(); }
+  catch(error) { $("adminMessage").textContent=error.message; }
+});
+async function loadMainLearnsets() {
+  const picker = $("mainLearnsetPokemon");
+  const selectedId = picker.value;
+  picker.innerHTML = `<option value="">포켓몬 선택</option>` + adminItems.map(p=>`<option value="${p.id}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name||"기본폼")}</option>`).join("");
+  if (selectedId && adminItems.some(p=>String(p.id)===selectedId)) picker.value = selectedId;
+  const pokemonId = Number(picker.value); const listPicker = $("mainLearnsetListPicker");
+  if (!pokemonId) { adminMainLearnsets=[]; listPicker.innerHTML=`<option value="">포켓몬을 선택하세요</option>`; $("mainLearnsetDelete").disabled=true; return; }
+  const data = await api(`/api/admin/main-learnsets?pokemon_id=${pokemonId}&limit=1000`);
+  adminMainLearnsets = data.items || [];
+  listPicker.innerHTML = `<option value="">습득 기술 선택</option>` + adminMainLearnsets.map(row=>`<option value="${row.id}">${esc(row.name_ko||row.name_en)} · ${row.generation}세대 · ${esc(row.learn_method)} · ${esc(row.version_group)}</option>`).join("");
+  $("mainLearnsetDelete").disabled = true;
+}
+function clearMainLearnsetForm() {
+  $("mainLearnsetEditId").value=""; $("mainLearnsetMove").value=""; $("mainLearnsetMethod").value="level-up";
+  $("mainLearnsetLevel").value=""; $("mainLearnsetMachine").value=""; $("mainLearnsetNote").value="";
+  document.querySelectorAll('input[name="mainMoveGeneration"]').forEach(box=>box.checked=false);
+  $("mainLearnsetListPicker").value=""; $("mainLearnsetDelete").disabled=true; $("mainLearnsetSave").textContent="습득 기술 등록";
+}
+$("mainLearnsetPokemon").addEventListener("change", () => { clearMainLearnsetForm(); loadMainLearnsets().catch(error=>$("adminMessage").textContent=error.message); });
+$("mainLearnsetListPicker").addEventListener("change", () => {
+  const row=adminMainLearnsets.find(item=>String(item.id)===$("mainLearnsetListPicker").value); if(!row){clearMainLearnsetForm();return;}
+  $("mainLearnsetEditId").value=row.id; $("mainLearnsetMove").value=row.move_id; $("mainLearnsetMethod").value=row.learn_method||"manual";
+  $("mainLearnsetLevel").value=row.level??""; $("mainLearnsetMachine").value=row.machine_name||""; $("mainLearnsetNote").value=row.note||"";
+  document.querySelectorAll('input[name="mainMoveGeneration"]').forEach(box=>box.checked=Number(box.value)===Number(row.generation));
+  $("mainLearnsetDelete").disabled=false; $("mainLearnsetSave").textContent="습득 기술 수정";
+});
+$("mainLearnsetCancel").addEventListener("click", clearMainLearnsetForm);
+$("mainLearnsetDelete").addEventListener("click", async () => {
+  const id=$("mainLearnsetEditId").value; if(!id||!confirm("선택한 포켓몬 습득 기술을 삭제할까요?"))return;
+  try{await api(`/api/admin/main-learnsets/${id}`,{method:"DELETE"});clearMainLearnsetForm();await loadMainLearnsets();$("adminMessage").textContent="포켓몬 습득 기술을 삭제했습니다.";invalidatePublicData();}
+  catch(error){$("adminMessage").textContent=error.message;}
+});
+$("mainLearnsetSave").addEventListener("click", async () => {
+  const editId=$("mainLearnsetEditId").value; const generations=[...document.querySelectorAll('input[name="mainMoveGeneration"]:checked')].map(box=>Number(box.value));
+  const pokemonId=Number($("mainLearnsetPokemon").value); const moveId=Number($("mainLearnsetMove").value);
+  if(!pokemonId||!moveId||(!editId&&!generations.length)){ $("adminMessage").textContent="포켓몬, 기술, 습득 세대를 선택해 주세요.";return; }
+  const method=$("mainLearnsetMethod").value; const level=$("mainLearnsetLevel").value.trim()===""?null:Number($("mainLearnsetLevel").value);
+  const groups={1:"red-blue",2:"gold-silver",3:"ruby-sapphire",4:"diamond-pearl",5:"black-white",6:"x-y",7:"sun-moon",8:"sword-shield",9:"scarlet-violet",10:"generation-10"};
+  try {
+    for(const generation of (editId?[generations[0]||Number(adminMainLearnsets.find(row=>String(row.id)===editId)?.generation)]:generations)){
+      const body={pokemon_id:pokemonId,move_id:moveId,generation,version_group:groups[generation]||`generation-${generation}`,learn_method:method,level,machine_name:$("mainLearnsetMachine").value.trim(),note:$("mainLearnsetNote").value.trim()};
+      await api(editId?`/api/admin/main-learnsets/${editId}`:"/api/admin/main-learnsets",{method:editId?"PUT":"POST",body:JSON.stringify(body)});
+      if(editId)break;
+    }
+    $("adminMessage").textContent=editId?"습득 기술을 수정했습니다.":"습득 기술을 등록했습니다.";clearMainLearnsetForm();await loadMainLearnsets();invalidatePublicData();
+  } catch(error){$("adminMessage").textContent=error.message;}
+});
 async function loadAdmin(force = false) {
   if (adminDataLoaded && !force) return;
   if (adminLoadPromise) return adminLoadPromise;
@@ -701,8 +1176,9 @@ async function loadAdmin(force = false) {
     ).join("");
     enhanceSearchableSelect("pokemonEditPicker", "포켓몬 이름 또는 도감 번호 검색");
 
-    await Promise.all([loadAdminGoStats(), loadGoMoves()]);
+    await Promise.all([loadAdminGoStats(), loadGoMoves(), loadMainMoves()]);
     await Promise.all([loadRaidRecommendations(), loadGoLearnsets()]);
+    await loadMainLearnsets();
 
     $("adminListPicker").innerHTML = `<option value="">포켓몬 목록</option>` + adminItems.map(p =>
       `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`
@@ -872,6 +1348,7 @@ async function loadGoMoves() {
         $("adminMessage").textContent = "기술을 삭제했습니다.";
         clearGoMoveForm();
         await loadGoMoves();
+        invalidatePublicData();
       } catch (error) {
         $("adminMessage").textContent = error.message;
       }
@@ -934,6 +1411,7 @@ $("goMoveSave").addEventListener("click", async () => {
 
     clearGoMoveForm();
     await loadGoMoves();
+    invalidatePublicData();
   } catch (error) {
     $("adminMessage").textContent = error.message;
   }
@@ -1041,6 +1519,7 @@ $("raidRecommendationDelete").addEventListener("click", async () => {
     $("adminMessage").textContent = "레이드 추천 기술을 삭제했습니다.";
     clearRaidRecommendationForm();
     await loadRaidRecommendations();
+    invalidatePublicData();
   } catch (error) { $("adminMessage").textContent = error.message; }
 });
 
@@ -1094,6 +1573,7 @@ $("raidRecommendationSave").addEventListener("click", async () => {
 
     clearRaidRecommendationForm();
     await loadRaidRecommendations();
+    invalidatePublicData();
   } catch (error) {
     $("adminMessage").textContent = error.message;
   }
@@ -1210,6 +1690,7 @@ $("goLearnsetDelete").addEventListener("click", async () => {
     $("adminMessage").textContent = "습득 기술을 삭제했습니다.";
     clearGoLearnsetEdit();
     await loadGoLearnsets();
+    invalidatePublicData();
   } catch (error) { $("adminMessage").textContent = error.message; }
 });
 
@@ -1261,6 +1742,7 @@ $("goLearnsetSave").addEventListener("click", async () => {
     $("goLearnsetLegacy").checked = false;
 
     await loadGoLearnsets();
+    invalidatePublicData();
   } catch (error) {
     $("adminMessage").textContent = error.message;
   }
@@ -1354,7 +1836,7 @@ $("pokemonForm").onsubmit = async e => {
       await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
     }
     $("adminMessage").textContent="저장했습니다.";
-    clearForm(); await loadAdmin(true); await loadPublic();
+    clearForm(); await loadAdmin(true); invalidatePublicData();
   } catch(err) { $("adminMessage").textContent=err.message; }
 };
 loadPublic();

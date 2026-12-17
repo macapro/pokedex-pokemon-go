@@ -1,3 +1,5 @@
+import { handleAdminKvRequest, handlePublicKvRequest } from "./admin-kv.js";
+
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
     status,
@@ -315,17 +317,33 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const allowed = env.SITE_ORIGIN || "";
     const cors = {
-      "Access-Control-Allow-Origin": origin === allowed ? origin : allowed,
+      ...(origin && origin === allowed ? { "Access-Control-Allow-Origin": allowed } : {}),
       "Access-Control-Allow-Credentials": "true",
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type"
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store"
     };
-    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (origin && origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     const path = url.pathname;
 
     try {
-      if (path === "/api/health" && request.method === "GET") return json({ ok: true, service: "pokedex-pokemon-go-api" }, 200, cors);
+      if (path === "/api/health" && request.method === "GET") {
+        let d1Online = false;
+        try {
+          if (env.DB) {
+            await env.DB.prepare("SELECT 1 AS ok").first();
+            d1Online = true;
+          }
+        } catch { /* D1 오류는 연결 상태로만 표시하고 사이트 응답은 유지합니다. */ }
+        return json({ ok: true, service: "pokedex-pokemon-go-api", d1: d1Online ? "online" : "offline" }, 200, {
+          ...cors,
+          "Cache-Control": "no-store"
+        });
+      }
 
       if (path === "/api/admin/login" && request.method === "POST") {
         const body = await request.json();
@@ -345,6 +363,15 @@ export default {
       }
 
       const admin = await isAdmin(request, env.AUTH_SECRET || "");
+      if (env.POKEDEX_ADMIN) {
+        const publicResponse = await handlePublicKvRequest(env, url, path, cors, json);
+        if (publicResponse) return publicResponse;
+        if (path.startsWith("/api/admin/") && !["/api/admin/login", "/api/admin/logout", "/api/admin/me"].includes(path)) {
+          if (!admin) return json({ error: "관리자 로그인이 필요합니다." }, 401, cors);
+          const adminResponse = await handleAdminKvRequest(request, env, url, path, cors, json, cleanString, validPokemon, fetchPokeApi, fetchPogoLearnsetSource, formNameKo);
+          if (adminResponse) return adminResponse;
+        }
+      }
       if (path === "/api/pokemon" && request.method === "GET") {
         const q = cleanString(url.searchParams.get("q"), 100);
         const type = cleanString(url.searchParams.get("type"), 30);
@@ -2857,7 +2884,8 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
       }
       return json({ error: "요청한 경로를 찾을 수 없습니다." }, 404, cors);
     } catch (e) {
-      return json({ error: "서버 처리 중 오류가 발생했습니다.", detail: String(e.message || e) }, 500, cors);
+      console.error("Request failed:", e);
+      return json({ error: "서버 처리 중 오류가 발생했습니다." }, 500, cors);
     }
   }
 };

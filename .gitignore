@@ -1,0 +1,27 @@
+# Local dependencies and Cloudflare development state
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Environment files (allow a safe template)
+.env
+.env.*
+!.env.example
+
+# Private keys, certificates, and credential exports
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+*.sql.gz
+*-export.sql
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+.vscode/
