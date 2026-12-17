@@ -28,7 +28,8 @@ async function write(env, key, value) {
 async function mainRows(env, pokemonId = 0) {
   if (pokemonId > 0) {
     const shard = Math.floor((pokemonId - 1) / 50);
-    return (await read(env, `admin:main-learnsets:${pad(shard)}`)).filter(item => Number(item.pokemon_id) === pokemonId);
+    const value = await env.POKEDEX_ADMIN.get(`admin:main-learnsets:${pad(shard)}`);
+    return (value == null ? [] : JSON.parse(value)).filter(item => Number(item.pokemon_id) === pokemonId);
   }
   const shards = await Promise.all(Array.from({ length: MAIN_SHARDS }, (_, i) => read(env, `admin:main-learnsets:${pad(i)}`)));
   return shards.flat();
