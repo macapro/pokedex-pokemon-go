@@ -422,7 +422,8 @@ async function getStaticPokemonDetail(id) {
     latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(id)}`);
   } catch { /* use the published static snapshot if the shared store is offline */ }
   const items = await getPublishedPokemonIndex();
-  const base = items.find(item => Number(item.national_number) === Number(pokemon.national_number) && (Number(item.is_base_form) === 1 || item.form_name === "기본폼"));
+  const speciesForms = items.filter(item => Number(item.national_number) === Number(pokemon.national_number));
+  const base = speciesForms.find(item => Number(item.is_base_form) === 1) || speciesForms.find(item => item.form_name === "기본폼");
   const relatedIds = [...new Set([pokemon.id, base?.id].filter(Boolean).map(Number))];
   const extrasIds = new Set([pokemon.id, base?.id].filter(Boolean).map(Number));
   const [{go, extras}, mainMoveSummaries] = await Promise.all([

@@ -298,7 +298,8 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
   if (path === "/api/public/pokemon-detail") {
     const id = Number(url.searchParams.get("pokemon_id") || 0); const selected = published.find(item => Number(item.id) === id);
     if (!selected) return json({ error: "포켓몬을 찾을 수 없습니다." }, 404, cors);
-    const base = published.find(item => Number(item.national_number) === Number(selected.national_number) && (Number(item.is_base_form) === 1 || item.form_name === "기본폼"));
+    const speciesForms = published.filter(item => Number(item.national_number) === Number(selected.national_number));
+    const base = speciesForms.find(item => Number(item.is_base_form) === 1) || speciesForms.find(item => item.form_name === "기본폼");
     const related = new Set([selected.id, base?.id].filter(Boolean).map(Number));
     const extrasRelated = new Set([selected.id, base?.id].filter(Boolean).map(Number));
     const [stats, learnsets, moves, recommendations, mainMoves, mainLearnsetRows, forms, costumes, transformations, descriptions] = await Promise.all([
