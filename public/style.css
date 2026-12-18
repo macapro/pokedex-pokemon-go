@@ -249,3 +249,41 @@
   #mainSeriesMoveAdmin .form-grid select { min-height: 44px; }
   #mainMovePicker { height: 116px; }
 }
+
+/* Admin console categories and local save feedback */
+#adminDialog { width: min(980px, calc(100% - 24px)); max-height: 92dvh; }
+#adminPanel { display: grid; gap: 12px; }
+#adminPanel[hidden] { display: none; }
+.admin-category { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.admin-category > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 58px; padding: 12px 16px; cursor: pointer; list-style: none;
+  background: linear-gradient(100deg, #fff, #fafbfc);
+}
+.admin-category > summary::-webkit-details-marker { display: none; }
+.admin-category > summary::after { content: "+"; flex: 0 0 auto; color: var(--red); font-size: 23px; font-weight: 700; line-height: 1; }
+.admin-category[open] > summary::after { content: "−"; }
+.admin-category > summary span { font-size: 15px; font-weight: 900; }
+.admin-category > summary small { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 700; text-align: right; }
+.admin-category-body { display: grid; gap: 12px; padding: 14px; border-top: 1px solid var(--line); background: #f7f8fa; }
+.admin-category-body > .admin-section,
+.admin-category-body > .learnset-inline-section { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.admin-category-body > .admin-section h2,
+.admin-category-body > .admin-section h3,
+.admin-category-body > .learnset-inline-section h3 { margin-top: 0; }
+.section-message:empty { display: none; }
+.section-message { margin: 8px 0; padding: 9px 11px; border-left: 3px solid #42a875; border-radius: 5px; background: #eff9f3; color: #24734b; font-size: 12px; line-height: 1.5; }
+#adminMessage:empty, #goStatsMessage:empty { display: none; }
+#adminList { padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.admin-toolbar { position: sticky; top: -1px; z-index: 2; padding: 10px 0; background: #fff; }
+
+@media (max-width: 600px) {
+  #adminDialog { width: calc(100% - 12px); max-height: 94dvh; padding: 14px; border-radius: 16px; }
+  .admin-category > summary { min-height: 54px; padding: 10px 12px; }
+  .admin-category > summary span { font-size: 14px; }
+  .admin-category > summary small { max-width: 46%; font-size: 10px; }
+  .admin-category-body { gap: 9px; padding: 9px; }
+  .admin-category-body > .admin-section,
+  .admin-category-body > .learnset-inline-section { padding: 12px; }
+  .section-message { overflow-wrap: anywhere; }
+}

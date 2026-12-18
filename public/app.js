@@ -1326,10 +1326,10 @@ function currentGoStatsPayload(pokemonId) {
 }
 $("saveGoStats").addEventListener("click", async () => {
   const pokemonId = Number($("editId").value);
-  if (!pokemonId) { $("adminMessage").textContent = "먼저 저장된 포켓몬을 선택해 주세요."; return; }
+  if (!pokemonId) { $("goStatsMessage").textContent = "먼저 저장된 포켓몬을 선택해 주세요."; return; }
   const stats = currentGoStatsPayload(pokemonId);
   if (Object.entries(stats).some(([key, value]) => key !== "pokemon_id" && value !== null && (!Number.isFinite(value) || value < 0))) {
-    $("adminMessage").textContent = "능력치 값을 확인해 주세요."; return;
+    $("goStatsMessage").textContent = "능력치 값을 확인해 주세요."; return;
   }
   const button = $("saveGoStats"); button.disabled = true;
   try {
@@ -1337,9 +1337,9 @@ $("saveGoStats").addEventListener("click", async () => {
     await saveOfflineGoStats(stats);
     adminGoStats = adminGoStats.filter(row => Number(row.pokemon_id) !== pokemonId).concat(stats);
     $("deleteGoStats").disabled = false;
-    $("adminMessage").textContent = result.queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "포켓몬 GO 능력치를 저장했습니다.";
+    $("goStatsMessage").textContent = result.queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "포켓몬 GO 능력치를 저장했습니다.";
     invalidatePublicData();
-  } catch (error) { $("adminMessage").textContent = error.message; }
+  } catch (error) { $("goStatsMessage").textContent = error.message; }
   finally { button.disabled = false; }
 });
 $("deleteGoStats").addEventListener("click", async () => {
@@ -1350,9 +1350,9 @@ $("deleteGoStats").addEventListener("click", async () => {
     await api(`/api/admin/go-stats/${pokemonId}`, {method:"DELETE"});
     adminGoStats = adminGoStats.filter(row => Number(row.pokemon_id) !== pokemonId);
     ["goAttack", "goDefense", "goStamina", "goMaxCp", "goMaxHp", "goBuddyDistance"].forEach(id => $(id).value = "");
-    $("adminMessage").textContent = "포켓몬 GO 능력치를 삭제했습니다.";
+    $("goStatsMessage").textContent = "포켓몬 GO 능력치를 삭제했습니다.";
     invalidatePublicData();
-  } catch (error) { $("adminMessage").textContent = error.message; button.disabled = false; }
+  } catch (error) { $("goStatsMessage").textContent = error.message; button.disabled = false; }
 });
 function fillForm(p) {
   if (!p) return;
@@ -1416,14 +1416,14 @@ $("mainMoveAdd").addEventListener("click", async () => {
   const move = { name_ko: $("mainMoveInput").value.trim(), name_en: $("mainMoveEnglishInput").value.trim().toLowerCase(), move_type: $("mainMoveType").value, category: $("mainMoveCategory").value, power };
   try {
     await api(id ? `/api/admin/main-moves/${id}` : "/api/admin/main-moves", {method:id?"PUT":"POST",body:JSON.stringify(move)});
-    $("adminMessage").textContent = id ? "본가 기술을 수정했습니다." : "본가 기술을 등록했습니다.";
+    $("mainMoveMessage").textContent = id ? "본가 기술을 수정했습니다." : "본가 기술을 등록했습니다.";
     clearMainMoveForm(); await loadMainMoves(); invalidatePublicData();
-  } catch(error) { $("adminMessage").textContent = error.message; }
+  } catch(error) { $("mainMoveMessage").textContent = error.message; }
 });
 $("mainMoveDelete").addEventListener("click", async () => {
   const id = $("mainMoveEditId").value; if (!id || !confirm("선택한 본가 기술을 삭제할까요?")) return;
-  try { await api(`/api/admin/main-moves/${id}`, {method:"DELETE"}); clearMainMoveForm(); await loadMainMoves(); $("adminMessage").textContent="본가 기술을 삭제했습니다."; invalidatePublicData(); }
-  catch(error) { $("adminMessage").textContent=error.message; }
+  try { await api(`/api/admin/main-moves/${id}`, {method:"DELETE"}); clearMainMoveForm(); await loadMainMoves(); $("mainMoveMessage").textContent="본가 기술을 삭제했습니다."; invalidatePublicData(); }
+  catch(error) { $("mainMoveMessage").textContent=error.message; }
 });
 async function loadMainLearnsets() {
   const picker = $("mainLearnsetPokemon");
@@ -1443,7 +1443,7 @@ function clearMainLearnsetForm() {
   document.querySelectorAll('input[name="mainMoveGeneration"]').forEach(box=>box.checked=false);
   $("mainLearnsetListPicker").value=""; $("mainLearnsetDelete").disabled=true; $("mainLearnsetSave").textContent="습득 기술 등록";
 }
-$("mainLearnsetPokemon").addEventListener("change", () => { clearMainLearnsetForm(); loadMainLearnsets().catch(error=>$("adminMessage").textContent=error.message); });
+$("mainLearnsetPokemon").addEventListener("change", () => { clearMainLearnsetForm(); loadMainLearnsets().catch(error=>$("mainLearnsetMessage").textContent=error.message); });
 $("mainLearnsetListPicker").addEventListener("change", () => {
   const row=adminMainLearnsets.find(item=>String(item.id)===$("mainLearnsetListPicker").value); if(!row){clearMainLearnsetForm();return;}
   $("mainLearnsetEditId").value=row.id; $("mainLearnsetMove").value=row.move_id; $("mainLearnsetMethod").value=row.learn_method||"manual";
@@ -1454,13 +1454,13 @@ $("mainLearnsetListPicker").addEventListener("change", () => {
 $("mainLearnsetCancel").addEventListener("click", clearMainLearnsetForm);
 $("mainLearnsetDelete").addEventListener("click", async () => {
   const id=$("mainLearnsetEditId").value; if(!id||!confirm("선택한 포켓몬 습득 기술을 삭제할까요?"))return;
-  try{await api(`/api/admin/main-learnsets/${id}`,{method:"DELETE"});clearMainLearnsetForm();await loadMainLearnsets();$("adminMessage").textContent="포켓몬 습득 기술을 삭제했습니다.";invalidatePublicData();}
-  catch(error){$("adminMessage").textContent=error.message;}
+  try{await api(`/api/admin/main-learnsets/${id}`,{method:"DELETE"});clearMainLearnsetForm();await loadMainLearnsets();$("mainLearnsetMessage").textContent="포켓몬 습득 기술을 삭제했습니다.";invalidatePublicData();}
+  catch(error){$("mainLearnsetMessage").textContent=error.message;}
 });
 $("mainLearnsetSave").addEventListener("click", async () => {
   const editId=$("mainLearnsetEditId").value; const generations=[...document.querySelectorAll('input[name="mainMoveGeneration"]:checked')].map(box=>Number(box.value));
   const pokemonId=Number($("mainLearnsetPokemon").value); const moveId=Number($("mainLearnsetMove").value);
-  if(!pokemonId||!moveId||(!editId&&!generations.length)){ $("adminMessage").textContent="포켓몬, 기술, 습득 세대를 선택해 주세요.";return; }
+  if(!pokemonId||!moveId||(!editId&&!generations.length)){ $("mainLearnsetMessage").textContent="포켓몬, 기술, 습득 세대를 선택해 주세요.";return; }
   const method=$("mainLearnsetMethod").value; const level=$("mainLearnsetLevel").value.trim()===""?null:Number($("mainLearnsetLevel").value);
   const groups={1:"red-blue",2:"gold-silver",3:"ruby-sapphire",4:"diamond-pearl",5:"black-white",6:"x-y",7:"sun-moon",8:"sword-shield",9:"scarlet-violet",10:"generation-10"};
   try {
@@ -1469,8 +1469,8 @@ $("mainLearnsetSave").addEventListener("click", async () => {
       await api(editId?`/api/admin/main-learnsets/${editId}`:"/api/admin/main-learnsets",{method:editId?"PUT":"POST",body:JSON.stringify(body)});
       if(editId)break;
     }
-    $("adminMessage").textContent=editId?"습득 기술을 수정했습니다.":"습득 기술을 등록했습니다.";clearMainLearnsetForm();await loadMainLearnsets();invalidatePublicData();
-  } catch(error){$("adminMessage").textContent=error.message;}
+    $("mainLearnsetMessage").textContent=editId?"습득 기술을 수정했습니다.":"습득 기술을 등록했습니다.";clearMainLearnsetForm();await loadMainLearnsets();invalidatePublicData();
+  } catch(error){$("mainLearnsetMessage").textContent=error.message;}
 });
 async function loadAdmin(force = false) {
   if (adminDataLoaded && !force) return;
@@ -1653,12 +1653,12 @@ async function loadGoMoves() {
           method: "DELETE"
         });
 
-        $("adminMessage").textContent = "기술을 삭제했습니다.";
+        $("goMoveMessage").textContent = "기술을 삭제했습니다.";
         clearGoMoveForm();
         await loadGoMoves();
         invalidatePublicData();
       } catch (error) {
-        $("adminMessage").textContent = error.message;
+        $("goMoveMessage").textContent = error.message;
       }
     };
   });
@@ -1700,7 +1700,7 @@ $("goMoveSave").addEventListener("click", async () => {
   };
 
   if (!move.name_ko || !move.name_en) {
-    $("adminMessage").textContent =
+    $("goMoveMessage").textContent =
       "한글 기술명과 영문 기술명을 입력해 주세요.";
     return;
   }
@@ -1714,14 +1714,14 @@ $("goMoveSave").addEventListener("click", async () => {
       }
     );
 
-    $("adminMessage").textContent =
+    $("goMoveMessage").textContent =
       id ? "기술을 수정했습니다." : "기술을 등록했습니다.";
 
     clearGoMoveForm();
     await loadGoMoves();
     invalidatePublicData();
   } catch (error) {
-    $("adminMessage").textContent = error.message;
+    $("goMoveMessage").textContent = error.message;
   }
 });
 
@@ -1824,11 +1824,11 @@ $("raidRecommendationDelete").addEventListener("click", async () => {
   if (!id || !confirm("선택한 레이드 추천 기술을 삭제할까요?")) return;
   try {
     await api(`/api/admin/go-recommendations/${id}`, {method:"DELETE"});
-    $("adminMessage").textContent = "레이드 추천 기술을 삭제했습니다.";
+    $("raidRecommendationMessage").textContent = "레이드 추천 기술을 삭제했습니다.";
     clearRaidRecommendationForm();
     await loadRaidRecommendations();
     invalidatePublicData();
-  } catch (error) { $("adminMessage").textContent = error.message; }
+  } catch (error) { $("raidRecommendationMessage").textContent = error.message; }
 });
 
 // 기술 구분을 바꾸면 해당 기술 목록 갱신
@@ -1849,7 +1849,7 @@ $("raidRecommendationSave").addEventListener("click", async () => {
   };
 
   if (!recommendation.pokemon_id || !recommendation.move_id) {
-    $("adminMessage").textContent =
+    $("raidRecommendationMessage").textContent =
       "포켓몬과 추천 기술을 선택해 주세요.";
     return;
   }
@@ -1858,7 +1858,7 @@ $("raidRecommendationSave").addEventListener("click", async () => {
     !Number.isInteger(recommendation.recommendation_order) ||
     recommendation.recommendation_order < 1
   ) {
-    $("adminMessage").textContent =
+    $("raidRecommendationMessage").textContent =
       "추천 순서는 1 이상의 정수로 입력해 주세요.";
     return;
   }
@@ -1874,7 +1874,7 @@ $("raidRecommendationSave").addEventListener("click", async () => {
       }
     );
 
-    $("adminMessage").textContent =
+    $("raidRecommendationMessage").textContent =
       id
         ? "레이드 추천 기술을 수정했습니다."
         : "레이드 추천 기술을 등록했습니다.";
@@ -1883,7 +1883,7 @@ $("raidRecommendationSave").addEventListener("click", async () => {
     await loadRaidRecommendations();
     invalidatePublicData();
   } catch (error) {
-    $("adminMessage").textContent = error.message;
+    $("raidRecommendationMessage").textContent = error.message;
   }
 });
 
@@ -1995,11 +1995,11 @@ $("goLearnsetDelete").addEventListener("click", async () => {
   if (!id || !confirm("선택한 습득 기술을 삭제할까요?")) return;
   try {
     await api(`/api/admin/go-learnsets/${id}`, {method:"DELETE"});
-    $("adminMessage").textContent = "습득 기술을 삭제했습니다.";
+    $("goLearnsetMessage").textContent = "습득 기술을 삭제했습니다.";
     clearGoLearnsetEdit();
     await loadGoLearnsets();
     invalidatePublicData();
-  } catch (error) { $("adminMessage").textContent = error.message; }
+  } catch (error) { $("goLearnsetMessage").textContent = error.message; }
 });
 
 // 포켓몬, 폼, 기술 구분 변경 시 목록 갱신
@@ -2029,7 +2029,7 @@ $("goLearnsetSave").addEventListener("click", async () => {
   };
 
   if (!learnset.pokemon_id || !learnset.move_id) {
-    $("adminMessage").textContent =
+    $("goLearnsetMessage").textContent =
       "포켓몬과 기술을 선택해 주세요.";
     return;
   }
@@ -2041,7 +2041,7 @@ $("goLearnsetSave").addEventListener("click", async () => {
       body: JSON.stringify(learnset)
     });
 
-    $("adminMessage").textContent = editId
+    $("goLearnsetMessage").textContent = editId
       ? "포켓몬 습득 기술을 수정했습니다."
       : "포켓몬 습득 기술을 등록했습니다.";
 
@@ -2052,7 +2052,7 @@ $("goLearnsetSave").addEventListener("click", async () => {
     await loadGoLearnsets();
     invalidatePublicData();
   } catch (error) {
-    $("adminMessage").textContent = error.message;
+    $("goLearnsetMessage").textContent = error.message;
   }
 });
 
