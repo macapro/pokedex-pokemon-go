@@ -857,6 +857,12 @@ function roundedPath(context, x, y, width, height, radius) {
   context.quadraticCurveTo(x, y, x + r, y);
   context.closePath();
 }
+function makePokemonShareUrl(pokemonId, isShiny) {
+  const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(pokemonId)}`, API_BASE);
+  if (isShiny) shareUrl.searchParams.set("shiny", "1");
+  shareUrl.searchParams.set("v", "3");
+  return shareUrl.href;
+}
 async function makePokemonShareImage(pokemon, imageUrl) {
   const image = new Image();
   image.crossOrigin = "anonymous";
@@ -1162,7 +1168,7 @@ ${goMoveSection("Z기술", "Z기술")}
     if (shareButton) shareButton.onclick = async () => {
       const currentImage = $("detailPokemonImage")?.src || normalImageUrl;
       const isShiny = Boolean(shinyImageUrl && currentImage === new URL(shinyImageUrl, location.href).href);
-      const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(p.id)}${isShiny ? "?shiny=1" : ""}`, API_BASE).href;
+      const shareUrl = makePokemonShareUrl(p.id, isShiny);
       try {
         if (navigator.share) await navigator.share({ title: `${p.korean_name} | POKÉDEX포켓몬고`, text: shareText, url: shareUrl });
         else {
@@ -1201,7 +1207,7 @@ ${goMoveSection("Z기술", "Z기술")}
       try {
         const currentImage = $("detailPokemonImage")?.src || normalImageUrl || defaultPokemonArtwork(p);
         const isShiny = Boolean(shinyImageUrl && currentImage === new URL(shinyImageUrl, location.href).href);
-        const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(p.id)}${isShiny ? "?shiny=1" : ""}`, API_BASE).href;
+        const shareUrl = makePokemonShareUrl(p.id, isShiny);
         const blob = await makePokemonShareImage(p, currentImage);
         const file = new File([blob], `${p.slug || "pokemon"}-pokedex-share.png`, { type: "image/png" });
         if (navigator.share && navigator.canShare?.({ files: [file] })) {
