@@ -232,3 +232,20 @@
   .pokemon-card { padding: 8px; }
   .filters select { font-size: 11px; }
 }
+
+/* Keep the main-series move editor compact while its searchable list remains usable. */
+#mainSeriesMoveAdmin > h3 { margin: 0 0 12px; }
+#mainSeriesMoveAdmin .form-grid { gap: 8px 10px; }
+#mainSeriesMoveAdmin .form-grid label { gap: 4px; }
+#mainSeriesMoveAdmin .form-grid input,
+#mainSeriesMoveAdmin .form-grid select { min-height: 38px; padding: 7px 9px; }
+#mainMoveList { gap: 6px; }
+#mainMoveSearch { min-height: 40px; padding: 7px 10px; }
+#mainMovePicker { height: 132px; padding: 4px; }
+#mainMovePicker option { padding: 3px 5px; }
+#mainMoveDelete { justify-self: start; width: auto; min-width: 170px; }
+@media (max-width: 600px) {
+  #mainSeriesMoveAdmin .form-grid input,
+  #mainSeriesMoveAdmin .form-grid select { min-height: 44px; }
+  #mainMovePicker { height: 116px; }
+}
