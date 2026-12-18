@@ -9,6 +9,7 @@ let publicSnapshotPromise;
 let detailDataPromise;
 let autoOpenedSharedPokemon = false;
 const mainMoveShardCache = new Map();
+let publicMainMoveDexPromise = null;
 let adminDataLoaded = false;
 let adminLoadPromise = null;
 
@@ -679,6 +680,81 @@ async function getMainMoveSummaries(pokemonIds) {
   }
   return summaries;
 }
+async function getPublicMainMoveDex() {
+  if (!publicMainMoveDexPromise) {
+    publicMainMoveDexPromise = (async () => {
+      const pokemon = await getPublishedPokemonIndex();
+      const ids = pokemon.map(item => Number(item.id)).filter(Number.isFinite);
+      const summaries = await getMainMoveSummaries(ids);
+      const moves = new Map();
+      for (const p of pokemon) {
+        for (const entry of summaries[String(p.id)] || []) {
+          const name = String(entry.name || "").trim();
+          if (!name) continue;
+          if (!moves.has(name)) moves.set(name, {name, generations: new Set(), pokemonIds: new Set()});
+          const move = moves.get(name);
+          (entry.generations || []).forEach(generation => move.generations.add(Number(generation)));
+          move.pokemonIds.add(Number(p.id));
+        }
+      }
+      const pokemonById = new Map(pokemon.map(item => [Number(item.id), item]));
+      return [...moves.values()].map(move => ({
+        name: move.name,
+        generations: [...move.generations].sort((a, b) => a - b),
+        pokemon: [...move.pokemonIds].map(id => pokemonById.get(id)).filter(Boolean)
+          .sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"))
+      })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    })().catch(error => {
+      publicMainMoveDexPromise = null;
+      throw error;
+    });
+  }
+  return publicMainMoveDexPromise;
+}
+async function renderPublicMainMoveSearch() {
+  const query = String($("publicMainMoveSearch").value || "").trim().toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
+  const result = $("publicMainMoveResults");
+  const learners = $("publicMainMoveLearners");
+  learners.innerHTML = "";
+  if (!query) {
+    result.innerHTML = `<div class="empty">기술 이름을 검색해 주세요.</div>`;
+    return;
+  }
+  result.innerHTML = `<div class="empty">본가 기술 목록을 불러오는 중입니다…</div>`;
+  try {
+    const moves = await getPublicMainMoveDex();
+    if (query !== String($("publicMainMoveSearch").value || "").trim().toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "")) return;
+    const matches = moves.filter(move => move.name.toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "").includes(query)).slice(0, 60);
+    result.innerHTML = matches.length ? matches.map((move, index) => `
+      <button type="button" class="public-main-move-result" data-main-move-index="${index}">
+        <strong>${esc(move.name)}</strong><small>${move.generations.map(gen => `${gen}세대`).join(" · ") || "세대 정보 없음"} · 배우는 포켓몬 ${move.pokemon.length}마리</small>
+      </button>
+    `).join("") : `<div class="empty">일치하는 본가 기술이 없습니다.</div>`;
+    result._matchedMoves = matches;
+  } catch (error) {
+    result.innerHTML = `<div class="empty">본가 기술 목록을 불러오지 못했습니다: ${esc(error.message)}</div>`;
+  }
+}
+$("publicMainMoveSearch").addEventListener("input", renderPublicMainMoveSearch);
+$("publicMainMoveResults").addEventListener("click", event => {
+  const button = event.target.closest("[data-main-move-index]");
+  if (!button) return;
+  const move = $("publicMainMoveResults")._matchedMoves?.[Number(button.dataset.mainMoveIndex)];
+  if (!move) return;
+  $("publicMainMoveLearners").innerHTML = `
+    <h3>${esc(move.name)}를 배우는 포켓몬 <small>${move.pokemon.length}마리</small></h3>
+    <div class="main-move-learner-grid">${move.pokemon.map(p => {
+      const image = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
+      return `<button type="button" class="main-move-learner" data-pokemon-id="${p.id}">
+        ${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : ""}
+        <span>No.${String(p.national_number).padStart(4, "0")}</span><strong>${esc(p.korean_name)}</strong>
+      </button>`;
+    }).join("")}</div>`;
+});
+$("publicMainMoveLearners").addEventListener("click", event => {
+  const button = event.target.closest("[data-pokemon-id]");
+  if (button) openPokemonDetail(button.dataset.pokemonId);
+});
 async function getStaticPokemonDetail(id) {
   const pokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
   if (!pokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
@@ -1016,40 +1092,6 @@ ${goMoveSection("노말기술", "노말")}
 ${goMoveSection("스페셜기술", "스페셜")}
 ${goMoveSection("거다이기술", "거다이기술")}
 ${goMoveSection("Z기술", "Z기술")}
-${(() => {
-  const moveMap = new Map();
-
-  (data.main_moves || []).forEach(m => {
-    const name = m.name_ko || m.name_en;
-    if (!name) return;
-
-    if (!moveMap.has(name)) {
-      moveMap.set(name, {
-        name,
-        generations: new Set()
-      });
-    }
-
-    if (m.generation) {
-      moveMap.get(name).generations.add(m.generation);
-    }
-  });
-
-  const moves = [...moveMap.values()].sort((a, b) =>
-    a.name.localeCompare(b.name, "ko")
-  );
-
-  return section(
-    "본가 기술",
-    moves,
-    m => item(
-      m.name,
-      `(${[...m.generations]
-        .sort((a, b) => a - b)
-        .join(", ")}세대)`
-    )
-  );
-})()}
     ${section("폼", data.forms,
   f => item(
     formNameKo(f.form_name || f.form_name_en),

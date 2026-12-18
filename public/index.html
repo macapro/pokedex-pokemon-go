@@ -19,12 +19,12 @@
   <meta name="twitter:image" content="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
   <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
-  <link rel="stylesheet" href="./style.css?v=20261218-admin-categories">
+  <link rel="stylesheet" href="./style.css?v=20261218-main-moves-pokemon-center">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./"><span class="brand-mark">P</span><span>POKÉDEX<small>포켓몬고</small></span></a>
-    <nav><a href="#dex">도감</a><a href="#about">안내</a><button id="adminOpen" class="outline">관리자</button></nav>
+    <nav><a href="#dex">도감</a><a href="#mainMovesDex">본가 기술</a><a href="#about">안내</a><button id="adminOpen" class="outline">관리자</button></nav>
   </header>
   <main>
     <section class="hero">
@@ -65,6 +65,13 @@
   <option value="mythical">환상</option>
  </select><select id="typeFilter" aria-label="타입 분류"><option value="">모든 타입</option><option>노말</option><option>불꽃</option><option>물</option><option>전기</option><option>풀</option><option>얼음</option><option>격투</option><option>독</option><option>땅</option><option>비행</option><option>에스퍼</option><option>벌레</option><option>바위</option><option>고스트</option><option>드래곤</option><option>악</option><option>강철</option><option>페어리</option></select><button type="button" class="filter-reset" id="filterReset">초기화</button></div></details></div>
       <div id="grid" class="pokemon-grid"><div class="empty">도감 데이터를 불러오고 있습니다.</div></div>
+    </section>
+    <section id="mainMovesDex" class="main-moves-dex">
+      <div class="section-heading"><div><p class="eyebrow">MAIN SERIES MOVES</p><h2>본가 기술</h2></div></div>
+      <p class="muted">기술을 검색하면 해당 기술을 배우는 포켓몬을 연결해 보여줍니다.</p>
+      <label class="main-move-search"><span>⌕</span><input id="publicMainMoveSearch" type="search" placeholder="기술 이름 검색" autocomplete="off"></label>
+      <div id="publicMainMoveResults" class="public-main-move-results"><div class="empty">기술 이름을 검색해 주세요.</div></div>
+      <section id="publicMainMoveLearners" class="public-main-move-learners" aria-live="polite"></section>
     </section>
     <section id="about" class="about"><p class="eyebrow">YOUR POKÉDEX</p><h2>직접 채워가는 포켓몬 도감</h2><p>도감 데이터는 관리자만 등록·수정·공개할 수 있습니다.</p></section>
   </main>
@@ -536,6 +543,6 @@
 
     </div>
   </dialog>
-  <script src="./app.js?v=20261218-go-form-select"></script>
+  <script src="./app.js?v=20261218-main-move-browser"></script>
 </body>
 </html>
