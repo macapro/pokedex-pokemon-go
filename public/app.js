@@ -517,7 +517,6 @@ function card(p) {
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
   const displayName = zygardeMatch ? "지가르데" : p.korean_name;
-  const displayForm = zygardeFormLabel || p.form_name || "기본폼";
 
   const types = [p.type1,p.type2]
     .filter(Boolean)
@@ -534,10 +533,12 @@ function card(p) {
         <span class="placeholder" ${imageUrl ? "hidden" : ""}>?</span>
       </div>
       <div class="poke-number">
-        <span>No. ${String(p.national_number).padStart(4,"0")}</span>
-        <strong>${esc(displayName)}</strong>
+        No. ${String(p.national_number).padStart(4,"0")}
       </div>
-      <h3>${esc(displayForm)}</h3>
+      <h3>
+        ${esc(displayName)}
+        ${zygardeFormLabel ? `<small>${esc(zygardeFormLabel)}</small>` : ""}
+      </h3>
       <div class="tags">${types}</div>
     </article>
   `;
