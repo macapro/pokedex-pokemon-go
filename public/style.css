@@ -233,6 +233,22 @@
   .filters select { font-size: 11px; }
 }
 
+/* Keep the mobile dex heading, filters, and cards compact without clipping. */
+@media (max-width: 600px) {
+  .dex-section { padding-top: 28px; padding-bottom: 30px; }
+  .section-heading { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-bottom: 12px; }
+  .section-heading h2 { white-space: nowrap; line-height: 1.25; }
+  .dex-status { width: 100%; }
+  .filters { gap: 6px; margin-bottom: 12px; }
+  .search { height: 42px; }
+  .filters select { height: 40px; min-height: 40px; }
+  .pokemon-grid { gap: 8px; }
+  .pokemon-card { padding: 8px; }
+  .pokemon-art { aspect-ratio: 1.08 / 1; }
+  .poke-number { margin-top: 7px; }
+  .pokemon-card h3 { margin-bottom: 6px; }
+}
+
 /* Keep the main-series move editor compact while its searchable list remains usable. */
 #mainSeriesMoveAdmin > h3 { margin: 0 0 12px; }
 #mainSeriesMoveAdmin .form-grid { gap: 8px 10px; }
