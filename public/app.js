@@ -533,7 +533,8 @@ function card(p) {
         <span class="placeholder" ${imageUrl ? "hidden" : ""}>?</span>
       </div>
       <div class="poke-number">
-        No. ${String(p.national_number).padStart(4,"0")}
+        <span>No. ${String(p.national_number).padStart(4,"0")}</span>
+        <strong>${esc(displayName)}</strong>
       </div>
       <h3>
         ${esc(displayName)}
