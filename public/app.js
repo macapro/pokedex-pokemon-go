@@ -1224,8 +1224,8 @@ async function loadPublic() {
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
-      // 기본 상태는 기본폼만 보여주고, "모든 폼" 또는 폼 분류 선택 시 변형폼을 보여준다.
-      if (!formCategory && Number(p.is_base_form) !== 1) return false;
+      // 기본 상태와 전설·환상 분류에서는 기본폼만 보여준다.
+      if ((!formCategory || formCategory === "legendary" || formCategory === "mythical") && Number(p.is_base_form) !== 1) return false;
       if (formCategory === "legendary" && p.rarity_category !== "전설") return false;
       if (formCategory === "mythical" && p.rarity_category !== "환상") return false;
       if (type && p.type1 !== type && p.type2 !== type) return false;
