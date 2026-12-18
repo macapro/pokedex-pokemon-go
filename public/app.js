@@ -1212,7 +1212,9 @@ async function loadPublic() {
   try {
     if (!publicSnapshotPromise) publicSnapshotPromise = getPublishedPokemonIndex();
     const allItems = await publicSnapshotPromise;
-    const query = q.toLocaleLowerCase();
+    const normalizeSearch = value => String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
+    const query = normalizeSearch(q);
+    const includeSearchedForms = Boolean(query) && window.matchMedia("(max-width: 900px)").matches;
     const formNames = {
       mega: ["메가진화", "원시회귀"], terastal: ["테라스탈"], dynamax: ["다이맥스"],
       gigantamax: ["거다이맥스"], paradox_past: ["패러독스(과거)"],
@@ -1222,10 +1224,10 @@ async function loadPublic() {
     };
     const items = allItems.filter(p => {
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
-      const name = `${p.korean_name || ""} ${p.english_name || ""} ${p.national_number || ""}`.toLocaleLowerCase();
+      const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 기본 목록에는 기본폼만 표시하고, 폼 분류를 선택하면 변형폼도 함께 보여준다.
-      if (!formCategory && Number(p.is_base_form) !== 1) return false;
+      if (!formCategory && Number(p.is_base_form) !== 1 && !includeSearchedForms) return false;
       if (type && p.type1 !== type && p.type2 !== type) return false;
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (category === "legendary" && p.rarity_category !== "전설") return false;
