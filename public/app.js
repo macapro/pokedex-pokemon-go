@@ -2794,14 +2794,13 @@ async function goLearnsetImportWait() {
 
 function isRetryableGoImportError(error) {
   const message = String(error?.message || error || "");
-  return error?.name === "AbortError" || Number(error?.status) >= 500 ||
+  return error?.name === "AbortError" || [408, 429].includes(Number(error?.status)) || Number(error?.status) >= 500 ||
     /failed to fetch|networkerror|load failed|요청 실패 \((?:5\d\d)\)/i.test(message);
 }
 
 async function goLearnsetImportRequestWithRetry(path, options, label) {
-  const maxAttempts = 5;
   let lastError;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  for (let attempt = 1; ; attempt++) {
     await goLearnsetImportWait();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 45000);
@@ -2809,9 +2808,10 @@ async function goLearnsetImportRequestWithRetry(path, options, label) {
       return await api(path, {...options, signal: controller.signal});
     } catch (error) {
       lastError = error;
-      if (!isRetryableGoImportError(error) || attempt === maxAttempts) break;
-      const waitMs = Math.min(1000 * 2 ** (attempt - 1), 12000);
-      goLearnsetImportLog(`${label} 연결이 끊겨 ${attempt}/${maxAttempts - 1}회 재시도 대기 중 (${Math.ceil(waitMs / 1000)}초)`);
+      if (!isRetryableGoImportError(error)) break;
+      if (Number(error?.status) >= 500 && attempt >= 5) break;
+      const waitMs = Math.min(1000 * 2 ** Math.min(attempt - 1, 5), 30000);
+      goLearnsetImportLog(`${label} 연결이 끊겨 ${attempt}회 재시도 대기 중 (${Math.ceil(waitMs / 1000)}초)`);
       await goLearnsetImportSleep(waitMs);
     } finally {
       clearTimeout(timeout);
