@@ -533,8 +533,7 @@ function card(p) {
         <span class="placeholder" ${imageUrl ? "hidden" : ""}>?</span>
       </div>
       <div class="poke-number">
-        <span>No. ${String(p.national_number).padStart(4,"0")}</span>
-        <strong>${esc(displayName)}</strong>
+        No. ${String(p.national_number).padStart(4,"0")}
       </div>
       <h3>
         ${esc(displayName)}
@@ -1225,8 +1224,6 @@ async function loadPublic() {
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const name = `${p.korean_name || ""} ${p.english_name || ""} ${p.national_number || ""}`.toLocaleLowerCase();
       if (query && !name.includes(query)) return false;
-      // 기본 목록에는 기본폼만 표시하고, 폼 분류를 선택하면 아래 분류별 조건으로 변형폼을 표시한다.
-      if (!formCategory && Number(p.is_base_form) !== 1) return false;
       if (type && p.type1 !== type && p.type2 !== type) return false;
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (category === "legendary" && p.rarity_category !== "전설") return false;
@@ -1236,7 +1233,13 @@ async function loadPublic() {
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
       if (formNames[formCategory] && !formCategories.includes(formCategory) && !formNames[formCategory].includes(p.form_name)) return false;
       return true;
-    });
+    }).sort((a, b) =>
+      Number(a.national_number) - Number(b.national_number) ||
+      Number(b.is_base_form || 0) - Number(a.is_base_form || 0) ||
+      Number(a.sort_order || 0) - Number(b.sort_order || 0) ||
+      String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko") ||
+      Number(a.id) - Number(b.id)
+    );
     $("count").textContent = `${items.length}개 항목 · 저장 데이터`;
     const emptyMessage = formCategory === "costume"
       ? "등록된 공개 이벤트·코스튬 데이터가 없습니다."
