@@ -1206,7 +1206,6 @@ $("detailClose").onclick = () => {
 async function loadPublic() {
   const q = $("search").value.trim();
   const type = $("typeFilter").value;
-  const category = $("categoryFilter").value;
   const generation = $("generationFilter").value;
   const formCategory = $("formFilter").value;
   try {
@@ -1229,8 +1228,6 @@ async function loadPublic() {
       if (!formCategory && Number(p.is_base_form) !== 1) return false;
       if (type && p.type1 !== type && p.type2 !== type) return false;
       if (generation && Number(p.generation) !== Number(generation)) return false;
-      if (category === "legendary" && p.rarity_category !== "전설") return false;
-      if (category === "mythical" && p.rarity_category !== "환상") return false;
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
       if (formCategory === "costume" && !formCategories.includes("costume") && !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name)) return false;
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
@@ -2066,7 +2063,7 @@ function syncFilterDisclosure(event = compactFiltersMedia) {
 syncFilterDisclosure();
 if (compactFiltersMedia.addEventListener) compactFiltersMedia.addEventListener("change", syncFilterDisclosure);
 else compactFiltersMedia.addListener(syncFilterDisclosure);
-const dexFilters = ["categoryFilter", "generationFilter", "formFilter", "typeFilter"];
+const dexFilters = ["generationFilter", "formFilter", "typeFilter"];
 function updateFilterSummary() {
   const activeCount = dexFilters.filter(id => $(id).value).length;
   $("filterSummary").textContent = activeCount ? `${activeCount}개 적용` : "기본폼만";
