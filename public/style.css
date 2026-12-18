@@ -270,6 +270,11 @@
   .main-move-learner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Keep card covers square and give edge-touching artwork breathing room. */
+.pokemon-art { height: auto; aspect-ratio: 1 / 1; padding: 7px; }
+.pokemon-art img { width: 100%; height: 100%; object-fit: contain; object-position: center center; }
+@media (max-width: 600px) { .pokemon-art { aspect-ratio: 1 / 1; padding: 6px; } }
+
 /* Keep the mobile dex heading, filters, and cards compact without clipping. */
 @media (max-width: 600px) {
   .dex-section { padding-top: 28px; padding-bottom: 30px; }
