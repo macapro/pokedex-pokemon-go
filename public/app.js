@@ -415,9 +415,76 @@ async function getMainMoveSummaries(pokemonIds) {
   return summaries;
 }
 async function getStaticPokemonDetail(id) {
-  return await api(
-    /api/pokemon/detail?id=${encodeURIComponent(id)}
-  );
+  const pokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
+  if (!pokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
+  let latest = null;
+  try {
+    latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(id)}`);
+  } catch { /* use the published static snapshot if the shared store is offline */ }
+  const items = await getPublishedPokemonIndex();
+  const speciesForms = items.filter(item => Number(item.national_number) === Number(pokemon.national_number));
+  const base = speciesForms.find(item => Number(item.is_base_form) === 1) || speciesForms.find(item => item.form_name === "기본폼");
+  const relatedIds = [...new Set([pokemon.id, base?.id].filter(Boolean).map(Number))];
+  const extrasIds = new Set([pokemon.id, base?.id].filter(Boolean).map(Number));
+  const [{go, extras}, mainMoveSummaries] = await Promise.all([
+    getStaticDetailData(),
+    getMainMoveSummaries(relatedIds)
+  ]);
+  const idSet = new Set(relatedIds);
+  const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
+  const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
+  const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)));
+  const goMoveMap = new Map();
+  for (const learnset of moveRows) {
+    const move = goMoveById.get(Number(learnset.move_id));
+    if (!move) continue;
+    const key = `${learnset.move_id}:${learnset.move_slot}`;
+    const prior = goMoveMap.get(key);
+    if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: learnset.move_slot, is_legacy: learnset.is_legacy});
+  }
+  const goMoves = [...goMoveMap.values()].sort((a, b) => {
+    const aDirect = Number(a.pokemon_id) === Number(pokemon.id) ? 0 : 1;
+    const bDirect = Number(b.pokemon_id) === Number(pokemon.id) ? 0 : 1;
+    return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
+  });
+  const goRecommendations = (go.pokemon_go_recommendations || [])
+    .filter(row => Number(row.pokemon_id) === Number(pokemon.id) && row.battle_mode === "raid")
+    .map(row => {
+      const move = goMoveById.get(Number(row.move_id));
+      return move ? {...row, name_ko: move.name_ko, name_en: move.name_en, move_type: move.move_type, category: move.category, power: move.power, energy: move.energy} : null;
+    }).filter(Boolean).sort((a, b) => String(a.move_slot).localeCompare(String(b.move_slot)) || Number(a.recommendation_order) - Number(b.recommendation_order));
+  const mainMoves = relatedIds.flatMap(pokemonId => (mainMoveSummaries[String(pokemonId)] || []).flatMap(move =>
+    (move.generations || []).map(generation => ({name_ko: move.name, generation}))
+  ));
+  const snapshot = {
+    pokemon,
+    go_stats: (go.pokemon_go_stats || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id)),
+    go_moves: goMoves,
+    go_recommendations: goRecommendations,
+    main_moves: mainMoves,
+    forms: findRelated(extras.pokemon_forms).filter(row => Number(row.is_published) === 1),
+    costumes: findRelated(extras.pokemon_costumes).filter(row => Number(row.is_published) === 1),
+    transformations: findRelated(extras.pokemon_transformations).filter(row => Number(row.is_published) === 1),
+    descriptions: findRelated(extras.pokemon_descriptions)
+  };
+  if (!latest?.pokemon) return snapshot;
+  const merge = (field, keyOf) => {
+    const rows = new Map();
+    for (const row of [...(snapshot[field] || []), ...(latest[field] || [])]) rows.set(keyOf(row), row);
+    return [...rows.values()];
+  };
+  return {
+    ...snapshot,
+    ...latest,
+    go_stats: merge("go_stats", row => String(row.pokemon_id)),
+    go_moves: merge("go_moves", row => `${row.id ?? row.move_id}:${row.move_slot}`),
+    go_recommendations: merge("go_recommendations", row => `${row.id ?? row.move_id}:${row.battle_mode || "raid"}`),
+    main_moves: merge("main_moves", row => `${String(row.name_ko || row.name_en).toLocaleLowerCase()}:${row.generation || 0}`),
+    forms: merge("forms", row => String(row.id ?? `${row.pokemon_id}:${row.form_name}`)),
+    costumes: merge("costumes", row => String(row.id ?? `${row.pokemon_id}:${row.costume_name}`)),
+    transformations: merge("transformations", row => String(row.id ?? `${row.pokemon_id}:${row.transformation_name}`)),
+    descriptions: merge("descriptions", row => String(row.id ?? `${row.pokemon_id}:${row.language || "ko"}`))
+  };
 }
 function roundedPath(context, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2);
