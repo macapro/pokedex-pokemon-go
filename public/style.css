@@ -286,6 +286,13 @@
 .pokemon-art img { width: 100%; height: 100%; object-fit: contain; object-position: center center; }
 @media (max-width: 600px) { .pokemon-art { aspect-ratio: 1 / 1; padding: 6px; } }
 
+/* Pin card cover images to the exact horizontal and vertical center on every viewport. */
+.pokemon-art { position: relative; display: grid; place-items: center; }
+.pokemon-art img { position: absolute; left: 50%; top: 50%; width: calc(100% - 14px); height: calc(100% - 14px); margin: 0; transform: translate(-50%, -50%); object-fit: contain; object-position: 50% 50%; }
+.pokemon-art .placeholder { position: absolute; inset: 0; display: grid; place-items: center; }
+.pokemon-art .placeholder[hidden] { display: none; }
+@media (max-width: 600px) { .pokemon-art img { width: calc(100% - 12px); height: calc(100% - 12px); } }
+
 /* Keep the mobile dex heading, filters, and cards compact without clipping. */
 @media (max-width: 600px) {
   .dex-section { padding-top: 28px; padding-bottom: 30px; }
