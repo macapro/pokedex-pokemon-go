@@ -2057,6 +2057,14 @@ $("goLearnsetSave").addEventListener("click", async () => {
 });
 
 $("search").addEventListener("input", loadPublic);
+const filterDisclosure = $("filterDisclosure");
+const compactFiltersMedia = window.matchMedia("(max-width: 900px)");
+function syncFilterDisclosure(event = compactFiltersMedia) {
+  filterDisclosure.open = !event.matches;
+}
+syncFilterDisclosure();
+if (compactFiltersMedia.addEventListener) compactFiltersMedia.addEventListener("change", syncFilterDisclosure);
+else compactFiltersMedia.addListener(syncFilterDisclosure);
 const dexFilters = ["categoryFilter", "generationFilter", "formFilter", "typeFilter"];
 function updateFilterSummary() {
   const activeCount = dexFilters.filter(id => $(id).value).length;
