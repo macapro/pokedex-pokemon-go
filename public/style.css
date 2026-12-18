@@ -303,3 +303,33 @@
   .admin-category-body > .learnset-inline-section { padding: 12px; }
   .section-message { overflow-wrap: anywhere; }
 }
+
+/* Keep the search visible and tuck the four secondary filters into one panel on touch screens. */
+.filter-disclosure { display: contents; }
+.filter-disclosure > summary { display: none; }
+.filter-controls { display: flex; flex: 1.6; align-items: center; gap: 8px; min-width: 0; }
+.filter-controls select { min-width: 0; min-height: 44px; flex: 1 1 0; }
+.filter-reset { flex: 0 0 auto; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #68717e; font: inherit; font-size: 12px; font-weight: 800; }
+@media (max-width: 900px) {
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+  .filters > .search { grid-column: 1; width: 100%; max-width: none; }
+  .filter-disclosure { display: block; grid-column: 2; min-width: 112px; }
+  .filter-disclosure > summary { display: flex; min-height: 46px; align-items: center; justify-content: space-between; gap: 9px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #555d69; cursor: pointer; list-style: none; font-size: 13px; font-weight: 800; }
+  .filter-disclosure > summary::-webkit-details-marker { display: none; }
+  .filter-disclosure > summary span:nth-child(2) { overflow: hidden; color: var(--muted); font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-chevron { transition: transform .18s ease; }
+  .filter-disclosure[open] .filter-chevron { transform: rotate(180deg); }
+  .filter-controls { display: none; }
+  .filter-disclosure[open] { grid-column: 1 / -1; }
+  .filter-disclosure[open] .filter-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 2px; }
+  .filter-controls select { width: 100%; min-height: 44px; padding: 0 10px; }
+  .filter-reset { min-height: 42px; }
+}
+@media (max-width: 600px) {
+  .filters { gap: 7px; margin-bottom: 12px; }
+  .filters > .search { height: 42px; }
+  .filter-disclosure > summary { min-height: 42px; padding: 0 9px; border-radius: 11px; font-size: 12px; }
+  .filter-disclosure[open] .filter-controls { gap: 7px; }
+  .filter-controls select { min-height: 42px; font-size: 12px; }
+  .filter-reset { min-height: 42px; font-size: 12px; }
+}

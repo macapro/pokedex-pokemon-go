@@ -2057,10 +2057,20 @@ $("goLearnsetSave").addEventListener("click", async () => {
 });
 
 $("search").addEventListener("input", loadPublic);
-$("typeFilter").addEventListener("change", loadPublic);
-$("categoryFilter").addEventListener("change", loadPublic);
-$("generationFilter").addEventListener("change", loadPublic);
-$("formFilter").addEventListener("change", loadPublic);
+const dexFilters = ["categoryFilter", "generationFilter", "formFilter", "typeFilter"];
+function updateFilterSummary() {
+  const activeCount = dexFilters.filter(id => $(id).value).length;
+  $("filterSummary").textContent = activeCount ? `${activeCount}개 적용` : "모두 보기";
+}
+for (const filterId of dexFilters) $(filterId).addEventListener("change", () => {
+  updateFilterSummary();
+  loadPublic();
+});
+$("filterReset").addEventListener("click", () => {
+  for (const filterId of dexFilters) $(filterId).value = "";
+  updateFilterSummary();
+  loadPublic();
+});
 $("adminOpen").onclick = async () => {
   dialog.showModal();
   try {
