@@ -559,7 +559,7 @@ async function getPublishedPokemonIndex() {
         if (!Array.isArray(data.items)) throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
         let staticItems = [];
         try {
-          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261217-pokeapi-home-shiny-all");
+          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261218-go-form-stats");
           if (Array.isArray(snapshot.items)) staticItems = snapshot.items;
         } catch { /* The database remains usable when the static mirror is unavailable. */ }
         const items = await mergePendingOfflinePokemon(mergePokemonIndexes(staticItems, data.items));
@@ -569,7 +569,7 @@ async function getPublishedPokemonIndex() {
       .catch(async () => {
         const cached = await offlineGet("publishedPokemonIndex");
         if (Array.isArray(cached)) return cached;
-        const data = await fetchStaticJson("./data/pokemon.json?v=20261217-pokeapi-home-shiny-all");
+        const data = await fetchStaticJson("./data/pokemon.json?v=20261218-go-form-stats");
         if (!Array.isArray(data.items)) throw new Error("저장된 도감 데이터 형식이 올바르지 않습니다.");
         await offlineSet("publishedPokemonIndex", data.items);
         return data.items;
@@ -640,7 +640,7 @@ async function getStaticDetailData() {
       }
     };
     detailDataPromise = Promise.all([
-      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261217-admin-detail", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
+      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261218-go-form-stats", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
       load("extrasData", "/api/public/extras?v=1", "./data/details-extras.json?v=20261217-admin-detail", {pokemon_forms: [], pokemon_costumes: [], pokemon_transformations: [], pokemon_descriptions: []}, mergeExtrasData)
     ]).then(async ([go, extras]) => {
       const localStats = (await offlineGet("goStatsOverrides")) || [];
