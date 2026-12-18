@@ -736,6 +736,15 @@ async function renderPublicMainMoveSearch() {
   }
 }
 $("publicMainMoveSearch").addEventListener("input", renderPublicMainMoveSearch);
+for (const id of ["openMainMovesSearch", "openMainMovesNav"]) {
+  $(id).addEventListener("click", event => {
+    event.preventDefault();
+    const movesDialog = $("mainMovesDialog");
+    if (!movesDialog.open) movesDialog.showModal();
+    $("publicMainMoveSearch").focus();
+  });
+}
+$("closeMainMoves").addEventListener("click", () => $("mainMovesDialog").close());
 $("publicMainMoveResults").addEventListener("click", event => {
   const button = event.target.closest("[data-main-move-index]");
   if (!button) return;

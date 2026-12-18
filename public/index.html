@@ -19,12 +19,12 @@
   <meta name="twitter:image" content="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
   <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/1024.png">
-  <link rel="stylesheet" href="./style.css?v=20261218-card-art-fit">
+  <link rel="stylesheet" href="./style.css?v=20261218-main-move-dialog">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./"><span class="brand-mark">P</span><span>POKÉDEX<small>포켓몬고</small></span></a>
-    <nav><a href="#dex">도감</a><a href="#mainMovesDex">본가 기술</a><a href="#about">안내</a><button id="adminOpen" class="outline">관리자</button></nav>
+    <nav><a href="#dex">도감</a><a href="#mainMovesDialog" id="openMainMovesNav">본가 기술</a><a href="#about">안내</a><button id="adminOpen" class="outline">관리자</button></nav>
   </header>
   <main>
     <section class="hero">
@@ -32,7 +32,7 @@
       <div class="hero-orb"><div class="pokeball"><i></i></div><span>GOTTA KNOW THEM ALL</span></div>
     </section>
     <section id="dex" class="dex-section">
-      <div class="section-heading"><div><p class="eyebrow">NATIONAL & FORMS</p><h2>포켓몬 도감</h2></div><div class="dex-status"><span id="count" class="count">불러오는 중…</span><span id="d1Status" class="connection-status is-checking" role="status" aria-live="polite" title="D1 연결 상태"><i class="status-dot" aria-hidden="true"></i><span>D1 확인 중</span></span></div></div>
+      <div class="section-heading"><div><p class="eyebrow">NATIONAL & FORMS</p><div class="dex-title-row"><h2>포켓몬 도감</h2><button type="button" class="main-move-shortcut" id="openMainMovesSearch">본가 기술 검색 <span aria-hidden="true">↗</span></button></div></div><div class="dex-status"><span id="count" class="count">불러오는 중…</span><span id="d1Status" class="connection-status is-checking" role="status" aria-live="polite" title="D1 연결 상태"><i class="status-dot" aria-hidden="true"></i><span>D1 확인 중</span></span></div></div>
       <div class="filters"><label class="search"><span>⌕</span><input id="search" placeholder="이름 또는 도감 번호 검색"></label><details class="filter-disclosure" id="filterDisclosure"><summary><span>필터</span><span id="filterSummary">기본폼만</span><span class="filter-chevron" aria-hidden="true">⌄</span></summary><div class="filter-controls"><select id="generationFilter" aria-label="세대별 분류">
   <option value="">세대별 분류</option>
   <option value="1">1세대</option>
@@ -66,17 +66,19 @@
  </select><select id="typeFilter" aria-label="타입 분류"><option value="">모든 타입</option><option>노말</option><option>불꽃</option><option>물</option><option>전기</option><option>풀</option><option>얼음</option><option>격투</option><option>독</option><option>땅</option><option>비행</option><option>에스퍼</option><option>벌레</option><option>바위</option><option>고스트</option><option>드래곤</option><option>악</option><option>강철</option><option>페어리</option></select><button type="button" class="filter-reset" id="filterReset">초기화</button></div></details></div>
       <div id="grid" class="pokemon-grid"><div class="empty">도감 데이터를 불러오고 있습니다.</div></div>
     </section>
+    <section id="about" class="about"><p class="eyebrow">YOUR POKÉDEX</p><h2>직접 채워가는 포켓몬 도감</h2><p>도감 데이터는 관리자만 등록·수정·공개할 수 있습니다.</p></section>
+  </main>
+  <footer>POKÉDEX포켓몬고 <span>Independent Pokémon database</span></footer>
+  <dialog id="mainMovesDialog" class="main-moves-dialog" aria-labelledby="mainMovesTitle">
+    <div class="detail-header"><div><p class="eyebrow">MAIN SERIES MOVES</p><h2 id="mainMovesTitle">본가 기술 검색</h2></div><button id="closeMainMoves" class="icon-btn" type="button" aria-label="닫기">×</button></div>
     <section id="mainMovesDex" class="main-moves-dex">
-      <div class="section-heading"><div><p class="eyebrow">MAIN SERIES MOVES</p><h2>본가 기술</h2></div></div>
       <p class="muted">기술을 검색하면 해당 기술을 배우는 포켓몬을 연결해 보여줍니다.</p>
       <label class="main-move-search"><span>⌕</span><input id="publicMainMoveSearch" type="search" placeholder="기술 이름 검색" autocomplete="off"></label>
       <div id="publicMainMoveResults" class="public-main-move-results"><div class="empty">기술 이름을 검색해 주세요.</div></div>
       <section id="publicMainMoveLearners" class="public-main-move-learners" aria-live="polite"></section>
     </section>
-    <section id="about" class="about"><p class="eyebrow">YOUR POKÉDEX</p><h2>직접 채워가는 포켓몬 도감</h2><p>도감 데이터는 관리자만 등록·수정·공개할 수 있습니다.</p></section>
-  </main>
-  <footer>POKÉDEX포켓몬고 <span>Independent Pokémon database</span></footer>
-    <!-- 포켓몬 상세 정보 창 -->
+  </dialog>
+  <!-- 포켓몬 상세 정보 창 -->
   <dialog id="pokemonDetailDialog" class="pokemon-detail-dialog">
     <div class="detail-header">
       <div>
@@ -543,6 +545,6 @@
 
     </div>
   </dialog>
-  <script src="./app.js?v=20261218-main-move-browser"></script>
+  <script src="./app.js?v=20261218-main-move-dialog"></script>
 </body>
 </html>
