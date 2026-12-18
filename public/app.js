@@ -1225,7 +1225,8 @@ async function loadPublic() {
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
-      // 폼 분류가 "모두 보기"면 기본폼과 모든 변형폼을 함께 보여준다.
+      // 기본 상태는 기본폼만 보여주고, "모든 폼" 또는 폼 분류 선택 시 변형폼을 보여준다.
+      if (!formCategory && Number(p.is_base_form) !== 1) return false;
       if (type && p.type1 !== type && p.type2 !== type) return false;
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (category === "legendary" && p.rarity_category !== "전설") return false;
@@ -2068,7 +2069,7 @@ else compactFiltersMedia.addListener(syncFilterDisclosure);
 const dexFilters = ["categoryFilter", "generationFilter", "formFilter", "typeFilter"];
 function updateFilterSummary() {
   const activeCount = dexFilters.filter(id => $(id).value).length;
-  $("filterSummary").textContent = activeCount ? `${activeCount}개 적용` : "모두 보기";
+  $("filterSummary").textContent = activeCount ? `${activeCount}개 적용` : "기본폼만";
 }
 for (const filterId of dexFilters) $(filterId).addEventListener("change", () => {
   updateFilterSummary();
