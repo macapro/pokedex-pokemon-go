@@ -206,7 +206,11 @@ async function api(path, options = {}) {
     throw error;
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail ? `${data.error}: ${data.detail}` : data.error || `요청 실패 (${response.status})`);
+  if (!response.ok) {
+    const error = new Error(data.detail ? `${data.error}: ${data.detail}` : data.error || `요청 실패 (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("API 응답 형식이 올바르지 않습니다.");
   return data;
 }
@@ -2788,6 +2792,34 @@ async function goLearnsetImportWait() {
   }
 }
 
+function isRetryableGoImportError(error) {
+  const message = String(error?.message || error || "");
+  return error?.name === "AbortError" || Number(error?.status) >= 500 ||
+    /failed to fetch|networkerror|load failed|요청 실패 \((?:5\d\d)\)/i.test(message);
+}
+
+async function goLearnsetImportRequestWithRetry(path, options, label) {
+  const maxAttempts = 5;
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    await goLearnsetImportWait();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    try {
+      return await api(path, {...options, signal: controller.signal});
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableGoImportError(error) || attempt === maxAttempts) break;
+      const waitMs = Math.min(1000 * 2 ** (attempt - 1), 12000);
+      goLearnsetImportLog(`${label} 연결이 끊겨 ${attempt}/${maxAttempts - 1}회 재시도 대기 중 (${Math.ceil(waitMs / 1000)}초)`);
+      await goLearnsetImportSleep(waitMs);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  throw new Error(`${lastError?.message || "네트워크 연결 오류"} · ${goLearnsetImportState.offset}/${goLearnsetImportState.total} 위치에서 다시 시작할 수 있습니다.`);
+}
+
 async function goLearnsetImportRun() {
   const s = goLearnsetImportState;
 
@@ -2798,7 +2830,7 @@ async function goLearnsetImportRun() {
   goLearnsetImportRender();
 
   try {
-    const progressData = await api("/api/admin/import/progress");
+    const progressData = await goLearnsetImportRequestWithRetry("/api/admin/import/progress", {}, "진행 상황 조회");
     const savedProgress = (progressData.progress || []).find(row => row.task === "go-learnsets");
     if (savedProgress) {
       s.offset = Number(savedProgress.next_offset || 0);
@@ -2807,7 +2839,7 @@ async function goLearnsetImportRun() {
     while (s.running) {
       await goLearnsetImportWait();
 
-      const result = await api(
+      const result = await goLearnsetImportRequestWithRetry(
         "/api/admin/import/go-learnsets",
         {
           method: "POST",
@@ -2815,7 +2847,8 @@ async function goLearnsetImportRun() {
             offset: s.offset,
             limit: 2
           })
-        }
+        },
+        `${s.offset}/${s.total} 배치`
       );
 
       if (!result || result.ok !== true) {
