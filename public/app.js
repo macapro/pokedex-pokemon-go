@@ -881,7 +881,8 @@ async function makePokemonShareImage(pokemon, imageUrl) {
   gradient.addColorStop(1, "#edf1f6");
   context.fillStyle = gradient;
   context.fill();
-  const scale = Math.min(360 / image.width, 410 / image.height);
+  // 공유 미리보기 서비스가 가장자리를 잘라도 포켓몬 전체가 남도록 넉넉한 여백을 둔다.
+  const scale = Math.min(300 / image.width, 350 / image.height);
   const imageWidth = image.width * scale;
   const imageHeight = image.height * scale;
   context.drawImage(image, 58 + (430 - imageWidth) / 2, 74 + (482 - imageHeight) / 2, imageWidth, imageHeight);
