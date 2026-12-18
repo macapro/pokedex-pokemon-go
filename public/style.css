@@ -292,6 +292,7 @@
 .pokemon-art .placeholder { position: absolute; inset: 0; display: grid; place-items: center; }
 .pokemon-art .placeholder[hidden] { display: none; }
 @media (max-width: 600px) { .pokemon-art img { width: calc(100% - 12px); height: calc(100% - 12px); } }
+@media (max-width: 1024px) { .hero { display: none; } }
 
 /* Keep the mobile dex heading, filters, and cards compact without clipping. */
 @media (max-width: 600px) {
