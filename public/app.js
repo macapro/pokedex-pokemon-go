@@ -712,7 +712,8 @@ async function getPublicMainMoveDex() {
   return publicMainMoveDexPromise;
 }
 async function renderPublicMainMoveSearch() {
-  const query = String($("publicMainMoveSearch").value || "").trim().toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
+  const rawQuery = String($("publicMainMoveSearch").value || "").trim();
+  const query = rawQuery.toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
   const result = $("publicMainMoveResults");
   const learners = $("publicMainMoveLearners");
   learners.innerHTML = "";
@@ -722,7 +723,36 @@ async function renderPublicMainMoveSearch() {
   }
   result.innerHTML = `<div class="empty">본가 기술 목록을 불러오는 중입니다…</div>`;
   try {
-    const moves = await getPublicMainMoveDex();
+    const [staticMoves, pokemonIndex] = await Promise.all([getPublicMainMoveDex(), getPublishedPokemonIndex()]);
+    const moveMap = new Map(staticMoves.map(move => [move.name, {
+      ...move,
+      generations: [...move.generations],
+      pokemon: [...move.pokemon]
+    }]));
+    const pokemonById = new Map(pokemonIndex.map(pokemon => [Number(pokemon.id), pokemon]));
+    try {
+      const live = await api(`/api/pokemon/main-learnsets?q=${encodeURIComponent(rawQuery)}`);
+      for (const row of live.items || []) {
+        const name = String(row.move_name_ko || row.move_name_en || "").trim();
+        if (!name) continue;
+        if (!moveMap.has(name)) moveMap.set(name, {name, generations: [], pokemon: []});
+        const move = moveMap.get(name);
+        const generation = Number(row.generation);
+        if (Number.isInteger(generation) && generation > 0 && !move.generations.includes(generation)) move.generations.push(generation);
+        const pokemon = pokemonById.get(Number(row.pokemon_id)) || {
+          id: Number(row.pokemon_id),
+          national_number: row.national_number,
+          korean_name: row.korean_name,
+          english_name: row.english_name
+        };
+        if (pokemon.id && !move.pokemon.some(item => Number(item.id) === Number(pokemon.id))) move.pokemon.push(pokemon);
+      }
+    } catch { /* 오프라인이거나 D1 조회가 실패하면 공개 정적 인덱스를 사용한다. */ }
+    const moves = [...moveMap.values()].map(move => ({
+      ...move,
+      generations: [...new Set(move.generations)].sort((a, b) => a - b),
+      pokemon: move.pokemon.sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"))
+    }));
     if (query !== String($("publicMainMoveSearch").value || "").trim().toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "")) return;
     const matches = moves.filter(move => move.name.toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "").includes(query)).slice(0, 60);
     result.innerHTML = matches.length ? matches.map((move, index) => `

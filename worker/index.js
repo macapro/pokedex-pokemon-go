@@ -682,6 +682,7 @@ sql += " ORDER BY national_number, sort_order, id";
       if (path === "/api/pokemon/main-learnsets" && request.method === "GET") {
         const pokemonId = url.searchParams.get("pokemon_id");
         const generation = url.searchParams.get("generation");
+        const moveQuery = cleanString(url.searchParams.get("q"), 100);
 
         if (pokemonId !== null &&
             (!Number.isInteger(Number(pokemonId)) || Number(pokemonId) < 1)) {
@@ -722,7 +723,12 @@ sql += " ORDER BY national_number, sort_order, id";
           args.push(Number(generation));
         }
 
-        sql += " ORDER BY p.national_number, l.generation, l.level";
+        if (moveQuery) {
+          sql += " AND (m.name_ko LIKE ? OR m.name_en LIKE ?)";
+          args.push(`%${moveQuery}%`, `%${moveQuery}%`);
+        }
+
+        sql += " ORDER BY p.national_number, l.generation, l.level LIMIT 5000";
 
         const result = await env.DB.prepare(sql).bind(...args).all();
 
