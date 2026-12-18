@@ -12,26 +12,207 @@ const mainMoveShardCache = new Map();
 let adminDataLoaded = false;
 let adminLoadPromise = null;
 
-function api(path, options = {}) {
-  return fetch(API_BASE + path, {
-    ...options,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
-  }).then(async r => {
-    const data = await r.json().catch(() => ({}));
-   if (!r.ok) {
-  throw new Error(
-    data.detail
-      ? `${data.error}: ${data.detail}`
-      : data.error || `요청 실패 (${r.status})`
-  );
+const OFFLINE_DB_NAME = "pokedex-offline-v1";
+const OFFLINE_DB_STORE = "records";
+let offlineDbPromise;
+let offlineWriteSyncPromise;
+const offlineMemory = new Map();
+
+function openOfflineDb() {
+  if (!offlineDbPromise) {
+    offlineDbPromise = new Promise(resolve => {
+      if (!window.indexedDB) return resolve(null);
+      const request = indexedDB.open(OFFLINE_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(OFFLINE_DB_STORE)) request.result.createObjectStore(OFFLINE_DB_STORE);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = request.onblocked = () => resolve(null);
+    });
+  }
+  return offlineDbPromise;
 }
-    if (!data || typeof data !== "object" || Array.isArray(data)) {
-      throw new Error("API 응답 형식이 올바르지 않습니다.");
-    }
-    return data;
+async function offlineGet(key) {
+  if (offlineMemory.has(key)) return offlineMemory.get(key);
+  const db = await openOfflineDb();
+  if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const request = db.transaction(OFFLINE_DB_STORE, "readonly").objectStore(OFFLINE_DB_STORE).get(key);
+      request.onsuccess = () => {
+        const value = request.result ?? null;
+        if (value !== null) offlineMemory.set(key, value);
+        resolve(value);
+      };
+      request.onerror = () => resolve(null);
+    } catch { resolve(null); }
   });
 }
+async function offlineSet(key, value) {
+  offlineMemory.set(key, value);
+  const db = await openOfflineDb();
+  if (!db) return false;
+  return new Promise(resolve => {
+    try {
+      const request = db.transaction(OFFLINE_DB_STORE, "readwrite").objectStore(OFFLINE_DB_STORE).put(value, key);
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => resolve(false);
+    } catch { resolve(false); }
+  });
+}
+function readOfflineQueue() { return offlineGet("writeQueue").then(value => Array.isArray(value) ? value : []); }
+function saveOfflinePokemon(item) {
+  return offlineGet("publishedPokemonIndex").then(async cached => {
+    let items = Array.isArray(cached) ? cached : [];
+    const id = Number(item.id);
+    items = items.filter(row => Number(row.id) !== id);
+    if (item.is_published === true || Number(item.is_published) === 1) items.push({...item, is_base_form: item.is_base_form ? 1 : 0, is_published: 1});
+    await offlineSet("publishedPokemonIndex", items);
+  });
+}
+function saveOfflineGoStats(stats) {
+  return offlineGet("goData").then(async go => {
+    const data = go || {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []};
+    const current = (data.pokemon_go_stats || []).find(row => Number(row.pokemon_id) === Number(stats.pokemon_id)) || {};
+    const merged = {...current, ...stats};
+    for (const field of ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"]) {
+      merged[field] = stats[field] ?? current[field] ?? null;
+    }
+    data.pokemon_go_stats = (data.pokemon_go_stats || []).filter(row => Number(row.pokemon_id) !== Number(stats.pokemon_id)).concat(merged);
+    const overrides = (await offlineGet("goStatsOverrides")) || [];
+    const existingOverride = overrides.find(row => Number(row.pokemon_id) === Number(stats.pokemon_id)) || {};
+    const mergedOverride = {...existingOverride, ...merged};
+    await offlineSet("goStatsOverrides", overrides.filter(row => Number(row.pokemon_id) !== Number(stats.pokemon_id)).concat(mergedOverride));
+    await offlineSet("goData", data);
+  });
+}
+async function applyQueuedPokemonWrite(job) {
+  if (job.method !== "DELETE") {
+    const id = job.localId || job.body.id || Number(job.path.split("/").pop());
+    await saveOfflinePokemon({...job.body, id});
+  }
+}
+async function queueOfflineWrite(path, method, body) {
+  const queue = await readOfflineQueue();
+  const isNewPokemon = method === "POST" && path === "/api/admin/pokemon";
+  const localId = isNewPokemon ? -Date.now() : null;
+  const job = {path, method, body: body || {}, localId, queuedAt: Date.now()};
+  queue.push(job);
+  await offlineSet("writeQueue", queue);
+  if (path === "/api/admin/pokemon" || /^\/api\/admin\/pokemon\/-?\d+$/.test(path)) await applyQueuedPokemonWrite(job);
+  if (path === "/api/admin/go-stats" && method === "POST") await saveOfflineGoStats(job.body);
+  return {ok: true, queued: true, ...(localId ? {id: localId} : {})};
+}
+function replaceQueuedPokemonIds(value, idMap) {
+  if (!value || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(item => replaceQueuedPokemonIds(item, idMap));
+  const result = {...value};
+  for (const [key, item] of Object.entries(result)) {
+    if (key === "pokemon_id" && idMap.has(Number(item))) result[key] = idMap.get(Number(item));
+    else if (item && typeof item === "object") result[key] = replaceQueuedPokemonIds(item, idMap);
+  }
+  return result;
+}
+async function mergePendingOfflinePokemon(serverItems) {
+  const queue = await readOfflineQueue();
+  const pokemonJobs = queue.filter(job => job.path === "/api/admin/pokemon" || /^\/api\/admin\/pokemon\/-?\d+$/.test(job.path));
+  if (!pokemonJobs.length) return serverItems;
+  const cached = (await offlineGet("publishedPokemonIndex")) || [];
+  const merged = new Map(serverItems.map(item => [Number(item.id), item]));
+  for (const job of pokemonJobs) {
+    const id = Number(job.localId || job.path.split("/").pop());
+    const local = cached.find(item => Number(item.id) === id);
+    if (!local || local.is_published === false || Number(local.is_published) === 0) merged.delete(id);
+    else merged.set(id, local);
+  }
+  return [...merged.values()];
+}
+async function syncOfflineWrites() {
+  if (!navigator.onLine || offlineWriteSyncPromise) return offlineWriteSyncPromise;
+  offlineWriteSyncPromise = (async () => {
+    const queue = await readOfflineQueue();
+    const idMap = new Map();
+    while (queue.length && navigator.onLine) {
+      const job = queue[0];
+      let path = job.path;
+      for (const [localId, realId] of idMap) path = path.replace(`/${localId}`, `/${realId}`);
+      const body = replaceQueuedPokemonIds(job.body, idMap);
+      try {
+        const response = await fetch(API_BASE + path, {
+          method: job.method,
+          credentials: "include",
+          headers: {"Content-Type": "application/json"},
+          body: job.method === "DELETE" ? undefined : JSON.stringify(body)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) break;
+        if (job.localId && data.id) {
+          idMap.set(job.localId, Number(data.id));
+          for (const pending of queue.slice(1)) {
+            pending.path = pending.path.replace(`/${job.localId}`, `/${data.id}`);
+            pending.body = replaceQueuedPokemonIds(pending.body, idMap);
+          }
+          await offlineSet("writeQueue", queue);
+          const cached = (await offlineGet("publishedPokemonIndex")) || [];
+          await offlineSet("publishedPokemonIndex", cached.map(item => Number(item.id) === Number(job.localId) ? {...item, id: Number(data.id)} : item));
+          const go = await offlineGet("goData");
+          if (go?.pokemon_go_stats) {
+            go.pokemon_go_stats = go.pokemon_go_stats.map(row => Number(row.pokemon_id) === Number(job.localId) ? {...row, pokemon_id: Number(data.id)} : row);
+            await offlineSet("goData", go);
+          }
+          const overrides = (await offlineGet("goStatsOverrides")) || [];
+          await offlineSet("goStatsOverrides", overrides.map(row => Number(row.pokemon_id) === Number(job.localId) ? {...row, pokemon_id: Number(data.id)} : row));
+        }
+        queue.shift();
+        await offlineSet("writeQueue", queue);
+      } catch { break; }
+    }
+    window.dispatchEvent(new CustomEvent("pokedex-offline-sync", {detail: {remaining: queue.length}}));
+  })().finally(() => { offlineWriteSyncPromise = null; });
+  return offlineWriteSyncPromise;
+}
+window.addEventListener("online", syncOfflineWrites);
+window.addEventListener("pokedex-offline-sync", event => {
+  if (!event.detail.remaining) {
+    if ($("adminMessage")) $("adminMessage").textContent = "오프라인에 저장한 변경사항을 온라인 서버에 동기화했습니다.";
+    if (typeof invalidatePublicData === "function") invalidatePublicData();
+  }
+});
+
+async function api(path, options = {}) {
+  const method = String(options.method || "GET").toUpperCase();
+  if (/^\/api\/admin\/pokemon\/-\d+$/.test(path) && method === "PUT") {
+    const body = typeof options.body === "string" ? JSON.parse(options.body) : options.body;
+    const queued = await queueOfflineWrite(path, method, body);
+    if (navigator.onLine) void syncOfflineWrites();
+    return queued;
+  }
+  let response;
+  try {
+    response = await fetch(API_BASE + path, {
+      ...options,
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+    });
+  } catch (error) {
+    const pokemonWrite = path === "/api/admin/pokemon" || /^\/api\/admin\/pokemon\/-?\d+$/.test(path);
+    const statsWrite = path === "/api/admin/go-stats" && method === "POST";
+    if (error.name !== "AbortError" && ((pokemonWrite && ["POST", "PUT"].includes(method)) || statsWrite)) {
+      let body = options.body;
+      try { body = typeof body === "string" ? JSON.parse(body) : body; } catch {}
+      return queueOfflineWrite(path, method, body);
+    }
+    throw error;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail ? `${data.error}: ${data.detail}` : data.error || `요청 실패 (${response.status})`);
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("API 응답 형식이 올바르지 않습니다.");
+  return data;
+}
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+if (navigator.onLine) window.setTimeout(syncOfflineWrites, 0);
 async function refreshD1Status() {
   const badges = [$("d1Status"), $("adminD1Status")].filter(Boolean);
   if (!badges.length) return;
@@ -362,17 +543,37 @@ function card(p) {
     </article>
   `;
 }
+function mergePokemonIndexes(staticItems, databaseItems) {
+  const keyFor = item => item.id != null
+    ? `id:${item.id}`
+    : `${item.national_number || ""}:${item.form_name || "기본폼"}:${item.slug || item.korean_name || ""}`;
+  const rows = new Map();
+  for (const item of staticItems || []) rows.set(keyFor(item), item);
+  for (const item of databaseItems || []) rows.set(keyFor(item), item);
+  return [...rows.values()];
+}
 async function getPublishedPokemonIndex() {
   if (!publishedPokemonIndexPromise) {
     publishedPokemonIndexPromise = api("/api/pokemon?include_forms=1")
-      .then(data => {
-        if (Array.isArray(data.items)) return data.items;
-        throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
+      .then(async data => {
+        if (!Array.isArray(data.items)) throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
+        let staticItems = [];
+        try {
+          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261217-pokeapi-home-shiny-all");
+          if (Array.isArray(snapshot.items)) staticItems = snapshot.items;
+        } catch { /* The database remains usable when the static mirror is unavailable. */ }
+        const items = await mergePendingOfflinePokemon(mergePokemonIndexes(staticItems, data.items));
+        await offlineSet("publishedPokemonIndex", items);
+        return items;
       })
-      .catch(() => fetchStaticJson("./data/pokemon.json?v=20261217-pokeapi-home-shiny-all").then(data => {
+      .catch(async () => {
+        const cached = await offlineGet("publishedPokemonIndex");
+        if (Array.isArray(cached)) return cached;
+        const data = await fetchStaticJson("./data/pokemon.json?v=20261217-pokeapi-home-shiny-all");
         if (!Array.isArray(data.items)) throw new Error("저장된 도감 데이터 형식이 올바르지 않습니다.");
+        await offlineSet("publishedPokemonIndex", data.items);
         return data.items;
-      }))
+      })
       .catch(error => { publishedPokemonIndexPromise = null; throw error; });
   }
   return publishedPokemonIndexPromise;
@@ -380,16 +581,75 @@ async function getPublishedPokemonIndex() {
 async function fetchStaticJson(path) {
   const response = await fetch(path);
   if (!response.ok) throw new Error("저장된 포켓몬 상세 데이터를 불러오지 못했습니다.");
-  return response.json();
+  const text = await response.text();
+  try { return JSON.parse(text); }
+  catch { throw new Error("정적 데이터 경로가 JSON 대신 HTML을 반환했습니다."); }
+}
+function mergeDataRows(staticRows, databaseRows, keyOf) {
+  const rows = new Map();
+  for (const row of staticRows || []) rows.set(String(keyOf(row)), row);
+  for (const row of databaseRows || []) rows.set(String(keyOf(row)), row);
+  return [...rows.values()];
+}
+function mergeGoData(staticData, databaseData) {
+  const base = staticData || {};
+  const live = databaseData || {};
+  const stats = new Map((base.pokemon_go_stats || []).map(row => [Number(row.pokemon_id), row]));
+  for (const row of live.pokemon_go_stats || []) {
+    const prior = stats.get(Number(row.pokemon_id)) || {};
+    const merged = {...prior, ...row};
+    for (const field of ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"]) merged[field] = row[field] ?? prior[field] ?? null;
+    stats.set(Number(row.pokemon_id), merged);
+  }
+  return {
+    ...base,
+    ...live,
+    pokemon_go_stats: [...stats.values()],
+    pokemon_go_moves: mergeDataRows(base.pokemon_go_moves, live.pokemon_go_moves, row => row.id ?? row.name_en ?? row.name_ko),
+    pokemon_go_learnsets: mergeDataRows(base.pokemon_go_learnsets, live.pokemon_go_learnsets, row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.form_name}:${row.move_slot}`),
+    pokemon_go_recommendations: mergeDataRows(base.pokemon_go_recommendations, live.pokemon_go_recommendations, row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.battle_mode}`)
+  };
+}
+function mergeExtrasData(staticData, databaseData) {
+  const base = staticData || {};
+  const live = databaseData || {};
+  return {
+    ...base,
+    ...live,
+    pokemon_forms: mergeDataRows(base.pokemon_forms, live.pokemon_forms, row => row.id ?? `${row.pokemon_id}:${row.form_name}`),
+    pokemon_costumes: mergeDataRows(base.pokemon_costumes, live.pokemon_costumes, row => row.id ?? `${row.pokemon_id}:${row.costume_name}`),
+    pokemon_transformations: mergeDataRows(base.pokemon_transformations, live.pokemon_transformations, row => row.id ?? `${row.pokemon_id}:${row.transformation_name}`),
+    pokemon_descriptions: mergeDataRows(base.pokemon_descriptions, live.pokemon_descriptions, row => row.id ?? `${row.pokemon_id}:${row.language}`)
+  };
 }
 async function getStaticDetailData() {
   if (!detailDataPromise) {
+    const load = async (key, endpoint, staticPath, empty, mergeData) => {
+      let staticData = null;
+      try { staticData = await fetchStaticJson(staticPath); }
+      catch { staticData = await offlineGet(key); }
+      try {
+        const live = await api(endpoint);
+        const value = mergeData(staticData || empty, live);
+        await offlineSet(key, value);
+        return value;
+      } catch {
+        const value = staticData || await offlineGet(key) || empty;
+        await offlineSet(key, value);
+        return value;
+      }
+    };
     detailDataPromise = Promise.all([
-      api("/api/public/go-data?v=1").catch(() => fetchStaticJson("./data/details-go.json?v=20261217-admin-detail")),
-      api("/api/public/extras?v=1").catch(() => fetchStaticJson("./data/details-extras.json?v=20261217-admin-detail"))
-    ]).then(([go, extras]) => ({go, extras})).catch(error => {
-      detailDataPromise = null;
-      throw error;
+      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261217-admin-detail", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
+      load("extrasData", "/api/public/extras?v=1", "./data/details-extras.json?v=20261217-admin-detail", {pokemon_forms: [], pokemon_costumes: [], pokemon_transformations: [], pokemon_descriptions: []}, mergeExtrasData)
+    ]).then(async ([go, extras]) => {
+      const localStats = (await offlineGet("goStatsOverrides")) || [];
+      if (localStats.length) {
+        const rows = new Map((go.pokemon_go_stats || []).map(row => [Number(row.pokemon_id), row]));
+        localStats.forEach(row => rows.set(Number(row.pokemon_id), row));
+        go = {...go, pokemon_go_stats: [...rows.values()]};
+      }
+      return {go, extras};
     });
   }
   return detailDataPromise;
@@ -399,9 +659,14 @@ async function getMainMoveSummaries(pokemonIds) {
   const results = await Promise.all(buckets.map(bucket => {
     if (!mainMoveShardCache.has(bucket)) {
       const filename = `./data/main-moves-${String(bucket).padStart(2, "0")}.json?v=20261217-admin-detail`;
-      mainMoveShardCache.set(bucket, fetchStaticJson(filename).catch(error => {
+      mainMoveShardCache.set(bucket, fetchStaticJson(filename).then(async data => {
+        await offlineSet(`mainMoves:${bucket}`, data);
+        return data;
+      }).catch(async () => {
+        const cached = await offlineGet(`mainMoves:${bucket}`);
+        if (cached) return cached;
         mainMoveShardCache.delete(bucket);
-        throw error;
+        return {};
       }));
     }
     return mainMoveShardCache.get(bucket);
@@ -458,7 +723,7 @@ async function getStaticPokemonDetail(id) {
   ));
   const snapshot = {
     pokemon,
-    go_stats: (go.pokemon_go_stats || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id)),
+    go_stats: (go.pokemon_go_stats || []).filter(row => extrasIds.has(Number(row.pokemon_id))),
     go_moves: goMoves,
     go_recommendations: goRecommendations,
     main_moves: mainMoves,
@@ -473,10 +738,17 @@ async function getStaticPokemonDetail(id) {
     for (const row of [...(snapshot[field] || []), ...(latest[field] || [])]) rows.set(keyOf(row), row);
     return [...rows.values()];
   };
+  const statsByPokemon = new Map((snapshot.go_stats || []).map(row => [Number(row.pokemon_id), row]));
+  for (const row of latest.go_stats || []) {
+    const prior = statsByPokemon.get(Number(row.pokemon_id)) || {};
+    const combined = {...prior, ...row};
+    for (const field of ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"]) combined[field] = row[field] ?? prior[field] ?? null;
+    statsByPokemon.set(Number(row.pokemon_id), combined);
+  }
   return {
     ...snapshot,
     ...latest,
-    go_stats: merge("go_stats", row => String(row.pokemon_id)),
+    go_stats: [...statsByPokemon.values()],
     go_moves: merge("go_moves", row => `${row.id ?? row.move_id}:${row.move_slot}`),
     go_recommendations: merge("go_recommendations", row => `${row.id ?? row.move_id}:${row.battle_mode || "raid"}`),
     main_moves: merge("main_moves", row => `${String(row.name_ko || row.name_en).toLocaleLowerCase()}:${row.generation || 0}`),
@@ -602,13 +874,14 @@ async function openPokemonDetail(id) {
   try {
     const data = await getStaticPokemonDetail(id);
     const p = data.pokemon;
-    let stats = data.go_stats?.[0];
-    if (!stats) {
-      const items = await getPublishedPokemonIndex();
-      const basePokemon = items.find(item => Number(item.national_number) === Number(p.national_number) && item.form_name === "기본폼");
-      const go = (await getStaticDetailData()).go;
-      stats = (go.pokemon_go_stats || []).find(row => Number(row.pokemon_id) === Number(basePokemon?.id));
-    }
+     const items = await getPublishedPokemonIndex();
+     const basePokemon = items.find(item => Number(item.national_number) === Number(p.national_number) && (Number(item.is_base_form) === 1 || item.form_name === "기본폼"));
+     const baseStats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(basePokemon?.id));
+     const directStats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(p.id));
+     const statFields = ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"];
+     const stats = baseStats || directStats
+       ? { ...(baseStats || {}), ...(directStats || {}), ...Object.fromEntries(statFields.map(field => [field, directStats?.[field] ?? baseStats?.[field] ?? null])) }
+       : null;
 
     $("detailTitle").textContent = p.korean_name;
 
@@ -1054,10 +1327,11 @@ $("saveGoStats").addEventListener("click", async () => {
   }
   const button = $("saveGoStats"); button.disabled = true;
   try {
-    await api("/api/admin/go-stats", {method:"POST", body:JSON.stringify(stats)});
+    const result = await api("/api/admin/go-stats", {method:"POST", body:JSON.stringify(stats)});
+    await saveOfflineGoStats(stats);
     adminGoStats = adminGoStats.filter(row => Number(row.pokemon_id) !== pokemonId).concat(stats);
     $("deleteGoStats").disabled = false;
-    $("adminMessage").textContent = "포켓몬 GO 능력치를 저장했습니다.";
+    $("adminMessage").textContent = result.queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "포켓몬 GO 능력치를 저장했습니다.";
     invalidatePublicData();
   } catch (error) { $("adminMessage").textContent = error.message; }
   finally { button.disabled = false; }
@@ -1787,7 +2061,7 @@ $("adminOpen").onclick = async () => {
     const me = await api("/api/admin/me");
     $("loginPanel").hidden = me.authenticated;
     $("adminPanel").hidden = !me.authenticated;
-    if (me.authenticated) await loadAdmin();
+    if (me.authenticated) { await loadAdmin(); void syncOfflineWrites(); }
   } catch(e) { $("loginMessage").textContent = e.message; }
 };
 $("adminClose").onclick = () => dialog.close();
@@ -1796,7 +2070,7 @@ $("loginForm").onsubmit = async e => {
   try {
     await api("/api/admin/login", {method:"POST",body:JSON.stringify({password:$("adminPassword").value})});
     $("loginPanel").hidden=true; $("adminPanel").hidden=false; $("loginMessage").textContent="";
-    $("adminPassword").value=""; await loadAdmin();
+    $("adminPassword").value=""; await loadAdmin(); void syncOfflineWrites();
   } catch(err) { $("loginMessage").textContent=err.message; }
 };
 $("logout").onclick = async () => {
@@ -1844,10 +2118,20 @@ $("pokemonForm").onsubmit = async e => {
     type1:$("type1").value, type2:$("type2").value,
     description:$("description").value, is_published:$("published").checked,rarity_category:$("rarityCategory").value,trade_status:$("tradeStatus").value
   };
+  const enteredStats = ["goAttack", "goDefense", "goStamina", "goMaxCp", "goMaxHp", "goBuddyDistance"]
+    .map(fieldId => $(fieldId).value.trim()).filter(value => value !== "").map(Number);
+  if (enteredStats.some(value => !Number.isFinite(value) || value < 0)) {
+    $("adminMessage").textContent = "능력치 값을 확인해 주세요.";
+    return;
+  }
   try {
     const id=$("editId").value;
     const result = await api(id ? `/api/admin/pokemon/${id}` : "/api/admin/pokemon", {method:id?"PUT":"POST",body:JSON.stringify(p)});
     const pokemonId = Number(id || result.id);
+    let queued = Boolean(result.queued);
+    const savedPokemon = {...p, id: pokemonId};
+    await saveOfflinePokemon(savedPokemon);
+    adminItems = adminItems.filter(item => Number(item.id) !== pokemonId).concat(savedPokemon);
     const optionalNumber = fieldId => $(fieldId).value.trim() === "" ? null : Number($(fieldId).value);
     const stats = {
       pokemon_id: pokemonId,
@@ -1861,10 +2145,14 @@ $("pokemonForm").onsubmit = async e => {
     const hasStats = Object.entries(stats).some(([key, value]) => key !== "pokemon_id" && value !== null);
     const hadStats = adminGoStats.some(item => Number(item.pokemon_id) === pokemonId);
     if (hasStats || hadStats) {
-      await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
+      const statsResult = await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
+      queued ||= Boolean(statsResult.queued);
+      await saveOfflineGoStats(stats);
     }
-    $("adminMessage").textContent="저장했습니다.";
-    clearForm(); await loadAdmin(true); invalidatePublicData();
+    $("adminMessage").textContent = queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "저장했습니다.";
+    clearForm();
+    if (!queued && navigator.onLine) await loadAdmin(true);
+    invalidatePublicData();
   } catch(err) { $("adminMessage").textContent=err.message; }
 };
 loadPublic();
@@ -1877,6 +2165,8 @@ const mainImportState = {
   paused: false,
   phase: "idle",
   generation: 1,
+  nextGeneration: 1,
+  movesCompleted: false,
   moveOffset: 0,
   offset: 0,
   total: 0,
@@ -1976,6 +2266,24 @@ async function mainImportWaitIfPaused() {
   }
 }
 
+async function mainImportLoadProgress() {
+  const data = await api("/api/admin/import/progress");
+  const rows = data.progress || [];
+  const moves = rows.find(row => row.task === "main-moves");
+  mainImportState.moveOffset = Number(moves?.next_offset || 0);
+  mainImportState.movesCompleted = moves?.status === "completed";
+  const generations = rows.filter(row => /^main-learnsets-gen-\d+$/.test(row.task || ""));
+  mainImportState.generationStatus = {};
+  generations.forEach(row => { mainImportState.generationStatus[Number(row.generation)] = row.status === "completed" ? "완료" : row.status === "error" ? "오류" : "저장됨"; });
+  const next = Array.from({length: 9}, (_, index) => index + 1).find(gen => mainImportState.generationStatus[gen] !== "완료") || 10;
+  mainImportState.nextGeneration = next;
+  mainImportState.generation = next <= 9 ? next : 9;
+  const current = generations.find(row => Number(row.generation) === mainImportState.generation);
+  mainImportState.offset = Number(current?.next_offset || 0);
+  mainImportState.total = Number(current?.total || 0);
+  mainImportRender();
+}
+
 
 // 기존 api() 함수를 사용해 자동 수집 요청
 async function mainImportRequest(path, body) {
@@ -1991,66 +2299,14 @@ async function mainImportRequest(path, body) {
   return data;
 }
 
-async function mainImportRetryFailed() {
-  const s = mainImportState;
-
-  if (s.running || !s.failedJobs.length) return;
-
-  s.running = true;
-  s.paused = false;
-
-  const jobs = [...s.failedJobs];
-  s.failedJobs = [];
-
-  mainImportRender();
-
-  try {
-    for (const job of jobs) {
-      await mainImportWaitIfPaused();
-
-      try {
-        // 개별 항목 실패는 기존 API의 배치 재수집으로 처리
-        const result = await mainImportPost(
-          job.path,
-          job.body
-        );
-
-        if (result.failed?.length) {
-          s.failedJobs.push({
-            ...job,
-            attempts: job.attempts + 1
-          });
-        } else {
-          mainImportLog("실패 작업 재시도 성공");
-        }
-      } catch (error) {
-        s.failedJobs.push({
-          ...job,
-          attempts: job.attempts + 1
-        });
-
-        mainImportLog(
-          `재시도 실패: ${error.message}`
-        );
-      }
-
-      await mainImportSleep(300);
-      mainImportRender();
-    }
-  } finally {
-    s.running = false;
-    s.paused = false;
-    mainImportRender();
-  }
-}
-
-
 // ------------------------------------------
 // 1단계: 본가 기술 수집
 // ------------------------------------------
 
 async function mainImportCollectMoves() {
   const s = mainImportState;
+
+  if (s.movesCompleted) return;
 
   s.phase = "moves";
   mainImportLog("본가 기술 수집을 시작합니다.");
@@ -2066,7 +2322,14 @@ async function mainImportCollectMoves() {
       }
     );
 
-    s.moveOffset = result.next_offset;
+    if (result.failed?.length) {
+      result.failed.forEach(item => mainImportLog(`실패 기술: ${item.move} / 원인: ${item.error}`));
+      s.failedJobs.push({path: "/api/admin/import/main-moves", body: {offset: s.moveOffset, limit: 3}, attempts: 0});
+      throw new Error("본가 기술 일부를 가져오지 못했습니다.");
+    }
+
+    s.moveOffset = Number(result.next_offset || 0);
+    s.movesCompleted = Boolean(result.completed);
 
     mainImportSetProgress(
       result.completed ? 10 : 5,
@@ -2090,8 +2353,8 @@ async function mainImportCollectGeneration(gen) {
   const s = mainImportState;
 
   s.phase = "learnsets";
+  if (s.generation !== gen) s.offset = 0;
   s.generation = gen;
- s.offset = 0;
 
   s.generationStatus[gen] = "수집 중";
   mainImportRender();
@@ -2121,9 +2384,11 @@ async function mainImportCollectGeneration(gen) {
     `${gen}세대 수집 실패 ${result.failed.length}건. 저장된 위치를 유지합니다.`
   );
 
+  s.failedJobs.push({path: "/api/admin/import/main-learnsets", body: {generation: gen, offset: s.offset, limit: 1}, attempts: 0});
+
   throw new Error(`${gen}세대 수집 중 실패가 발생했습니다.`);
 }
-    s.offset = result.next_offset;
+    s.offset = Number(result.next_offset || 0);
     s.total = result.total_pokemon || 0;
 
     const progress =
@@ -2148,6 +2413,8 @@ async function mainImportCollectGeneration(gen) {
       mainImportLog(
         `${gen}세대 완료: 습득 기술 ${result.inserted || 0}개 추가`
       );
+      s.nextGeneration = gen + 1;
+      s.offset = 0;
 
       break;
     }
@@ -2170,11 +2437,12 @@ async function mainImportStartAll() {
   mainImportRender();
 
   try {
-    await mainImportCollectMoves();
+    await mainImportLoadProgress();
+    if (!s.movesCompleted) await mainImportCollectMoves();
 
     if (!s.running) return;
 
-    for (let gen = 1; gen <= 9; gen++) {
+    for (let gen = s.nextGeneration; gen <= 9; gen++) {
       await mainImportWaitIfPaused();
 
       await mainImportCollectGeneration(gen);
@@ -2220,10 +2488,26 @@ async function mainImportRetryFailed() {
       await mainImportWaitIfPaused();
 
       try {
-        await mainImportRequest(job.path, job.body);
-        mainImportLog("실패 작업 재시도 성공");
+        const result = await mainImportRequest(job.path, job.body);
+        if (result.failed?.length) {
+          s.failedJobs.push({...job, attempts: (job.attempts || 0) + 1});
+          mainImportLog(`재시도 실패 ${result.failed.length}건`);
+        } else {
+          if (job.path.endsWith("/main-moves")) {
+            s.moveOffset = Number(result.next_offset || s.moveOffset);
+            s.movesCompleted = Boolean(result.completed);
+          } else if (job.path.endsWith("/main-learnsets")) {
+            s.offset = Number(result.next_offset || s.offset);
+            s.total = Number(result.total_pokemon || s.total);
+            if (result.completed) {
+              s.generationStatus[job.body.generation] = "완료";
+              s.nextGeneration = Number(job.body.generation) + 1;
+            }
+          }
+          mainImportLog("실패 작업 재시도 성공");
+        }
       } catch (error) {
-        s.failedJobs.push(job);
+        s.failedJobs.push({...job, attempts: (job.attempts || 0) + 1});
         mainImportLog(
           `재시도 실패: ${error.message}`
         );
@@ -2376,6 +2660,12 @@ async function goLearnsetImportRun() {
   goLearnsetImportRender();
 
   try {
+    const progressData = await api("/api/admin/import/progress");
+    const savedProgress = (progressData.progress || []).find(row => row.task === "go-learnsets");
+    if (savedProgress) {
+      s.offset = Number(savedProgress.next_offset || 0);
+      s.total = Number(savedProgress.total || s.total);
+    }
     while (s.running) {
       await goLearnsetImportWait();
 
@@ -2396,7 +2686,13 @@ async function goLearnsetImportRun() {
         );
       }
 
+      if (result.failed?.length) {
+        result.failed.forEach(item => goLearnsetImportLog(`실패: ${item.pokemon || item.move || "항목"} / ${item.error || "원인 미상"}`));
+        throw new Error("실패한 배치를 저장된 위치에서 다시 시작할 수 있습니다.");
+      }
+
       s.offset = result.next_offset;
+      s.total = Number(result.total_pokemon || s.total);
       s.changes += result.changes || 0;
 
       (result.missing_moves || []).forEach(move => {
@@ -2417,7 +2713,7 @@ async function goLearnsetImportRun() {
 
       goLearnsetImportRender();
 
-      if (result.fetched_pokemon < 2) {
+      if (result.completed || result.fetched_pokemon < 2) {
         break;
       }
 
@@ -2453,7 +2749,6 @@ if (goLearnsetImportEl.start) {
 
     if (s.running) return;
 
-    s.offset = 0;
     s.changes = 0;
     s.missingMoves.clear();
     s.log = [];

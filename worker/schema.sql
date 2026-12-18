@@ -86,3 +86,12 @@ ON pokemon_go_learnsets(pokemon_id);
 
 CREATE INDEX IF NOT EXISTS idx_go_learnsets_move
 ON pokemon_go_learnsets(move_id);
+
+CREATE TABLE IF NOT EXISTS import_progress (
+  task TEXT PRIMARY KEY,
+  generation INTEGER NOT NULL DEFAULT 0,
+  next_offset INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'running',
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

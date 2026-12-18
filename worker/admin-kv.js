@@ -47,7 +47,7 @@ async function handleKvImport(request, env, url, path, cors, json, cleanString, 
     return respond({ ok: true, progress: Object.values(state).sort((a, b) => Number(a.generation) - Number(b.generation)) });
   }
   if (path === "/api/admin/import/main-moves" && request.method === "POST") {
-    const body = await request.json().catch(() => ({})); const offset = Number(body.offset ?? 0); const limit = Number(body.limit ?? 3);
+    const body = await request.json().catch(() => ({})); const task = "main-moves"; const progress = await read(env, "admin:import-progress"); const offset = Number(body.resume === false ? (body.offset ?? 0) : (progress[task]?.next_offset ?? body.offset ?? 0)); const limit = Number(body.limit ?? 3);
     if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 3) return respond({ error: "한 번에 최대 3개까지 수집할 수 있습니다." }, 400);
     const list = await fetchPokeApi(`https://pokeapi.co/api/v2/move/?offset=${offset}&limit=${limit}`); const moves = await read(env, COLLECTIONS["main-moves"]); const imported = []; const failed = [];
     for (const item of list.results || []) {
@@ -58,7 +58,10 @@ async function handleKvImport(request, env, url, path, cors, json, cleanString, 
       } catch (error) { failed.push({ move: item.name, error: String(error.message || error) }); }
     }
     await write(env, COLLECTIONS["main-moves"], moves);
-    return respond({ ok: true, fetched: imported.length, failed, next_offset: offset + limit, completed: offset + limit >= list.count });
+    const total = Number(list.count || 0); const nextOffset = failed.length ? offset : Math.min(offset + limit, total);
+    progress[task] = {task, generation:0, next_offset:nextOffset, total, status:failed.length?"error":nextOffset>=total?"completed":"running", updated_at:new Date().toISOString()};
+    await write(env, "admin:import-progress", progress);
+    return respond({ ok: true, fetched: imported.length, failed, next_offset: nextOffset, completed: nextOffset >= total });
   }
   if (path === "/api/admin/import/main-learnsets" && request.method === "POST") {
     const body = await request.json().catch(() => ({})); const limit = Number(body.limit ?? 1); const generation = Number(body.generation ?? 9); const task = `main-learnsets-gen-${generation}`;
@@ -86,12 +89,12 @@ async function handleKvImport(request, env, url, path, cors, json, cleanString, 
     return respond({ ok:true, generation, pokemon_count:selected.length, available_moves:moveIds.size, learnsets_found:learnsets.length, learnsets:inserted, missing_moves:[...missing], failed, next_offset:nextOffset, total_pokemon:pokemon.length, completed:nextOffset>=pokemon.length });
   }
   if (path === "/api/admin/import/go-learnsets" && request.method === "POST") {
-    const body = await request.json().catch(()=>({})); const offset=Number(body.offset??0); const limit=Number(body.limit??2);
+    const body = await request.json().catch(()=>({})); const task="go-learnsets"; const progress=await read(env,"admin:import-progress"); const offset=Number(progress[task]?.next_offset??body.offset??0); const limit=Number(body.limit??2);
     if (!Number.isInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>2) return respond({error:"offset 또는 limit 값이 올바르지 않습니다."},400);
     const [sourceData,pokemon,moves,learnsets]=await Promise.all([fetchPogoLearnsetSource(),read(env,"admin:pokemon"),read(env,COLLECTIONS["go-moves"]),read(env,COLLECTIONS["go-learnsets"])]);
     pokemon.sort((a,b)=>Number(a.national_number)-Number(b.national_number)||Number(a.id)-Number(b.id)); const moveMap=new Map(moves.map(m=>[String(m.name_en).trim().toLowerCase(),m.id])); const selected=pokemon.slice(offset,offset+limit); const missing=new Set(); const skipped=[]; let linked=0; let changes=0;
     for(const p of selected){const sources=sourceData.filter(item=>Number(item.pokemon_id)===Number(p.national_number)); if(!sources.length){skipped.push({pokemon:p.english_name,error:"PoGoAPI 데이터를 찾지 못했습니다."});continue;} for(const source of sources){const sourceForm=String(source.form||"").trim();const converted=sourceForm?formNameKo(sourceForm):"";const formName=p.form_name!=="기본폼"&&(!sourceForm||converted==="기본폼")?p.form_name:(converted||p.form_name||"기본폼");const groups=[{slot:"노말기술",moves:[...(source.fast_moves||[]),...(source.elite_fast_moves||[])],elite:source.elite_fast_moves||[]},{slot:"스페셜기술",moves:[...(source.charged_moves||[]),...(source.elite_charged_moves||[])],elite:source.elite_charged_moves||[]}]; for(const group of groups)for(const name of group.moves){if(p.form_name.startsWith("패러독스")&&!['코라이돈','미라이돈'].includes(p.korean_name)&&['splash','struggle'].includes(String(name).trim().toLowerCase()))continue;const moveId=moveMap.get(String(name).trim().toLowerCase());if(!moveId){missing.add(name);continue;}const isLegacy=group.elite.some(item=>String(item).trim().toLowerCase()===String(name).trim().toLowerCase())?1:0;const existing=learnsets.find(row=>Number(row.pokemon_id)===Number(p.id)&&Number(row.move_id)===Number(moveId)&&row.form_name===formName);if(existing){existing.move_slot=group.slot;existing.is_legacy=isLegacy;existing.source="PoGoAPI";existing.updated_at=new Date().toISOString();}else{learnsets.push({id:nextId(learnsets),pokemon_id:p.id,move_id:moveId,form_name:formName,move_slot:group.slot,is_legacy:isLegacy,source:"PoGoAPI",created_at:new Date().toISOString(),updated_at:new Date().toISOString()});changes++;}}}linked++;}
-    await write(env,COLLECTIONS["go-learnsets"],learnsets); return respond({ok:true,fetched_pokemon:selected.length,linked_pokemon:linked,changes,missing_moves:[...missing],skipped,next_offset:offset+selected.length});
+    await write(env,COLLECTIONS["go-learnsets"],learnsets); const total=pokemon.length; const nextOffset=offset+selected.length; progress[task]={task,generation:0,next_offset:nextOffset,total,status:nextOffset>=total?"completed":"running",updated_at:new Date().toISOString()}; await write(env,"admin:import-progress",progress); return respond({ok:true,fetched_pokemon:selected.length,linked_pokemon:linked,changes,missing_moves:[...missing],skipped,next_offset:nextOffset,total_pokemon:total,completed:nextOffset>=total});
   }
   return null;
 }
@@ -324,7 +327,7 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
       if (!mainMoveMap.has(key)) mainMoveMap.set(key, { name_ko: move.name_ko || "", name_en: move.name_en || "", generation: row.generation });
     }
     const extrasFilter = rows => rows.filter(row=>extrasRelated.has(Number(row.pokemon_id)));
-    return respond({pokemon:selected,go_stats:stats.filter(row=>Number(row.pokemon_id)===id),go_moves:goMoves,go_recommendations:recs,main_moves:[...mainMoveMap.values()],forms:extrasFilter(forms).filter(row=>Number(row.is_published)===1),costumes:extrasFilter(costumes).filter(row=>Number(row.is_published)===1),transformations:extrasFilter(transformations).filter(row=>Number(row.is_published)===1),descriptions:extrasFilter(descriptions)});
+     return respond({pokemon:selected,go_stats:stats.filter(row=>related.has(Number(row.pokemon_id))),go_moves:goMoves,go_recommendations:recs,main_moves:[...mainMoveMap.values()],forms:extrasFilter(forms).filter(row=>Number(row.is_published)===1),costumes:extrasFilter(costumes).filter(row=>Number(row.is_published)===1),transformations:extrasFilter(transformations).filter(row=>Number(row.is_published)===1),descriptions:extrasFilter(descriptions)});
   }
   return null;
 }

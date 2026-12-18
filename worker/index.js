@@ -563,7 +563,7 @@ sql += " ORDER BY national_number, sort_order, id";
         const result = await env.DB.prepare(sql).bind(...args).all();
         return json({ items: result.results || [] }, 200, {
           ...cors,
-          "Cache-Control": "public, max-age=15, s-maxage=30"
+          "Cache-Control": "no-store"
         });
       }
             // 공개 포켓몬 GO 능력치 조회
@@ -892,21 +892,17 @@ const queries = await Promise.all([
     SELECT *
     FROM pokemon_go_stats
     WHERE pokemon_id = ?
-      OR (
-        ? IN ('거다이맥스', '다이맥스')
-        AND pokemon_id = (
-          SELECT id
-          FROM pokemon
-          WHERE national_number = ?
-            AND form_name = '기본폼'
-            AND is_published = 1
-          ORDER BY id
-          LIMIT 1
-        )
+      OR pokemon_id = (
+        SELECT id
+        FROM pokemon
+        WHERE national_number = ?
+          AND form_name = '기본폼'
+          AND is_published = 1
+        ORDER BY id
+        LIMIT 1
       )
     ORDER BY CASE WHEN pokemon_id = ? THEN 0 ELSE 1 END
-    LIMIT 1
-  `).bind(pokemonId, pokemon.form_name || "기본폼", pokemon.national_number, pokemonId).all(),
+  `).bind(pokemonId, pokemon.national_number, pokemonId).all(),
 // 1. 해당 포켓몬 폼의 포켓몬 GO 전체 기술
 env.DB.prepare(`
   SELECT
@@ -1321,8 +1317,9 @@ if (path === "/api/admin/import/pokemon" && request.method === "POST") {
   // 본가 기술 정보 분할 수집
 if (path === "/api/admin/import/main-moves" && request.method === "POST") {
   const body = await request.json().catch(() => ({}));
-
-  const offset = Number(body.offset ?? 0);
+  const task = "main-moves";
+  const savedProgress = await env.DB.prepare(`SELECT next_offset FROM import_progress WHERE task = ?`).bind(task).first();
+  const offset = Number(body.resume === false ? (body.offset ?? 0) : (savedProgress?.next_offset ?? body.offset ?? 0));
   const limit = Number(body.limit ?? 10);
 
   if (
@@ -1383,12 +1380,15 @@ if (path === "/api/admin/import/main-moves" && request.method === "POST") {
     await env.DB.batch(statements);
   }
 
+  const total = Number(list.count || 0);
+  const nextOffset = failed.length ? offset : Math.min(offset + limit, total);
+  await saveImportProgress(env, task, 0, nextOffset, total, failed.length ? "error" : nextOffset >= total ? "completed" : "running");
   return json({
     ok: true,
     fetched: imported.length,
     failed,
-    next_offset: offset + limit,
-    completed: offset + limit >= list.count
+    next_offset: nextOffset,
+    completed: nextOffset >= total
   }, 200, cors);
 }      
 // 본가 포켓몬별 습득 기술 분할 수집
@@ -1612,7 +1612,9 @@ await saveImportProgress(
 
      if (path === "/api/admin/import/go-learnsets" && request.method === "POST") {
      const body = await request.json().catch(() => ({}));
-  const offset = Number(body.offset ?? 0);
+  const task = "go-learnsets";
+  const savedProgress = await env.DB.prepare(`SELECT next_offset FROM import_progress WHERE task = ?`).bind(task).first();
+  const offset = Number(savedProgress?.next_offset ?? body.offset ?? 0);
   const limit = Number(body.limit ?? 2);
 
   if (
@@ -1767,6 +1769,10 @@ linked++;
   }
 
   const processed = pokemonResult.results?.length || 0;
+  const totalResult = await env.DB.prepare("SELECT COUNT(*) AS total FROM pokemon").first();
+  const total = Number(totalResult?.total || 0);
+  const nextOffset = failed.length ? offset : offset + processed;
+  await saveImportProgress(env, task, 0, nextOffset, total, failed.length ? "error" : nextOffset >= total ? "completed" : "running");
 
   return json({
     ok: true,
@@ -1776,7 +1782,9 @@ linked++;
  missing_moves: [...missingMoves],
 skipped,
 failed,
-next_offset: offset + processed
+ next_offset: nextOffset,
+ total_pokemon: total,
+ completed: nextOffset >= total
   }, 200, cors);
 }
 
