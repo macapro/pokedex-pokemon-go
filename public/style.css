@@ -142,3 +142,93 @@
 .move-admin-list select[size]{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:220px;padding:6px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
 .move-admin-list select[size] option{padding:5px 7px}
 @media(max-width:600px){.admin-toolbar-status{align-items:flex-start;flex-direction:column;gap:4px}.move-admin-list select[size]{height:190px}}
+
+/* Responsive layout for phones and tablets */
+@media (max-width: 1100px) {
+  .pokemon-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .pokemon-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .search { grid-column: 1 / -1; max-width: none; width: 100%; }
+  .filters select { width: 100%; min-width: 0; min-height: 46px; }
+}
+
+@media (max-width: 600px) {
+  html { scroll-padding-top: 68px; }
+  .topbar {
+    height: 62px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .brand { gap: 7px; font-size: 16px; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 10px; font-size: 20px; }
+  nav { gap: 8px; }
+  nav a { display: block; font-size: 11px; white-space: nowrap; }
+  .topbar .outline { min-height: 40px; padding: 7px 9px; font-size: 11px; white-space: nowrap; }
+
+  .hero { position: relative; min-height: 330px; padding: 48px 20px; }
+  .hero-copy { max-width: 100%; }
+  .hero h1 { font-size: clamp(38px, 11vw, 48px); letter-spacing: -2px; }
+  .hero-copy > p:not(.eyebrow) { max-width: 290px; font-size: 13px; }
+  .hero-orb { top: 40px; right: -130px; opacity: .16; }
+  .primary-link { min-height: 46px; margin-top: 14px; }
+
+  .dex-section { padding: 42px 14px; }
+  .section-heading { align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+  .section-heading h2 { font-size: 24px; }
+  .dex-status { width: 100%; align-items: center; justify-content: space-between; flex-direction: row; gap: 8px; }
+  .count, .connection-status { font-size: 11px; }
+  .filters { gap: 8px; margin-bottom: 18px; }
+  .search { height: 46px; padding: 0 11px; }
+  .search input { font-size: 16px; }
+  .filters select { height: 46px; padding: 0 9px; font-size: 12px; }
+  .pokemon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .pokemon-card { padding: 9px; border-radius: 14px; }
+  .pokemon-card:hover { transform: none; }
+  .pokemon-art { height: auto; aspect-ratio: 1 / 1; border-radius: 10px; }
+  .poke-number { margin-top: 10px; font-size: 10px; }
+  .pokemon-card h3 { margin: 3px 0 8px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  .tag { padding: 4px 7px; font-size: 10px; }
+  .about { padding: 48px 18px; }
+  .about h2 { font-size: 23px; }
+  footer { padding: 22px max(16px, env(safe-area-inset-left)); }
+
+  dialog { width: calc(100% - 20px); max-height: 92dvh; padding: 18px; border-radius: 18px; }
+  .pokemon-detail-dialog { padding: 16px; }
+  .detail-header { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .detail-header h2 { font-size: 21px; }
+  .detail-header-actions { width: 100%; flex-wrap: wrap; gap: 7px; }
+  .detail-header-actions .outline { min-height: 44px; flex: 1 1 120px; padding: 8px 10px; font-size: 13px; }
+  .detail-header-actions .icon-btn { width: 44px; height: 44px; flex: 0 0 44px; }
+  .detail-hero { gap: 14px; padding: 14px; }
+  .detail-hero img { width: min(180px, 60vw); height: min(180px, 60vw); }
+  .detail-info, .detail-list { grid-template-columns: 1fr; }
+  .dialog-head { gap: 10px; }
+  .dialog-head h2 { font-size: 21px; }
+  .admin-toolbar { align-items: flex-start; gap: 10px; }
+  .admin-toolbar-status { min-width: 0; }
+  .admin-toolbar-status > strong { overflow-wrap: anywhere; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-grid .wide { grid-column: auto; }
+  .form-actions { flex-wrap: wrap; }
+  .form-actions button, .primary, .outline { min-height: 44px; }
+  #loginForm { flex-direction: column; }
+  #loginForm input { min-height: 46px; font-size: 16px; }
+  .editor input:not([type=checkbox]), .editor select, .editor textarea,
+  dialog input:not([type=checkbox]), dialog select, dialog textarea,
+  .select-search-input, .move-catalog-search input { min-height: 44px; font-size: 16px; }
+  .form-category-buttons { gap: 7px; }
+  .form-category-button { min-height: 42px; padding: 8px 11px; }
+}
+
+@media (max-width: 380px) {
+  nav { gap: 6px; }
+  nav a[href="#about"] { display: none; }
+  .brand { font-size: 15px; }
+  .dex-section { padding-right: 11px; padding-left: 11px; }
+  .pokemon-grid { gap: 7px; }
+  .pokemon-card { padding: 8px; }
+  .filters select { font-size: 11px; }
+}
