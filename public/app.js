@@ -1914,6 +1914,29 @@ function loadGoLearnsetPokemonOptions() {
   if (adminItems.some(p => String(p.id) === selected)) {
     $("goLearnsetPokemon").value = selected;
   }
+  loadGoLearnsetFormOptions();
+}
+
+function loadGoLearnsetFormOptions(selectedForm) {
+  const pokemonId = $("goLearnsetPokemon").value;
+  const selectedPokemon = adminItems.find(pokemon => String(pokemon.id) === pokemonId);
+  const speciesForms = selectedPokemon
+    ? adminItems.filter(pokemon => String(pokemon.national_number) === String(selectedPokemon.national_number))
+    : [];
+  const forms = new Set(["기본폼"]);
+  for (const pokemon of speciesForms) {
+    const form = String(pokemon.form_name || pokemon.pokemon_form || "").trim();
+    if (form && form !== "기본폼") forms.add(form);
+  }
+  const currentForm = selectedForm ?? $("goLearnsetForm").value ?? "기본폼";
+  if (currentForm && !forms.has(currentForm)) forms.add(currentForm);
+  const options = [...forms].filter(form => form === "기본폼").concat(
+    [...forms].filter(form => form !== "기본폼").sort((a, b) => new Intl.Collator("ko").compare(a, b))
+  );
+  $("goLearnsetForm").innerHTML = options.map(form =>
+    `<option value="${esc(form)}">${esc(form)}</option>`
+  ).join("");
+  $("goLearnsetForm").value = currentForm || "기본폼";
 }
 
 function loadGoLearnsetMoveOptions() {
@@ -1963,7 +1986,7 @@ function clearGoLearnsetEdit() {
   $("goLearnsetCancel").hidden = true;
   $("goLearnsetSave").textContent = "습득 기술 등록";
   $("goLearnsetPokemon").disabled = false;
-  $("goLearnsetForm").value = "기본폼";
+  loadGoLearnsetFormOptions("기본폼");
   $("goLearnsetSlot").value = "노말기술";
   loadGoLearnsetMoveOptions();
   $("goLearnsetMove").disabled = false;
@@ -1976,8 +1999,8 @@ $("goLearnsetListPicker").addEventListener("change", () => {
   if (!item) { clearGoLearnsetEdit(); return; }
   $("goLearnsetEditId").value = item.id;
   $("goLearnsetPokemon").value = item.pokemon_id;
+  loadGoLearnsetFormOptions(item.form_name || item.pokemon_form || "기본폼");
   $("goLearnsetPokemon").disabled = true;
-  $("goLearnsetForm").value = item.form_name || item.pokemon_form || "기본폼";
   $("goLearnsetSlot").value = item.move_slot;
   loadGoLearnsetMoveOptions();
   $("goLearnsetMove").value = item.move_id;
@@ -2005,7 +2028,10 @@ $("goLearnsetDelete").addEventListener("click", async () => {
 // 포켓몬, 폼, 기술 구분 변경 시 목록 갱신
 $("goLearnsetPokemon").addEventListener(
   "change",
-  loadGoLearnsets
+  () => {
+    loadGoLearnsetFormOptions("기본폼");
+    loadGoLearnsets();
+  }
 );
 
 $("goLearnsetForm").addEventListener(
