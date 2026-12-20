@@ -2012,6 +2012,24 @@ $("raidRecommendationCancel").addEventListener(
 
 let adminGoLearnsets = [];
 
+const learnsetFormCategoryLabels = {
+  mega: "메가진화 및 원시회귀", terastal: "테라스탈", dynamax: "다이맥스",
+  gigantamax: "거다이맥스", paradox_past: "패러독스(과거)", paradox_future: "패러독스(미래)",
+  ultra_beast: "울트라비스트", alola: "리전폼(알로라)", galar: "리전폼(가라르)",
+  hisui: "리전폼(히스이)", paldea: "리전폼(팔데아)", gender_forms: "성별 차이(암수)",
+  costume: "코스튬", other_forms: "기타 폼"
+};
+
+function learnsetFormCategoryLabel(pokemon) {
+  if (Number(pokemon?.is_base_form) === 1 || (pokemon?.form_name || "기본폼") === "기본폼") return "기본폼";
+  const formName = String(pokemon?.form_name || pokemon?.pokemon_form || "");
+  if (["메가진화", "원시회귀"].includes(formName)) return "메가진화 및 원시회귀";
+  const regionalCategory = { "리전폼(알로라)": "alola", "리전폼(가라르)": "galar", "리전폼(히스이)": "hisui", "리전폼(팔데아)": "paldea" }[formName];
+  if (regionalCategory) return learnsetFormCategoryLabels[regionalCategory];
+  const categories = Array.isArray(pokemon?.form_categories) ? pokemon.form_categories : [];
+  return categories.map(category => learnsetFormCategoryLabels[category]).find(Boolean) || "기타 폼";
+}
+
 function pokemonFormOrder(pokemon) {
   if (Number(pokemon.national_number) !== 555) return 0;
   const label = learnsetFormLabel(pokemon.form_name || pokemon.pokemon_form || "기본폼");
@@ -2043,25 +2061,30 @@ function loadGoLearnsetFormOptions(selectedForm) {
   const speciesForms = selectedPokemon
     ? adminItems.filter(pokemon => String(pokemon.national_number) === String(selectedPokemon.national_number))
     : [];
-  const forms = new Set(["기본폼"]);
+  const formEntries = new Map([["기본폼", {form_name: "기본폼", is_base_form: 1, form_categories: []}]]);
   for (const pokemon of speciesForms) {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "").trim();
-    if (form && form !== "기본폼") forms.add(form);
+    if (form && !formEntries.has(form)) formEntries.set(form, pokemon);
   }
   const currentForm = selectedForm ?? $("goLearnsetForm").value ?? "기본폼";
-  if (currentForm && !forms.has(currentForm)) forms.add(currentForm);
+  if (currentForm && !formEntries.has(currentForm)) formEntries.set(currentForm, {form_name: currentForm, form_categories: []});
   const darmanitanOrder = ["기본폼", "달마모드", "가라르", "가라르 기본폼", "가라르달마모드", "가라르 달마모드"];
   const isDarmanitan = Number(selectedPokemon?.national_number) === 555;
-  const options = [...forms].sort((a, b) => {
+  const groupedForms = new Map();
+  [...formEntries.entries()].sort(([a], [b]) => {
     const aIndex = isDarmanitan ? darmanitanOrder.indexOf(learnsetFormLabel(a)) : -1;
     const bIndex = isDarmanitan ? darmanitanOrder.indexOf(learnsetFormLabel(b)) : -1;
     if (aIndex >= 0 || bIndex >= 0) return (aIndex < 0 ? 99 : aIndex) - (bIndex < 0 ? 99 : bIndex);
     if (a === "기본폼") return -1;
     if (b === "기본폼") return 1;
     return new Intl.Collator("ko").compare(learnsetFormLabel(a), learnsetFormLabel(b));
+  }).forEach(([form, pokemon]) => {
+    const category = learnsetFormCategoryLabel(pokemon);
+    if (!groupedForms.has(category)) groupedForms.set(category, []);
+    groupedForms.get(category).push(form);
   });
-  $("goLearnsetForm").innerHTML = options.map(form =>
-    `<option value="${esc(form)}">${esc(learnsetFormLabel(form))}</option>`
+  $("goLearnsetForm").innerHTML = [...groupedForms.entries()].map(([category, forms]) =>
+    `<optgroup label="${esc(category)}">${forms.map(form => `<option value="${esc(form)}">${esc(learnsetFormLabel(form))}</option>`).join("")}</optgroup>`
   ).join("");
   $("goLearnsetForm").value = currentForm || "기본폼";
 }
@@ -2104,8 +2127,17 @@ async function loadGoLearnsets() {
   );
   const picker = $("goLearnsetListPicker");
   const previous = picker.value;
-  picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` +
-    adminGoLearnsets.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(item.korean_name)} · ${esc(learnsetFormLabel(item.form_name || item.pokemon_form || "기본폼"))} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`).join("");
+  const learnsetGroups = new Map();
+  for (const item of adminGoLearnsets) {
+    const pokemon = adminItems.find(row => Number(row.id) === Number(item.pokemon_id));
+    const formPokemon = adminItems.find(row => Number(row.national_number) === Number(item.national_number) && learnsetFormLabel(row.form_name || "기본폼") === learnsetFormLabel(item.form_name || item.pokemon_form || "기본폼")) || pokemon;
+    const category = learnsetFormCategoryLabel(formPokemon);
+    if (!learnsetGroups.has(category)) learnsetGroups.set(category, []);
+    learnsetGroups.get(category).push(item);
+  }
+  picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` + [...learnsetGroups.entries()].map(([category, items]) =>
+    `<optgroup label="${esc(category)}">${items.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(item.korean_name)} · ${esc(learnsetFormLabel(item.form_name || item.pokemon_form || "기본폼"))} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`).join("")}</optgroup>`
+  ).join("");
   enhanceSearchableSelect("goLearnsetListPicker", "포켓몬 또는 기술 검색");
   if (adminGoLearnsets.some(item => String(item.id) === previous)) picker.value = previous;
   $("goLearnsetDelete").disabled = !picker.value;
