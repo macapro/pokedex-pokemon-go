@@ -666,7 +666,7 @@ async function getStaticDetailData() {
   return detailDataPromise;
 }
 async function getMainMoveSummaries(pokemonIds) {
-  const buckets = [...new Set(pokemonIds.filter(Boolean).map(id => Math.floor((Number(id) - 1) / 50)))];
+  const buckets = [...new Set(pokemonIds.filter(Boolean).map(id => Math.floor((Number(id) - 1) / 50)))].filter(bucket => bucket >= 0 && bucket < 24);
   const results = await Promise.all(buckets.map(bucket => {
     if (!mainMoveShardCache.has(bucket)) {
       const filename = `./data/main-moves-${String(bucket).padStart(2, "0")}.json?v=20261217-admin-detail`;
@@ -690,6 +690,19 @@ async function getMainMoveSummaries(pokemonIds) {
   }
   return summaries;
 }
+function expandFormSpecificMainMoveLearners(moveMap, pokemonIndex) {
+  const formSpecificMoves = new Map([["멀티어택", 773], ["심판의뭉치", 493]]);
+  for (const [moveName, nationalNumber] of formSpecificMoves) {
+    const move = moveMap.get(moveName);
+    if (!move) continue;
+    const forms = pokemonIndex.filter(pokemon => Number(pokemon.national_number) === nationalNumber);
+    const base = forms.find(pokemon => Number(pokemon.is_base_form) === 1 || pokemon.form_name === "기본폼" || pokemon.form_name === "노말타입");
+    if (!base || !move.pokemon.some(pokemon => Number(pokemon.id) === Number(base.id))) continue;
+    for (const form of forms) {
+      if (!move.pokemon.some(pokemon => Number(pokemon.id) === Number(form.id))) move.pokemon.push(form);
+    }
+  }
+}
 async function getPublicMainMoveDex() {
   if (!publicMainMoveDexPromise) {
     publicMainMoveDexPromise = (async () => {
@@ -708,12 +721,15 @@ async function getPublicMainMoveDex() {
         }
       }
       const pokemonById = new Map(pokemon.map(item => [Number(item.id), item]));
-      return [...moves.values()].map(move => ({
+      const summaries = [...moves.values()].map(move => ({
         name: move.name,
         generations: [...move.generations].sort((a, b) => a - b),
         pokemon: [...move.pokemonIds].map(id => pokemonById.get(id)).filter(Boolean)
           .sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"))
-      })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+      }));
+      const moveMap = new Map(summaries.map(move => [move.name, move]));
+      expandFormSpecificMainMoveLearners(moveMap, pokemon);
+      return summaries.sort((a, b) => a.name.localeCompare(b.name, "ko"));
     })().catch(error => {
       publicMainMoveDexPromise = null;
       throw error;
@@ -758,6 +774,7 @@ async function renderPublicMainMoveSearch() {
         if (pokemon.id && !move.pokemon.some(item => Number(item.id) === Number(pokemon.id))) move.pokemon.push(pokemon);
       }
     } catch { /* 오프라인이거나 D1 조회가 실패하면 공개 정적 인덱스를 사용한다. */ }
+    expandFormSpecificMainMoveLearners(moveMap, pokemonIndex);
     const moves = [...moveMap.values()].map(move => ({
       ...move,
       generations: [...new Set(move.generations)].sort((a, b) => a - b),
@@ -767,7 +784,7 @@ async function renderPublicMainMoveSearch() {
     const matches = moves.filter(move => move.name.toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "").includes(query)).slice(0, 60);
     result.innerHTML = matches.length ? matches.map((move, index) => `
       <button type="button" class="public-main-move-result" data-main-move-index="${index}">
-        <strong>${esc(move.name)}</strong><small>${move.generations.map(gen => `${gen}세대`).join(" · ") || "세대 정보 없음"} · 배우는 포켓몬 ${move.pokemon.length}마리</small>
+        <strong>${esc(move.name)}</strong><small>${move.generations.map(gen => `${gen}세대`).join(" · ") || "세대 정보 없음"} · 배우는 포켓몬/폼 ${move.pokemon.length}개</small>
       </button>
     `).join("") : `<div class="empty">일치하는 본가 기술이 없습니다.</div>`;
     result._matchedMoves = matches;
@@ -791,12 +808,12 @@ $("publicMainMoveResults").addEventListener("click", event => {
   const move = $("publicMainMoveResults")._matchedMoves?.[Number(button.dataset.mainMoveIndex)];
   if (!move) return;
   $("publicMainMoveLearners").innerHTML = `
-    <h3>${esc(move.name)}를 배우는 포켓몬 <small>${move.pokemon.length}마리</small></h3>
+    <h3>${esc(move.name)}를 배우는 포켓몬/폼 <small>${move.pokemon.length}개</small></h3>
     <div class="main-move-learner-grid">${move.pokemon.map(p => {
       const image = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
       return `<button type="button" class="main-move-learner" data-pokemon-id="${p.id}">
         ${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : ""}
-        <span>No.${String(p.national_number).padStart(4, "0")}</span><strong>${esc(p.korean_name)}</strong>
+        <span>No.${String(p.national_number).padStart(4, "0")}</span><strong>${esc(p.korean_name)}</strong><small>${esc(learnsetFormLabel(p.form_name || "기본폼"))}</small>
       </button>`;
     }).join("")}</div>`;
 });
