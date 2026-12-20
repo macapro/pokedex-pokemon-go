@@ -2023,11 +2023,14 @@ const learnsetFormCategoryLabels = {
 function learnsetFormCategoryLabel(pokemon) {
   if (Number(pokemon?.is_base_form) === 1 || (pokemon?.form_name || "기본폼") === "기본폼") return "기본폼";
   const formName = String(pokemon?.form_name || pokemon?.pokemon_form || "");
-  if (["메가진화", "원시회귀"].includes(formName)) return "메가진화 및 원시회귀";
+  const categories = Array.isArray(pokemon?.form_categories) ? pokemon.form_categories : [];
+  const translatedFormName = learnsetFormLabel(formName);
+  if (formName.startsWith("메가진화") || ["원시회귀", "메가진화"].includes(translatedFormName) || categories.includes("mega")) return "메가진화 및 원시회귀";
   const regionalCategory = { "리전폼(알로라)": "alola", "리전폼(가라르)": "galar", "리전폼(히스이)": "hisui", "리전폼(팔데아)": "paldea" }[formName];
   if (regionalCategory) return learnsetFormCategoryLabels[regionalCategory];
-  const categories = Array.isArray(pokemon?.form_categories) ? pokemon.form_categories : [];
-  return categories.map(category => learnsetFormCategoryLabels[category]).find(Boolean) || "기타 폼";
+  const categoryPriority = ["terastal", "dynamax", "gigantamax", "paradox_past", "paradox_future", "ultra_beast", "alola", "galar", "hisui", "paldea", "gender_forms", "costume", "other_forms"];
+  const category = categoryPriority.find(item => categories.includes(item));
+  return learnsetFormCategoryLabels[category] || "기타 폼";
 }
 
 function pokemonFormOrder(pokemon) {
