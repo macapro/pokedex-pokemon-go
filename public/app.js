@@ -2178,6 +2178,20 @@ $("goLearnsetListPicker").addEventListener("change", () => {
   $("goLearnsetDelete").disabled = false;
 });
 
+$("goLearnsetCleanup").addEventListener("click", async () => {
+  const button = $("goLearnsetCleanup");
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/go-learnsets/orphans", {method: "DELETE"});
+    $("goLearnsetMessage").textContent = `현재 도감에 없는 포켓몬의 습득 기술 ${Number(result.deleted || 0)}개를 정리했습니다.`;
+    await loadGoLearnsets();
+  } catch (error) {
+    $("goLearnsetMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("goLearnsetCancel").addEventListener("click", clearGoLearnsetEdit);
 
 $("goLearnsetDelete").addEventListener("click", async () => {
@@ -2960,6 +2974,14 @@ async function goLearnsetImportRun() {
       goLearnsetImportRender();
 
       if (result.completed || result.fetched_pokemon < 2) {
+        if (result.completed) {
+          const cleanup = await goLearnsetImportRequestWithRetry(
+            "/api/admin/go-learnsets/orphans",
+            {method: "DELETE"},
+            "도감에 없는 포켓몬 습득 기술 정리"
+          );
+          goLearnsetImportLog(`현재 도감에 없는 포켓몬 습득 기술 ${Number(cleanup.deleted || 0)}개 정리`);
+        }
         break;
       }
 

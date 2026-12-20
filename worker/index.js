@@ -1025,6 +1025,15 @@ env.DB.prepare(`
 
       if (path.startsWith("/api/admin/")) {
         if (!admin) return json({ error: "관리자 로그인이 필요합니다." }, 401, cors);
+        if (path === "/api/admin/go-learnsets/orphans" && request.method === "DELETE") {
+          const result = await env.DB.prepare(`
+            DELETE FROM pokemon_go_learnsets
+            WHERE NOT EXISTS (
+              SELECT 1 FROM pokemon WHERE pokemon.id = pokemon_go_learnsets.pokemon_id
+            )
+          `).run();
+          return json({ ok: true, deleted: result.meta?.changes || 0 }, 200, cors);
+        }
         // 포켓몬별 GO 습득 기술 목록 조회
 if (
   path === "/api/admin/go-learnsets" &&

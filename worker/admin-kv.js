@@ -102,6 +102,13 @@ async function handleKvImport(request, env, url, path, cors, json, cleanString, 
 export async function handleAdminKvRequest(request, env, url, path, cors, json, cleanString, validPokemon, fetchPokeApi, fetchPogoLearnsetSource, formNameKo) {
   const imported = await handleKvImport(request, env, url, path, cors, json, cleanString, fetchPokeApi, fetchPogoLearnsetSource, formNameKo);
   if (imported) return imported;
+  if (path === "/api/admin/go-learnsets/orphans" && request.method === "DELETE") {
+    const [pokemon, learnsets] = await Promise.all([read(env, "admin:pokemon"), read(env, COLLECTIONS["go-learnsets"])]);
+    const ids = new Set(pokemon.map(row => Number(row.id)));
+    const kept = learnsets.filter(row => ids.has(Number(row.pokemon_id)));
+    await write(env, COLLECTIONS["go-learnsets"], kept);
+    return makeResponse(json, cors, { ok: true, deleted: learnsets.length - kept.length });
+  }
   const match = path.match(/^\/api\/admin\/(pokemon|go-stats|go-moves|go-learnsets|go-recommendations|main-moves|main-learnsets|forms|costumes|transformations|descriptions)(?:\/(\d+))?$/);
   if (!match) return null;
   const [, resource, rawId] = match;
