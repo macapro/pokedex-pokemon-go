@@ -817,7 +817,14 @@ async function getStaticPokemonDetail(id) {
   const idSet = new Set(relatedIds);
   const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
-  const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)));
+  const allSpeciesIds = new Set(speciesForms.map(item => Number(item.id)));
+  const multiAttackRows = (go.pokemon_go_learnsets || []).filter(row =>
+    allSpeciesIds.has(Number(row.pokemon_id)) && String(row.form_name || "") === String(pokemon.form_name || "") &&
+    /^(멀티어택|multi-attack)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
+  );
+  const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) &&
+    !/^(멀티어택|multi-attack)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
+  ).concat(multiAttackRows);
   const goMoveMap = new Map();
   for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));

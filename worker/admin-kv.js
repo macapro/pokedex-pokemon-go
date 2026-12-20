@@ -327,7 +327,14 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
     ]);
     const moveIndex = new Map(moves.map(item => [Number(item.id), item])); const mainMoveIndex = new Map(mainMoves.map(item => [Number(item.id), item]));
     const goMoveMap = new Map();
-    for (const row of learnsets.filter(item => related.has(Number(item.pokemon_id)))) {
+    const speciesIds = new Set(speciesForms.map(item => Number(item.id)));
+    const isMultiAttack = move => /^(멀티어택|multi-attack)/i.test(String(move?.name_ko || move?.name_en || ""));
+    const relevantLearnsets = learnsets.filter(row => {
+      const move = moveIndex.get(Number(row.move_id));
+      if (isMultiAttack(move)) return speciesIds.has(Number(row.pokemon_id)) && String(row.form_name || "") === String(selected.form_name || "");
+      return related.has(Number(row.pokemon_id));
+    });
+    for (const row of relevantLearnsets) {
       const move = moveIndex.get(Number(row.move_id)); if (!move) continue;
       const key = `${row.move_id}:${row.move_slot}`;
       const prior = goMoveMap.get(key);
