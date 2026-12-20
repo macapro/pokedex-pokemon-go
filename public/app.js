@@ -818,10 +818,12 @@ async function getStaticPokemonDetail(id) {
   const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
   const allSpeciesIds = new Set(speciesForms.map(item => Number(item.id)));
-  const multiAttackRows = (go.pokemon_go_learnsets || []).filter(row =>
-    allSpeciesIds.has(Number(row.pokemon_id)) && (String(row.form_name || "") === String(pokemon.form_name || "") || (row.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말")) &&
-    /^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
-  );
+  const multiAttackRows = (go.pokemon_go_learnsets || []).filter(row => {
+    const move = goMoveById.get(Number(row.move_id));
+    const isTypedMove = /^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move?.name_ko || move?.name_en || ""));
+    const matchesForm = String(row.form_name || "") === String(pokemon.form_name || "") || (row.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
+    return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === String(pokemon.type1 || "");
+  });
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) &&
     !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
   ).concat(multiAttackRows);
@@ -871,9 +873,11 @@ async function getStaticPokemonDetail(id) {
     for (const field of ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"]) combined[field] = row[field] ?? prior[field] ?? null;
     statsByPokemon.set(Number(row.pokemon_id), combined);
   }
-  const latestMoves = (latest.go_moves || []).filter(move =>
-    !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move.name_ko || move.name_en || "")) || String(move.form_name || "") === String(pokemon.form_name || "") || (move.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말")
-  );
+  const latestMoves = (latest.go_moves || []).filter(move => {
+    if (!/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move.name_ko || move.name_en || ""))) return true;
+    const matchesForm = String(move.form_name || "") === String(pokemon.form_name || "") || (move.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
+    return matchesForm && String(move.move_type || "") === String(pokemon.type1 || "");
+  });
   return {
     ...snapshot,
     ...latest,

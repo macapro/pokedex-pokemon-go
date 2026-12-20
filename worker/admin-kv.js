@@ -331,7 +331,7 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
     const isFormTypedMove = move => /^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move?.name_ko || move?.name_en || ""));
     const relevantLearnsets = learnsets.filter(row => {
       const move = moveIndex.get(Number(row.move_id));
-      if (isFormTypedMove(move)) return speciesIds.has(Number(row.pokemon_id)) && (String(row.form_name || "") === String(selected.form_name || "") || (row.form_name === "노말타입" && selected.form_name === "기본폼" && selected.type1 === "노말"));
+      if (isFormTypedMove(move)) return speciesIds.has(Number(row.pokemon_id)) && String(move?.move_type || "") === String(selected.type1 || "") && (String(row.form_name || "") === String(selected.form_name || "") || (row.form_name === "노말타입" && selected.form_name === "기본폼" && selected.type1 === "노말"));
       return related.has(Number(row.pokemon_id));
     });
     for (const row of relevantLearnsets) {
