@@ -1039,6 +1039,13 @@ if (
   path === "/api/admin/go-learnsets" &&
   request.method === "GET"
 ) {
+  // 관리자 목록을 읽을 때 현재 도감에 없는 포켓몬 ID의 습득 기술을 정리한다.
+  await env.DB.prepare(`
+    DELETE FROM pokemon_go_learnsets
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pokemon WHERE pokemon.id = pokemon_go_learnsets.pokemon_id
+    )
+  `).run();
   const pokemonId = Number(url.searchParams.get("pokemon_id"));
   const formName = url.searchParams.get("form_name");
 

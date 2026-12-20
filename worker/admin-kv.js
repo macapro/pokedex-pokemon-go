@@ -194,6 +194,12 @@ export async function handleAdminKvRequest(request, env, url, path, cors, json, 
   if (method === "GET") {
     if (resource === "go-stats") return respond({ items: joinPokemon(rows, pokemon) });
     if (resource === "go-learnsets") {
+      const validIds = new Set(pokemon.map(row => Number(row.id)));
+      const cleaned = rows.filter(row => validIds.has(Number(row.pokemon_id)));
+      if (cleaned.length !== rows.length) {
+        rows = cleaned;
+        await saveRows("go-learnsets", rows);
+      }
       const pokemonId = Number(url.searchParams.get("pokemon_id") || 0); const formName = url.searchParams.get("form_name") || "";
       rows = rows.filter(row => (!pokemonId || Number(row.pokemon_id) === pokemonId) && (!formName || row.form_name === formName));
       const moves = await getRows("go-moves"); const moveIndex = new Map(moves.map(row => [Number(row.id), row])); const pokeIndex = new Map(pokemon.map(row => [Number(row.id), row]));
