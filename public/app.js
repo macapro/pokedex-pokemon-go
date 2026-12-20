@@ -721,15 +721,15 @@ async function getPublicMainMoveDex() {
         }
       }
       const pokemonById = new Map(pokemon.map(item => [Number(item.id), item]));
-      const summaries = [...moves.values()].map(move => ({
+      const moveEntries = [...moves.values()].map(move => ({
         name: move.name,
         generations: [...move.generations].sort((a, b) => a - b),
         pokemon: [...move.pokemonIds].map(id => pokemonById.get(id)).filter(Boolean)
           .sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"))
       }));
-      const moveMap = new Map(summaries.map(move => [move.name, move]));
+      const moveMap = new Map(moveEntries.map(move => [move.name, move]));
       expandFormSpecificMainMoveLearners(moveMap, pokemon);
-      return summaries.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+      return moveEntries.sort((a, b) => a.name.localeCompare(b.name, "ko"));
     })().catch(error => {
       publicMainMoveDexPromise = null;
       throw error;
