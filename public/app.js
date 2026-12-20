@@ -2013,7 +2013,7 @@ $("raidRecommendationCancel").addEventListener(
 let adminGoLearnsets = [];
 
 const learnsetFormCategoryLabels = {
-  mega: "메가진화 및 원시회귀", terastal: "테라스탈", dynamax: "다이맥스",
+  mega: "메가", terastal: "테라스탈", dynamax: "다이맥스",
   gigantamax: "거다이맥스", paradox_past: "패러독스(과거)", paradox_future: "패러독스(미래)",
   ultra_beast: "울트라비스트", alola: "리전폼(알로라)", galar: "리전폼(가라르)",
   hisui: "리전폼(히스이)", paldea: "리전폼(팔데아)", gender_forms: "성별 차이(암수)",
@@ -2025,7 +2025,7 @@ function learnsetFormCategoryLabel(pokemon) {
   const formName = String(pokemon?.form_name || pokemon?.pokemon_form || "");
   const categories = Array.isArray(pokemon?.form_categories) ? pokemon.form_categories : [];
   const translatedFormName = learnsetFormLabel(formName);
-  if (formName.startsWith("메가진화") || ["원시회귀", "메가진화"].includes(translatedFormName) || categories.includes("mega")) return "메가진화 및 원시회귀";
+  if (formName.startsWith("메가진화") || ["원시회귀", "메가진화"].includes(translatedFormName) || categories.includes("mega")) return "메가";
   const regionalCategory = { "리전폼(알로라)": "alola", "리전폼(가라르)": "galar", "리전폼(히스이)": "hisui", "리전폼(팔데아)": "paldea" }[formName];
   if (regionalCategory) return learnsetFormCategoryLabels[regionalCategory];
   const categoryPriority = ["terastal", "dynamax", "gigantamax", "paradox_past", "paradox_future", "ultra_beast", "alola", "galar", "hisui", "paldea", "gender_forms", "costume", "other_forms"];
