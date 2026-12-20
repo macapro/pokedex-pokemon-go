@@ -2006,12 +2006,17 @@ $("raidRecommendationCancel").addEventListener(
 
 let adminGoLearnsets = [];
 
+function pokemonFormOrder(pokemon) {
+  if (Number(pokemon.national_number) !== 555) return 0;
+  return ({ "기본폼": 0, "달마모드": 1, "가라르": 2, "가라르달마모드": 3 }[pokemon.form_name || pokemon.pokemon_form] ?? 99);
+}
+
 function loadGoLearnsetPokemonOptions() {
   const selected = $("goLearnsetPokemon").value;
 
   $("goLearnsetPokemon").innerHTML =
     `<option value="">포켓몬 선택</option>` +
-    adminItems.map(pokemon => `
+    [...adminItems].sort((a, b) => Number(a.national_number) - Number(b.national_number) || pokemonFormOrder(a) - pokemonFormOrder(b) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko")).map(pokemon => `
       <option value="${pokemon.id}" data-search="${esc(`${pokemon.english_name || ""} ${pokemon.slug || ""}`)}">
         No.${String(pokemon.national_number).padStart(4, "0")}
         ${esc(pokemon.korean_name)} · ${esc(pokemon.form_name || "기본폼")}
@@ -2038,9 +2043,16 @@ function loadGoLearnsetFormOptions(selectedForm) {
   }
   const currentForm = selectedForm ?? $("goLearnsetForm").value ?? "기본폼";
   if (currentForm && !forms.has(currentForm)) forms.add(currentForm);
-  const options = [...forms].filter(form => form === "기본폼").concat(
-    [...forms].filter(form => form !== "기본폼").sort((a, b) => new Intl.Collator("ko").compare(a, b))
-  );
+  const darmanitanOrder = ["기본폼", "달마모드", "가라르", "가라르달마모드"];
+  const isDarmanitan = Number(selectedPokemon?.national_number) === 555;
+  const options = [...forms].sort((a, b) => {
+    const aIndex = isDarmanitan ? darmanitanOrder.indexOf(a) : -1;
+    const bIndex = isDarmanitan ? darmanitanOrder.indexOf(b) : -1;
+    if (aIndex >= 0 || bIndex >= 0) return (aIndex < 0 ? 99 : aIndex) - (bIndex < 0 ? 99 : bIndex);
+    if (a === "기본폼") return -1;
+    if (b === "기본폼") return 1;
+    return new Intl.Collator("ko").compare(a, b);
+  });
   $("goLearnsetForm").innerHTML = options.map(form =>
     `<option value="${esc(form)}">${esc(form)}</option>`
   ).join("");
@@ -2077,7 +2089,12 @@ async function loadGoLearnsets() {
   loadGoLearnsetMoveOptions();
   const data = await api("/api/admin/go-learnsets");
 
-  adminGoLearnsets = data.items || [];
+  adminGoLearnsets = (data.items || []).sort((a, b) =>
+    Number(a.national_number) - Number(b.national_number) ||
+    pokemonFormOrder(a) - pokemonFormOrder(b) ||
+    String(a.form_name || a.pokemon_form || "").localeCompare(String(b.form_name || b.pokemon_form || ""), "ko") ||
+    String(a.move_name_ko || "").localeCompare(String(b.move_name_ko || ""), "ko")
+  );
   const picker = $("goLearnsetListPicker");
   const previous = picker.value;
   picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` +
