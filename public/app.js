@@ -1344,6 +1344,8 @@ async function loadPublic() {
     }).sort((a, b) =>
       Number(a.national_number) - Number(b.national_number) ||
       Number(b.is_base_form || 0) - Number(a.is_base_form || 0) ||
+      (Number(a.national_number) === 555 ? ({ "기본폼": 0, "달마모드": 1, "가라르": 2, "가라르달마모드": 3 }[a.form_name] ?? 99) : 0) -
+        (Number(b.national_number) === 555 ? ({ "기본폼": 0, "달마모드": 1, "가라르": 2, "가라르달마모드": 3 }[b.form_name] ?? 99) : 0) ||
       Number(a.sort_order || 0) - Number(b.sort_order || 0) ||
       String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko") ||
       Number(a.id) - Number(b.id)
