@@ -564,7 +564,7 @@ async function getPublishedPokemonIndex() {
         if (!Array.isArray(data.items)) throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
         let staticItems = [];
         try {
-          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261218-go-form-stats");
+          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261220-typed-form-moves");
           if (Array.isArray(snapshot.items)) staticItems = snapshot.items;
         } catch { /* The database remains usable when the static mirror is unavailable. */ }
         const items = await mergePendingOfflinePokemon(mergePokemonIndexes(staticItems, data.items));
@@ -574,7 +574,7 @@ async function getPublishedPokemonIndex() {
       .catch(async () => {
         const cached = await offlineGet("publishedPokemonIndex");
         if (Array.isArray(cached)) return cached;
-        const data = await fetchStaticJson("./data/pokemon.json?v=20261218-go-form-stats");
+        const data = await fetchStaticJson("./data/pokemon.json?v=20261220-typed-form-moves");
         if (!Array.isArray(data.items)) throw new Error("저장된 도감 데이터 형식이 올바르지 않습니다.");
         await offlineSet("publishedPokemonIndex", data.items);
         return data.items;
@@ -645,7 +645,7 @@ async function getStaticDetailData() {
       }
     };
     detailDataPromise = Promise.all([
-      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261218-go-form-stats", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
+      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261220-typed-form-moves", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
       load("extrasData", "/api/public/extras?v=1", "./data/details-extras.json?v=20261217-admin-detail", {pokemon_forms: [], pokemon_costumes: [], pokemon_transformations: [], pokemon_descriptions: []}, mergeExtrasData)
     ]).then(async ([go, extras]) => {
       const localStats = (await offlineGet("goStatsOverrides")) || [];
@@ -819,17 +819,17 @@ async function getStaticPokemonDetail(id) {
   const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
   const allSpeciesIds = new Set(speciesForms.map(item => Number(item.id)));
   const multiAttackRows = (go.pokemon_go_learnsets || []).filter(row =>
-    allSpeciesIds.has(Number(row.pokemon_id)) && String(row.form_name || "") === String(pokemon.form_name || "") &&
-    /^(멀티어택|multi-attack)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
+    allSpeciesIds.has(Number(row.pokemon_id)) && (String(row.form_name || "") === String(pokemon.form_name || "") || (row.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말")) &&
+    /^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
   );
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) &&
-    !/^(멀티어택|multi-attack)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
+    !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
   ).concat(multiAttackRows);
   const goMoveMap = new Map();
   for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));
     if (!move) continue;
-    const key = `${learnset.move_id}:${learnset.move_slot}`;
+    const key = `${move.name_ko || move.name_en}:${learnset.move_slot}`;
     const prior = goMoveMap.get(key);
     if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: learnset.move_slot, is_legacy: learnset.is_legacy});
   }
@@ -859,9 +859,9 @@ async function getStaticPokemonDetail(id) {
     descriptions: findRelated(extras.pokemon_descriptions)
   };
   if (!latest?.pokemon) return snapshot;
-  const merge = (field, keyOf) => {
+  const merge = (field, keyOf, latestRows = latest[field] || []) => {
     const rows = new Map();
-    for (const row of [...(snapshot[field] || []), ...(latest[field] || [])]) rows.set(keyOf(row), row);
+    for (const row of [...(snapshot[field] || []), ...latestRows]) rows.set(keyOf(row), row);
     return [...rows.values()];
   };
   const statsByPokemon = new Map((snapshot.go_stats || []).map(row => [Number(row.pokemon_id), row]));
@@ -871,11 +871,14 @@ async function getStaticPokemonDetail(id) {
     for (const field of ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"]) combined[field] = row[field] ?? prior[field] ?? null;
     statsByPokemon.set(Number(row.pokemon_id), combined);
   }
+  const latestMoves = (latest.go_moves || []).filter(move =>
+    !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move.name_ko || move.name_en || "")) || String(move.form_name || "") === String(pokemon.form_name || "") || (move.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말")
+  );
   return {
     ...snapshot,
     ...latest,
     go_stats: [...statsByPokemon.values()],
-    go_moves: merge("go_moves", row => `${row.id ?? row.move_id}:${row.move_slot}`),
+    go_moves: merge("go_moves", row => `${row.name_ko || row.name_en}:${row.move_slot}`, latestMoves),
     go_recommendations: merge("go_recommendations", row => `${row.id ?? row.move_id}:${row.battle_mode || "raid"}`),
     main_moves: merge("main_moves", row => `${String(row.name_ko || row.name_en).toLocaleLowerCase()}:${row.generation || 0}`),
     forms: merge("forms", row => String(row.id ?? `${row.pokemon_id}:${row.form_name}`)),

@@ -328,15 +328,15 @@ export async function handlePublicKvRequest(env, url, path, cors, json) {
     const moveIndex = new Map(moves.map(item => [Number(item.id), item])); const mainMoveIndex = new Map(mainMoves.map(item => [Number(item.id), item]));
     const goMoveMap = new Map();
     const speciesIds = new Set(speciesForms.map(item => Number(item.id)));
-    const isMultiAttack = move => /^(멀티어택|multi-attack)/i.test(String(move?.name_ko || move?.name_en || ""));
+    const isFormTypedMove = move => /^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move?.name_ko || move?.name_en || ""));
     const relevantLearnsets = learnsets.filter(row => {
       const move = moveIndex.get(Number(row.move_id));
-      if (isMultiAttack(move)) return speciesIds.has(Number(row.pokemon_id)) && String(row.form_name || "") === String(selected.form_name || "");
+      if (isFormTypedMove(move)) return speciesIds.has(Number(row.pokemon_id)) && (String(row.form_name || "") === String(selected.form_name || "") || (row.form_name === "노말타입" && selected.form_name === "기본폼" && selected.type1 === "노말"));
       return related.has(Number(row.pokemon_id));
     });
     for (const row of relevantLearnsets) {
       const move = moveIndex.get(Number(row.move_id)); if (!move) continue;
-      const key = `${row.move_id}:${row.move_slot}`;
+      const key = `${move.name_ko || move.name_en}:${row.move_slot}`;
       const prior = goMoveMap.get(key);
       if (!prior || Number(row.pokemon_id) === id) goMoveMap.set(key, { ...move, pokemon_id: row.pokemon_id, form_name: row.form_name, move_slot: row.move_slot, is_legacy: row.is_legacy });
     }
