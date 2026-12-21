@@ -1646,7 +1646,7 @@ async function loadPublic() {
     const items = allItems.filter(p => {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
-      const isTypeForm = [493, 773].includes(Number(p.national_number)) && (/타입$/u.test(String(p.form_name || "")) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말"));
+      const isTypeForm = !formCategories.includes("other_forms") && [493, 773].includes(Number(p.national_number)) && (/타입$/u.test(String(p.form_name || "")) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말"));
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
@@ -2406,7 +2406,7 @@ function learnsetFormCategoryLabel(pokemon) {
   const translatedFormName = learnsetFormLabel(formName);
   const koreanName = String(pokemon?.korean_name || "");
   const englishName = String(pokemon?.english_name || "");
-  if ([493, 773].includes(Number(pokemon?.national_number)) && /타입$/u.test(formName)) return "타입별 폼";
+  if ([493, 773].includes(Number(pokemon?.national_number)) && /타입$/u.test(formName) && !categories.includes("other_forms")) return "타입별 폼";
   if (Number(pokemon?.national_number) === 718 && formName && formName !== "기본폼" && !/mega|메가진화/i.test(formName)) return formName;
   if (/primal|원시회귀/i.test(formName) || /^원시\s*/u.test(koreanName) || /^primal\b/i.test(englishName)) return "원시회귀";
   if (formName.startsWith("메가진화") || translatedFormName === "메가진화" || categories.includes("mega") || /^메가\s*/u.test(koreanName) || /^mega\b/i.test(englishName)) return "메가진화";
