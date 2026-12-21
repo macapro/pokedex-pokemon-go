@@ -2204,11 +2204,13 @@ async function loadGoLearnsets() {
   const previous = picker.value;
   const selectedPokemonId = Number($("goLearnsetPokemon").value || 0);
   const selectedPokemon = adminItems.find(item => Number(item.id) === selectedPokemonId);
+  const baseVivillonId = Number(adminItems.find(item => Number(item.national_number) === 666 && Number(item.is_base_form) === 1)?.id || 0);
   // Vivillon's patterns are separate Pokédex entries. Keep the picker scoped
-  // to the exact selected pattern just like every other Pokémon form.
+  // to the exact selected pattern. In the unfiltered all view, show the
+  // shared move pool once through the base-pattern entry.
   const visibleLearnsets = selectedPokemonId
     ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId)
-    : adminGoLearnsets;
+    : adminGoLearnsets.filter(item => Number(item.national_number) !== 666 || Number(item.pokemon_id) === baseVivillonId);
   const learnsetGroups = new Map();
   for (const item of visibleLearnsets) {
     const pokemon = adminItems.find(row => Number(row.id) === Number(item.pokemon_id));
@@ -2222,10 +2224,11 @@ async function loadGoLearnsets() {
       const pokemon = adminItems.find(row => Number(row.id) === Number(item.pokemon_id));
       const pokemonForm = String(pokemon?.form_name || "기본폼");
       const pokemonCategory = learnsetFormCategoryLabel(pokemon);
-      const displayPokemon = pokemonDisplayName(pokemon || item);
+      const isSharedVivillonRow = !selectedPokemonId && Number(item.national_number) === 666;
+      const displayPokemon = isSharedVivillonRow ? "비비용" : pokemonDisplayName(pokemon || item);
       const form = pokemonCategory === "원시회귀" ? "원시회귀" : pokemonCategory === "메가진화"
         ? (/원시회귀|primal/i.test(pokemonForm) ? "원시회귀" : "메가진화")
-        : pokemonCategory === "거다이맥스" ? "거다이맥스" : learnsetFormLabel(pokemonForm);
+        : pokemonCategory === "거다이맥스" ? "거다이맥스" : isSharedVivillonRow ? "모든 모양 공통" : learnsetFormLabel(pokemonForm);
 
       const formSuffix = ` · ${esc(form)}`;
       return `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""} ${displayPokemon}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(displayPokemon)}${formSuffix} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`;
