@@ -2845,7 +2845,9 @@ $("pokemonForm").onsubmit = async e => {
     const hasStats = Object.entries(stats).some(([key, value]) => key !== "pokemon_id" && value !== null);
     const hadStats = adminGoStats.some(item => Number(item.pokemon_id) === pokemonId);
     if (hasStats || hadStats) {
-      const statsResult = await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
+      const statsResult = queued
+        ? await queueOfflineWrite("/api/admin/go-stats", "POST", stats)
+        : await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
       queued ||= Boolean(statsResult.queued);
       await saveOfflineGoStats(stats);
       if (!statsResult.queued) {
