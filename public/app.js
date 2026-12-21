@@ -1908,10 +1908,39 @@ async function loadAdmin(force = false) {
   if (adminLoadPromise) return adminLoadPromise;
 
   adminLoadPromise = (async () => {
-    const data = await api("/api/admin/pokemon");
-    adminItems = data.items;
-    // 수정 선택기는 D1 관리자 목록만 사용한다.
-    // 공개 캐시의 오래된 ID를 선택하면 수정 API에서 존재하지 않는 포켓몬으로 처리될 수 있다.
+    let data = await api("/api/admin/pokemon");
+    adminItems = data.items || [];
+
+    // 일반 도감에 공개된 폼 중 D1 관리자 DB에 없는 항목을 안전하게 추가한다.
+    // 기존 slug는 서버에서 건드리지 않으며, 공개 도감의 원래 ID를 유지해 GO 데이터 연결도 보존한다.
+    if (navigator.onLine) {
+      try {
+        const publicItems = await getPublishedPokemonIndex();
+        const knownSlugs = new Set(adminItems.map(item => String(item.slug || "").toLowerCase()));
+        const missingItems = [];
+        for (const item of publicItems) {
+          const slug = String(item.slug || "").toLowerCase();
+          if (!slug || knownSlugs.has(slug) || Number(item.is_published) === 0) continue;
+          knownSlugs.add(slug);
+          missingItems.push(item);
+        }
+        for (let offset = 0; offset < missingItems.length; offset += 75) {
+          await api("/api/admin/pokemon/sync-public", {
+            method: "POST",
+            body: JSON.stringify({items: missingItems.slice(offset, offset + 75)})
+          });
+        }
+        if (missingItems.length) {
+          data = await api("/api/admin/pokemon");
+          adminItems = data.items || [];
+          $("adminMessage").textContent = `일반 도감에서 누락된 포켓몬 폼 ${missingItems.length}개를 관리자 목록에 동기화했습니다.`;
+        }
+      } catch (syncError) {
+        $("adminMessage").textContent = `일반 도감 동기화 실패: ${syncError.message}`;
+      }
+    }
+
+    // 수정 선택기는 동기화 완료된 D1 관리자 목록을 사용한다.
     const pickerItems = adminItems;
     adminPokemonPickerItems = pickerItems;
     $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + pickerItems.map(p =>
