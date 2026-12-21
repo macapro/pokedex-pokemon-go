@@ -2138,6 +2138,9 @@ function loadGoLearnsetFormOptions(selectedForm) {
     ["다이맥스", {form_name: "다이맥스", form_categories: ["dynamax"]}],
     ["거다이맥스", {form_name: "거다이맥스", form_categories: ["gigantamax"]}]
   ]);
+  if (adminItems.some(pokemon => [493, 773].includes(Number(pokemon.national_number)) && (/타입$/u.test(String(pokemon.form_name || pokemon.pokemon_form || "")) || (Number(pokemon.national_number) === 493 && Number(pokemon.is_base_form) === 1)))) {
+    formEntries.set("타입별 폼", {form_name: "타입별 폼", form_categories: ["type_forms"]});
+  }
   for (const pokemon of adminItems) {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "").trim();
     if (Number(pokemon.national_number) === 493 && (Number(pokemon.is_base_form) === 1 || form === "기본폼") && !formEntries.has("노말타입")) {
