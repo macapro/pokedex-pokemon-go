@@ -3,6 +3,7 @@ const API_BASE = "https://pokedex-pokemon-go.gaiogaang16.workers.dev";
 const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
+let adminPokemonPickerItems = [];
 let adminGoStats = [];
 let publishedPokemonIndexPromise;
 let publicSnapshotPromise;
@@ -1645,7 +1646,14 @@ async function loadAdmin(force = false) {
   adminLoadPromise = (async () => {
     const data = await api("/api/admin/pokemon");
     adminItems = data.items;
-    $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + adminItems.map(p =>
+    let pickerItems = adminItems;
+    try {
+      const publishedItems = await getPublishedPokemonIndex();
+      const adminIds = new Set(adminItems.map(p => Number(p.id)));
+      pickerItems = [...adminItems, ...publishedItems.filter(p => [493, 773].includes(Number(p.national_number)) && adminIds.has(Number(p.id)) === false)];
+    } catch { /* The admin list remains available if the public index cannot load. */ }
+    adminPokemonPickerItems = pickerItems;
+    $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + pickerItems.map(p =>
       `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.gender_form || p.form_name || "기본폼")}</option>`
     ).join("");
     enhanceSearchableSelect("pokemonEditPicker", "포켓몬 이름 또는 도감 번호 검색");
@@ -1680,7 +1688,7 @@ $("deleteSelectedPokemon").addEventListener("click", async () => {
   catch(e) { $("adminMessage").textContent=e.message; }
 });
 $("pokemonEditPicker").addEventListener("change", () => {
-  const selected = adminItems.find(p => String(p.id) === $("pokemonEditPicker").value);
+  const selected = adminPokemonPickerItems.find(p => String(p.id) === $("pokemonEditPicker").value);
   if (selected) fillForm(selected);
   else clearForm();
 });
