@@ -2742,9 +2742,6 @@ $("pokemonForm").onsubmit = async e => {
   }
   try {
     const id = $("editId").value.trim();
-    if (id && !adminItems.some(item => Number(item.id) === Number(id))) {
-      throw new Error("선택한 포켓몬이 목록에 없습니다. 목록을 새로고침한 뒤 다시 선택해 주세요.");
-    }
     const result = await api(id ? `/api/admin/pokemon/${id}` : "/api/admin/pokemon", {method:id?"PUT":"POST",body:JSON.stringify(p)});
     const pokemonId = Number(id || result.id);
     if (!Number.isInteger(pokemonId) || pokemonId <= 0) throw new Error("저장된 포켓몬 ID를 확인할 수 없습니다.");
