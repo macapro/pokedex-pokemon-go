@@ -2901,6 +2901,10 @@ $("pokemonForm").onsubmit = async e => {
     }
   }
 };
+// 저장 버튼은 type=button으로 두어 모바일 브라우저의 기본 필수값 포커스 이동을 완전히 우회한다.
+$("pokemonSaveButton").addEventListener("click", () => {
+  void $("pokemonForm").onsubmit({ preventDefault() {} });
+});
 loadPublic();
 void refreshAccount();
 // ==========================================
