@@ -1806,7 +1806,13 @@ function fillForm(p) {
   $("pokemonEditPicker").value = String(p.id);
   $("adminListPicker").value = String(p.id);
   $("goLearnsetPokemon").value = String(p.id);
-  const stats = adminGoStats.find(item => Number(item.pokemon_id) === Number(p.id));
+  // 같은 전국도감 번호의 폼은 기본폼 GO 능력치를 상속해 표시한다.
+  // 폼별 능력치가 있으면 반드시 해당 폼의 값을 우선한다.
+  const stats = adminGoStats.find(item => Number(item.pokemon_id) === Number(p.id))
+    || adminGoStats.find(item =>
+      Number(item.national_number) === Number(p.national_number) &&
+      ["기본폼", "Normal", "normal", "Standard", "standard", ""].includes(String(item.form_name || "기본폼"))
+    );
   $("saveGoStats").disabled = false;
   $("deleteGoStats").disabled = !stats;
   $("goAttack").value = stats?.attack ?? "";
