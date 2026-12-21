@@ -867,7 +867,10 @@ async function getStaticPokemonDetail(id) {
   const multiAttackRows = (go.pokemon_go_learnsets || []).filter(row => {
     const move = goMoveById.get(Number(row.move_id));
     const isTypedMove = /^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move?.name_ko || move?.name_en || ""));
-    const matchesForm = String(row.form_name || "") === String(pokemon.form_name || "") || (row.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
+    const rowForm = String(row.form_name || "");
+    const arceusTypedFormMatches = Number(pokemon.national_number) === 493 &&
+      learnsetFormLabel(rowForm).replace(/타입$/u, "") === String(pokemon.type1 || "");
+    const matchesForm = rowForm === String(pokemon.form_name || "") || arceusTypedFormMatches || (rowForm === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
     return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === String(pokemon.type1 || "");
   });
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) &&
