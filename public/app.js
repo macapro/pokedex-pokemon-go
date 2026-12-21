@@ -1788,7 +1788,7 @@ $("deleteGoStats").addEventListener("click", async () => {
     invalidatePublicData();
   } catch (error) { $("goStatsMessage").textContent = error.message; button.disabled = false; }
 });
-function fillForm(p) {
+function fillForm(p, options = {}) {
   if (!p) return;
   clearGoLearnsetEdit();
   $("editId").value=p.id; $("number").value=p.national_number; $("koreanName").value=p.korean_name;
@@ -1823,7 +1823,7 @@ function fillForm(p) {
   $("goBuddyDistance").value = stats?.buddy_distance ?? "";
   $("editModeStatus").textContent = `${p.korean_name} 수정 중 · 저장하기 전까지 도감 데이터는 변경되지 않습니다.`;
   $("editModeStatus").hidden = false;
-  $("pokemonForm").scrollIntoView({behavior:"smooth",block:"start"});
+  if (options.scroll !== false) $("pokemonForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 let adminMainMoves = [];
 let adminMainLearnsets = [];
@@ -2875,7 +2875,7 @@ $("pokemonForm").onsubmit = async e => {
     }
 
     $("adminMessage").textContent = queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "포켓몬 정보와 GO 능력치를 저장하고 서버 데이터까지 확인했습니다.";
-    fillForm(savedPokemon);
+    fillForm(savedPokemon, {scroll:false});
     if (!queued && navigator.onLine) await loadAdmin(true);
     invalidatePublicData();
   } catch(err) {
