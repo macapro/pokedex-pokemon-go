@@ -868,10 +868,12 @@ async function getStaticPokemonDetail(id) {
     const move = goMoveById.get(Number(row.move_id));
     const isTypedMove = /^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move?.name_ko || move?.name_en || ""));
     const rowForm = String(row.form_name || "");
-    const arceusTypedFormMatches = Number(pokemon.national_number) === 493 &&
-      learnsetFormLabel(rowForm).replace(/타입$/u, "") === String(pokemon.type1 || "");
-    const matchesForm = rowForm === String(pokemon.form_name || "") || arceusTypedFormMatches || (rowForm === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
-    return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === String(pokemon.type1 || "");
+    const typeAliases = {Normal: "노말", Fire: "불꽃", Water: "물", Electric: "전기", Grass: "풀", Ice: "얼음", Fighting: "격투", Poison: "독", Ground: "땅", Flying: "비행", Psychic: "에스퍼", Bug: "벌레", Rock: "바위", Ghost: "고스트", Dragon: "드래곤", Dark: "악", Steel: "강철", Fairy: "페어리"};
+    const rawArceusType = String(pokemon.type1 || pokemon.form_name || "").replace(/타입$/u, "");
+    const arceusType = typeAliases[rawArceusType] || (rawArceusType === "기본폼" || rawArceusType === "노말" ? "노말" : rawArceusType);
+    const arceusTypedFormMatches = Number(pokemon.national_number) === 493 && String(move?.move_type || "") === arceusType;
+    const matchesForm = rowForm === String(pokemon.form_name || "") || arceusTypedFormMatches;
+    return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === arceusType;
   });
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) &&
     !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
@@ -1377,6 +1379,7 @@ async function loadPublic() {
     };
     const items = allItems.filter(p => {
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
+      const isTypeForm = [493, 773].includes(Number(p.national_number)) && (/타입$/u.test(String(p.form_name || "")) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말"));
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
@@ -1389,6 +1392,7 @@ async function loadPublic() {
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
       if (formCategory === "costume" && !formCategories.includes("costume") && !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name)) return false;
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
+      if (formCategory === "type_forms" && !isTypeForm) return false;
       if (formCategory === "mega" && !formCategories.includes("mega") && !/(mega|primal|메가|원시회귀)/i.test(String(p.form_name || ""))) return false;
       if (formCategory === "gigantamax" && !formCategories.includes("gigantamax") && !/(gigantamax|gmax|거다이맥스)/i.test(String(p.form_name || ""))) return false;
       if (formNames[formCategory] && !["mega", "gigantamax"].includes(formCategory) && !formCategories.includes(formCategory) && !formNames[formCategory].includes(p.form_name)) return false;
@@ -2064,7 +2068,7 @@ const learnsetFormCategoryLabels = {
   mega: "메가진화", terastal: "테라스탈", dynamax: "다이맥스",
   primal: "원시회귀",
   gigantamax: "거다이맥스", paradox_past: "패러독스(과거)", paradox_future: "패러독스(미래)",
-  ultra_beast: "울트라비스트", alola: "리전폼(알로라)", galar: "리전폼(가라르)",
+  type_forms: "타입별 폼", ultra_beast: "울트라비스트", alola: "리전폼(알로라)", galar: "리전폼(가라르)",
   hisui: "리전폼(히스이)", paldea: "리전폼(팔데아)", gender_forms: "성별 차이(암수)",
   costume: "코스튬", other_forms: "기타 폼"
 };
@@ -2075,6 +2079,7 @@ function learnsetFormCategoryLabel(pokemon) {
   const translatedFormName = learnsetFormLabel(formName);
   const koreanName = String(pokemon?.korean_name || "");
   const englishName = String(pokemon?.english_name || "");
+  if ([493, 773].includes(Number(pokemon?.national_number)) && /타입$/u.test(formName)) return "타입별 폼";
   if (Number(pokemon?.national_number) === 718 && formName && formName !== "기본폼" && !/mega|메가진화/i.test(formName)) return formName;
   if (/primal|원시회귀/i.test(formName) || /^원시\s*/u.test(koreanName) || /^primal\b/i.test(englishName)) return "원시회귀";
   if (formName.startsWith("메가진화") || translatedFormName === "메가진화" || categories.includes("mega") || /^메가\s*/u.test(koreanName) || /^mega\b/i.test(englishName)) return "메가진화";
@@ -2084,7 +2089,7 @@ function learnsetFormCategoryLabel(pokemon) {
   if (Number(pokemon?.is_base_form) === 1 || (pokemon?.form_name || "기본폼") === "기본폼") return "기본폼";
   const regionalCategory = { "리전폼(알로라)": "alola", "리전폼(가라르)": "galar", "리전폼(히스이)": "hisui", "리전폼(팔데아)": "paldea" }[formName];
   if (regionalCategory) return learnsetFormCategoryLabels[regionalCategory];
-  const categoryPriority = ["terastal", "gigantamax", "dynamax", "paradox_past", "paradox_future", "ultra_beast", "alola", "galar", "hisui", "paldea", "gender_forms", "costume", "other_forms"];
+  const categoryPriority = ["type_forms", "terastal", "gigantamax", "dynamax", "paradox_past", "paradox_future", "ultra_beast", "alola", "galar", "hisui", "paldea", "gender_forms", "costume", "other_forms"];
   const category = categoryPriority.find(item => categories.includes(item));
   return learnsetFormCategoryLabels[category] || "기타 폼";
 }
@@ -2100,8 +2105,11 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
   const matchingPokemon = adminItems.filter(pokemon => {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "기본폼").trim() || "기본폼";
     const categories = Array.isArray(pokemon.form_categories) ? pokemon.form_categories : [];
+    const isTypeForm = [493, 773].includes(Number(pokemon.national_number)) && (/타입$/u.test(form) || (Number(pokemon.national_number) === 493 && (Number(pokemon.is_base_form) === 1 || form === "기본폼")));
     const specialBaseForm = /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(form) || categories.some(category => ["mega", "gigantamax"].includes(category));
     if (!selectedForm || selectedForm === "기본폼") return !specialBaseForm && (Number(pokemon.is_base_form) === 1 || form === "기본폼");
+    if (selectedForm === "타입별 폼") return isTypeForm;
+    if (Number(pokemon.national_number) === 493 && selectedForm === "노말타입" && isTypeForm) return String(pokemon.type1 || "") === "노말";
     if (selectedForm === "메가진화") return (categories.includes("mega") && !/primal|원시회귀/i.test(form)) || form.startsWith("메가") || /^(mega|mega_evolution)/i.test(form);
     if (selectedForm === "원시회귀") return categories.includes("mega") && (/primal|원시회귀/i.test(form) || /^원시\s*/u.test(String(pokemon.korean_name || ""))) || /^(primal|원시회귀)/i.test(form);
     if (selectedForm === "거다이맥스") return categories.includes("gigantamax") || /^(gigantamax|gmax|거다이맥스)/i.test(form);
@@ -2132,6 +2140,9 @@ function loadGoLearnsetFormOptions(selectedForm) {
   ]);
   for (const pokemon of adminItems) {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "").trim();
+    if (Number(pokemon.national_number) === 493 && (Number(pokemon.is_base_form) === 1 || form === "기본폼") && !formEntries.has("노말타입")) {
+      formEntries.set("노말타입", {...pokemon, form_name: "노말타입", is_base_form: 0});
+    }
     if (!form || form === "기본폼") continue;
     if (/mega|primal|gigantamax|gmax|dynamax|메가|원시회귀|다이맥스|거다이맥스/i.test(form)) continue;
     if (form && !formEntries.has(form)) formEntries.set(form, pokemon);
