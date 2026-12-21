@@ -2875,9 +2875,12 @@ $("pokemonForm").onsubmit = async e => {
     }
 
     $("adminMessage").textContent = queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "포켓몬 정보와 GO 능력치를 저장하고 서버 데이터까지 확인했습니다.";
-    fillForm(savedPokemon, {scroll:false});
+    $("editModeStatus").textContent = queued ? "저장 완료 · 연결되면 서버에 동기화됩니다." : "저장 완료";
+    $("editModeStatus").hidden = false;
     if (!queued && navigator.onLine) await loadAdmin(true);
     invalidatePublicData();
+    // 저장이 완료되면 관리자 창을 닫아 수정 중 상태가 계속 남지 않게 한다.
+    if (dialog?.open) dialog.close();
   } catch(err) {
     $("adminMessage").textContent = pokemonSaved
       ? `포켓몬 기본 정보는 저장됐지만 후속 저장이 완료되지 않았습니다: ${err.message} 포켓몬을 다시 선택하지 말고 현재 항목에서 저장을 다시 눌러 주세요.`
