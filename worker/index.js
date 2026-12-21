@@ -2229,7 +2229,7 @@ charged_moves: imported.filter(
         // 포켓몬 GO 능력치 조회
         if (path === "/api/admin/go-stats" && request.method === "GET") {
           const result = await env.DB.prepare(`
-            SELECT s.*, p.korean_name, p.national_number
+            SELECT s.*, p.korean_name, p.national_number, p.form_name, p.slug
             FROM pokemon_go_stats s
             JOIN pokemon p ON p.id = s.pokemon_id
             ORDER BY p.national_number
