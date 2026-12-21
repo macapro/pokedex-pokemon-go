@@ -3,7 +3,7 @@ import { handleAdminKvRequest, handlePublicKvRequest } from "./admin-kv.js";
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...extra }
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra }
   });
 // 포켓몬 폼 이름 한글 변환
 function formNameKo(name) {
@@ -118,7 +118,7 @@ async function makeSession(secret) {
   return `${payload}.${b64url(await hmac(secret, payload))}`;
 }
 async function makeUserSession(secret, userId) {
-  const payload = b64url(encoder.encode(JSON.stringify({ role: "user", uid: Number(userId), exp: Date.now() + 30 * 24 * 60 * 60 * 1000 })));
+  const payload = b64url(encoder.encode(JSON.stringify({ role: "user", uid: Number(userId), exp: Date.now() + 7 * 24 * 60 * 60 * 1000 })));
   return `${payload}.${b64url(await hmac(secret, payload))}`;
 }
 async function getUserId(request, secret) {
@@ -137,10 +137,45 @@ async function getUserId(request, secret) {
     return payload.role === "user" && Number.isInteger(payload.uid) && payload.uid > 0 && payload.exp > Date.now() ? payload.uid : null;
   } catch { return null; }
 }
+async function authenticatedUserId(request, env) {
+  if (!env.AUTH_SECRET || !env.DB) return null;
+  return getUserId(request, env.AUTH_SECRET);
+}
 async function hashUserPassword(password, salt) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 120000 }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 }, key, 256);
   return b64url(bits);
+}
+async function readJsonLimited(request, maxBytes) {
+  if (!String(request.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) throw new Error("json-required");
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > maxBytes) throw new Error("body-too-large");
+  if (!request.body) throw new Error("body-empty");
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error("body-too-large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  const parsed = JSON.parse(new TextDecoder().decode(bytes));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("json-invalid");
+  return parsed;
+}
+async function accountRequestAllowed(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!env.ACCOUNT_RATE_LIMITER || !ip) return false;
+  const result = await env.ACCOUNT_RATE_LIMITER.limit({ key: ip });
+  return result.success;
 }
 function accountCookie(value, maxAge) {
   return `__Host-pokedex_user=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
@@ -420,8 +455,12 @@ export default {
       }
 
       if (path === "/api/account/register" && request.method === "POST") {
-        if (!env.DB || !env.AUTH_SECRET) return json({ error: "계정 서비스를 사용할 수 없습니다." }, 503, cors);
-        const body = await request.json();
+        if (!allowed || origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
+        if (!env.DB || !env.AUTH_SECRET || !env.ACCOUNT_RATE_LIMITER) return json({ error: "계정 서비스를 사용할 수 없습니다." }, 503, cors);
+        if (!(await accountRequestAllowed(request, env))) return json({ error: "계정 요청이 많습니다. 잠시 후 다시 시도해 주세요." }, 429, cors);
+        let body;
+        try { body = await readJsonLimited(request, 16384); }
+        catch (error) { return json({ error: error.message === "body-too-large" ? "요청이 너무 큽니다." : "요청 형식이 올바르지 않습니다." }, error.message === "body-too-large" ? 413 : 400, cors); }
         const username = cleanString(body.username, 24);
         const password = String(body.password || "");
         if (body.privacy_consent !== true) return json({ error: "계정 개인정보 처리에 동의해 주세요." }, 400, cors);
@@ -435,7 +474,7 @@ export default {
             .bind(username, b64url(salt), passwordHash, new Date().toISOString(), "2026-12-21").run();
           const userId = Number(result.meta?.last_row_id);
           const token = await makeUserSession(env.AUTH_SECRET, userId);
-          return json({ ok: true, username }, 201, { ...cors, "Set-Cookie": accountCookie(token, 30 * 24 * 60 * 60) });
+          return json({ ok: true, username }, 201, { ...cors, "Set-Cookie": accountCookie(token, 7 * 24 * 60 * 60) });
         } catch (error) {
           if (/unique|constraint/i.test(String(error.message || error))) return json({ error: "이미 사용 중인 아이디입니다." }, 409, cors);
           throw error;
@@ -443,12 +482,17 @@ export default {
       }
 
       if (path === "/api/account/login" && request.method === "POST") {
-        if (!env.DB || !env.AUTH_SECRET) return json({ error: "계정 서비스를 사용할 수 없습니다." }, 503, cors);
-        const body = await request.json();
+        if (!allowed || origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
+        if (!env.DB || !env.AUTH_SECRET || !env.ACCOUNT_RATE_LIMITER) return json({ error: "계정 서비스를 사용할 수 없습니다." }, 503, cors);
+        if (!(await accountRequestAllowed(request, env))) return json({ error: "계정 요청이 많습니다. 잠시 후 다시 시도해 주세요." }, 429, cors);
+        let body;
+        try { body = await readJsonLimited(request, 16384); }
+        catch (error) { return json({ error: error.message === "body-too-large" ? "요청이 너무 큽니다." : "요청 형식이 올바르지 않습니다." }, error.message === "body-too-large" ? 413 : 400, cors); }
         const username = cleanString(body.username, 24);
         const password = String(body.password || "");
         const account = await env.DB.prepare("SELECT id, username, password_salt, password_hash, failed_attempts, failed_window, locked_until FROM user_accounts WHERE username = ? COLLATE NOCASE")
           .bind(username).first();
+        if (account && Number(account.locked_until || 0) > Date.now()) return json({ error: "로그인 시도가 많습니다. 잠시 후 다시 시도해 주세요." }, 429, cors);
         const salt = account ? fromB64url(account.password_salt) : new Uint8Array(16);
         const supplied = await hashUserPassword(password.slice(0, 128), salt);
         const expected = String(account?.password_hash || "");
@@ -467,16 +511,18 @@ export default {
           }
           return json({ error: "아이디 또는 비밀번호가 올바르지 않습니다." }, 401, cors);
         }
-        if (Number(account.locked_until || 0) > Date.now()) return json({ error: "로그인 시도가 많습니다. 15분 후 다시 시도해 주세요." }, 429, cors);
         await env.DB.prepare("UPDATE user_accounts SET failed_attempts = 0, failed_window = 0, locked_until = 0 WHERE id = ?").bind(Number(account.id)).run();
         const token = await makeUserSession(env.AUTH_SECRET, Number(account.id));
-        return json({ ok: true, username: account.username }, 200, { ...cors, "Set-Cookie": accountCookie(token, 30 * 24 * 60 * 60) });
+        return json({ ok: true, username: account.username }, 200, { ...cors, "Set-Cookie": accountCookie(token, 7 * 24 * 60 * 60) });
       }
 
       if (path === "/api/account/delete" && request.method === "POST") {
-        const userId = await getUserId(request, env.AUTH_SECRET || "");
+        if (!allowed || origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
+        const userId = await authenticatedUserId(request, env);
         if (!userId) return json({ error: "로그인해 주세요." }, 401, cors);
-        const body = await request.json();
+        let body;
+        try { body = await readJsonLimited(request, 16384); }
+        catch (error) { return json({ error: error.message === "body-too-large" ? "요청이 너무 큽니다." : "요청 형식이 올바르지 않습니다." }, error.message === "body-too-large" ? 413 : 400, cors); }
         const account = await env.DB.prepare("SELECT password_salt, password_hash FROM user_accounts WHERE id = ?").bind(userId).first();
         if (!account) return json({ error: "계정을 확인할 수 없습니다." }, 404, cors);
         const supplied = await hashUserPassword(String(body.password || "").slice(0, 128), fromB64url(account.password_salt));
@@ -489,27 +535,31 @@ export default {
       }
 
       if (path === "/api/account/logout" && request.method === "POST") {
+        if (!allowed || origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
         return json({ ok: true }, 200, { ...cors, "Set-Cookie": accountCookie("", 0) });
       }
 
       if (path === "/api/account/me" && request.method === "GET") {
-        const userId = await getUserId(request, env.AUTH_SECRET || "");
+        const userId = await authenticatedUserId(request, env);
         if (!userId) return json({ authenticated: false }, 200, cors);
         const account = await env.DB.prepare("SELECT username FROM user_accounts WHERE id = ?").bind(userId).first();
         return json(account ? { authenticated: true, username: account.username } : { authenticated: false }, 200, cors);
       }
 
       if (path === "/api/account/owned" && request.method === "GET") {
-        const userId = await getUserId(request, env.AUTH_SECRET || "");
+        const userId = await authenticatedUserId(request, env);
         if (!userId) return json({ error: "로그인해 주세요." }, 401, cors);
         const rows = await env.DB.prepare("SELECT pokemon_id FROM user_owned_pokemon WHERE user_id = ? ORDER BY pokemon_id").bind(userId).all();
         return json({ pokemon_ids: (rows.results || []).map(row => Number(row.pokemon_id)) }, 200, cors);
       }
 
       if (path === "/api/account/owned" && request.method === "PUT") {
-        const userId = await getUserId(request, env.AUTH_SECRET || "");
+        if (!allowed || origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
+        const userId = await authenticatedUserId(request, env);
         if (!userId) return json({ error: "로그인해 주세요." }, 401, cors);
-        const body = await request.json();
+        let body;
+        try { body = await readJsonLimited(request, 262144); }
+        catch (error) { return json({ error: error.message === "body-too-large" ? "요청이 너무 큽니다." : "요청 형식이 올바르지 않습니다." }, error.message === "body-too-large" ? 413 : 400, cors); }
         if (!Array.isArray(body.pokemon_ids) || body.pokemon_ids.length > 20000 || body.pokemon_ids.some(id => !Number.isInteger(Number(id)) || Number(id) < 1)) {
           return json({ error: "보유 포켓몬 목록이 올바르지 않습니다." }, 400, cors);
         }
