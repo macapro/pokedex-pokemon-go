@@ -507,6 +507,18 @@ function learnsetFormLabel(name) {
   return translated === "기타 폼" && /[가-힣]/.test(name) ? name : translated;
 }
 
+function pokemonDisplayName(pokemon) {
+  const name = String(pokemon?.korean_name || "").trim();
+  const form = String(pokemon?.form_name || pokemon?.pokemon_form || "").trim();
+  const speciesName = name
+    .replace(/^메가\s*/i, "")
+    .replace(/^거다이맥스\s*/i, "")
+    .replace(/\s*(?:메가진화|메가|거다이맥스)$/u, "");
+  if (/mega|primal|메가|원시회귀/i.test(form)) return `메가${speciesName}`;
+  if (/gigantamax|gmax|거다이맥스/i.test(form)) return `거다이맥스 ${speciesName}`;
+  return name;
+}
+
 window.formNameKo = formNameKo;
 
 function defaultPokemonArtwork(p) {
@@ -529,7 +541,7 @@ function card(p) {
   const zygardeFormLabel = zygardeMatch
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
-  const displayName = zygardeMatch ? "지가르데" : p.korean_name;
+  const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
 
   const types = [p.type1,p.type2]
     .filter(Boolean)
@@ -813,9 +825,12 @@ $("publicMainMoveResults").addEventListener("click", event => {
     <h3>${esc(move.name)}를 배우는 포켓몬/폼 <small>${move.pokemon.length}개</small></h3>
     <div class="main-move-learner-grid">${move.pokemon.map(p => {
       const image = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
+      const displayName = pokemonDisplayName(p);
+      const displayCategory = learnsetFormCategoryLabel(p);
+      const showFormSuffix = !["메가", "거다이맥스"].includes(displayCategory);
       return `<button type="button" class="main-move-learner" data-pokemon-id="${p.id}">
         ${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : ""}
-        <span>No.${String(p.national_number).padStart(4, "0")}</span><strong>${esc(p.korean_name)}</strong><small>${esc(learnsetFormLabel(p.form_name || "기본폼"))}</small>
+        <span>No.${String(p.national_number).padStart(4, "0")}</span><strong>${esc(displayName)}</strong>${showFormSuffix ? `<small>${esc(learnsetFormLabel(p.form_name || "기본폼"))}</small>` : ""}
       </button>`;
     }).join("")}</div>`;
 });
@@ -2082,7 +2097,7 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
     [...matchingPokemon].sort((a, b) => Number(a.national_number) - Number(b.national_number) || pokemonFormOrder(a) - pokemonFormOrder(b) || learnsetFormLabel(a.form_name || "").localeCompare(learnsetFormLabel(b.form_name || ""), "ko")).map(pokemon => `
       <option value="${pokemon.id}" data-search="${esc(`${pokemon.english_name || ""} ${pokemon.slug || ""}`)}">
         No.${String(pokemon.national_number).padStart(4, "0")}
-        ${esc(pokemon.korean_name)} · ${esc(learnsetFormLabel(pokemon.form_name || "기본폼"))}
+        ${esc(pokemonDisplayName(pokemon))}${["메가", "거다이맥스"].includes(learnsetFormCategoryLabel(pokemon)) ? "" : ` · ${esc(learnsetFormLabel(pokemon.form_name || "기본폼"))}`}
       </option>
     `).join("");
   enhanceSearchableSelect("goLearnsetPokemon", "포켓몬 이름 또는 도감 번호 검색");
@@ -2189,8 +2204,9 @@ async function loadGoLearnsets() {
   picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` + [...learnsetGroups.entries()].map(([category, items]) =>
     `<optgroup label="${esc(category)}">${items.map(item => {
       const form = learnsetFormLabel(item.form_name || item.pokemon_form || "기본폼");
-      const displayPokemon = category === "기본폼" ? item.korean_name : `${category}${item.korean_name}`;
-      return `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""} ${displayPokemon}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(displayPokemon)} · ${esc(form)} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`;
+      const displayPokemon = pokemonDisplayName(item);
+      const formSuffix = ["메가", "거다이맥스"].includes(category) ? "" : ` · ${esc(form)}`;
+      return `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""} ${displayPokemon}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(displayPokemon)}${formSuffix} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`;
     }).join("")}</optgroup>`
   ).join("");
   enhanceSearchableSelect("goLearnsetListPicker", "포켓몬 또는 기술 검색");
