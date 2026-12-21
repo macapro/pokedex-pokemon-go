@@ -671,7 +671,7 @@ async function getStaticDetailData() {
       }
     };
     detailDataPromise = Promise.all([
-      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261220-typed-form-moves-2", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
+      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261221-vivillon-shared-moves", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
       load("extrasData", "/api/public/extras?v=1", "./data/details-extras.json?v=20261217-admin-detail", {pokemon_forms: [], pokemon_costumes: [], pokemon_transformations: [], pokemon_descriptions: []}, mergeExtrasData)
     ]).then(async ([go, extras]) => {
       const localStats = (await offlineGet("goStatsOverrides")) || [];
@@ -2203,8 +2203,11 @@ async function loadGoLearnsets() {
   const picker = $("goLearnsetListPicker");
   const previous = picker.value;
   const selectedPokemonId = Number($("goLearnsetPokemon").value || 0);
+  const selectedPokemon = adminItems.find(item => Number(item.id) === selectedPokemonId);
   const visibleLearnsets = selectedPokemonId
-    ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId)
+    ? Number(selectedPokemon?.national_number) === 666
+      ? adminGoLearnsets.filter(item => Number(item.national_number) === 666)
+      : adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId)
     : adminGoLearnsets;
   const learnsetGroups = new Map();
   for (const item of visibleLearnsets) {

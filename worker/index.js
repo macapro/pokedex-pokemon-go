@@ -61,6 +61,9 @@ function uniqueMoveNames(names) {
   }
   return [...unique.values()];
 }
+const VIVILLON_GO_MOVES = new Set([
+  "struggle bug", "gust", "bug buzz", "aerial ace", "energy ball", "hurricane"
+]);
 async function saveImportProgress(
   env,
   task,
@@ -1794,6 +1797,7 @@ const formName = Number(p.national_number) === 666
 
 for (const group of moveGroups) {
   for (const moveName of group.moves) {
+    if (Number(p.national_number) === 666 && !VIVILLON_GO_MOVES.has(String(moveName).trim().toLowerCase())) continue;
 
     // 패러독스 포켓몬의 잘못된 기본 기술 제외
     if (
