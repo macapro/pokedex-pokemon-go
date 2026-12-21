@@ -2703,7 +2703,14 @@ $("adminOpen").onclick = async () => {
     const me = await api("/api/admin/me");
     $("loginPanel").hidden = me.authenticated;
     $("adminPanel").hidden = !me.authenticated;
-    if (me.authenticated) { await loadAdmin(); void syncOfflineWrites(); }
+    if (me.authenticated) {
+      // 관리자 창을 열 때마다 공개 도감과 D1 관리자 목록을 새로 읽어
+      // 이전에 열어 둔 목록 캐시 때문에 신규 폼이 빠지는 일을 방지한다.
+      publishedPokemonIndexPromise = null;
+      adminDataLoaded = false;
+      await loadAdmin(true);
+      void syncOfflineWrites();
+    }
   } catch(e) { $("loginMessage").textContent = e.message; }
 };
 $("adminClose").onclick = () => dialog.close();
