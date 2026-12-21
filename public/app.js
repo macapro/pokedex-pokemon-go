@@ -885,6 +885,33 @@ $("calculateCpFromIv").addEventListener("click", async () => {
     results.innerHTML = `<h3>${esc(data.pokemon.korean_name)} · 레벨 ${level}${level === 51 ? " (베스트 버디)" : ""}</h3><article class="iv-cp-result"><strong>${percent}% IV</strong><span>공격 ${attack} · 방어 ${defense} · 체력 ${stamina}</span><b>CP ${value.cp} · 최대 HP ${value.hp}</b></article>`;
   } catch (error) { results.innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
 });
+let ivPhotoObjectUrl = "";
+$("ivPhotoInput").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const status = $("ivPhotoStatus");
+  if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
+  if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
+  if (ivPhotoObjectUrl) URL.revokeObjectURL(ivPhotoObjectUrl);
+  ivPhotoObjectUrl = URL.createObjectURL(file);
+  $("ivPhotoPreview").src = ivPhotoObjectUrl;
+  $("ivPhotoPreview").hidden = false;
+  status.textContent = "사진에서 CP와 HP 숫자를 읽는 중입니다…";
+  try {
+    if (!window.Tesseract?.createWorker) throw new Error("사진 인식 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
+    const worker = await Tesseract.createWorker("eng");
+    try {
+      const { data } = await worker.recognize(file);
+      const text = String(data.text || "").replace(/,/g, "");
+      const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i);
+      const hpMatch = text.match(/\bHP\b\s*[:：]?\s*(\d{1,4})/i) || text.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/);
+      if (cpMatch) $("ivCpInput").value = cpMatch[1];
+      if (hpMatch) $("ivHpInput").value = hpMatch[1];
+      const found = [cpMatch && `CP ${cpMatch[1]}`, hpMatch && `HP ${hpMatch[1]}`].filter(Boolean);
+      status.textContent = found.length ? `${found.join(" · ")}를 읽었습니다. 사진에서 찾은 값을 확인하고 필요하면 고쳐 주세요.${found.length < 2 ? " 나머지 값은 직접 입력해 주세요." : ""}` : "CP·HP 숫자를 찾지 못했습니다. 사진을 확인한 뒤 아래 칸에 직접 입력해 주세요.";
+    } finally { await worker.terminate(); }
+  } catch (error) { status.textContent = `사진 인식에 실패했습니다: ${error.message}`; }
+});
 $("publicMainMoveResults").addEventListener("click", event => {
   const button = event.target.closest("[data-main-move-index]");
   if (!button) return;

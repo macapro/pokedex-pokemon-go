@@ -291,6 +291,12 @@
 .iv-calculator-form input, .iv-calculator-form select { min-width: 0; width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; }
 .iv-wide { grid-column: 1 / -1; }
 .iv-calculator-results { margin-top: 16px; }
+.iv-photo-picker { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; padding: 13px; border: 1px dashed #efb4b0; border-radius: 10px; color: #69717d; font-size: 12px; font-weight: 800; }
+.iv-photo-picker input { width: 100%; font: inherit; font-size: 12px; }
+.iv-photo-picker small { color: var(--muted); font-weight: 500; }
+.iv-photo-status { min-height: 18px; margin-top: 8px; }
+.iv-photo-preview { display: block; width: min(100%, 260px); max-height: 300px; margin: 8px auto; object-fit: contain; border: 1px solid var(--line); border-radius: 10px; }
+.iv-photo-preview[hidden] { display: none; }
 .iv-calculator-results h3 { font-size: 15px; }
 .iv-result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .iv-result-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
