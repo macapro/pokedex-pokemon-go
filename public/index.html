@@ -81,13 +81,15 @@
   </dialog>
   <dialog id="ivCalculatorDialog" class="iv-calculator-dialog" aria-labelledby="ivCalculatorTitle">
     <div class="detail-header"><div><p class="eyebrow">POKÉMON GO IV</p><h2 id="ivCalculatorTitle">개체값 계산기</h2></div><button id="closeIvCalculator" class="icon-btn" type="button" aria-label="닫기">×</button></div>
-    <p class="muted">포켓몬과 레벨을 고른 뒤 현재 CP와 HP를 입력하면 가능한 개체값 조합을 보여줍니다.</p>
+    <p class="muted">CP·HP로 가능한 IV를 찾거나, IV를 직접 입력해 선택 레벨의 CP와 최대 HP를 계산할 수 있습니다.</p>
     <form id="ivCalculatorForm" class="iv-calculator-form">
       <label class="iv-wide">포켓몬<select id="ivPokemonSelect" required><option value="">포켓몬 선택</option></select></label>
       <label>레벨<select id="ivLevelSelect" required></select></label>
       <label>현재 CP<input id="ivCpInput" type="number" min="10" max="10000" inputmode="numeric" required placeholder="예: 1500"></label>
       <label>현재 HP<input id="ivHpInput" type="number" min="10" max="1000" inputmode="numeric" required placeholder="예: 120"></label>
-      <button class="primary iv-wide" type="submit">개체값 계산</button>
+      <button class="primary iv-wide" type="submit">CP·HP로 IV 찾기</button>
+      <div class="iv-entry-grid iv-wide"><label>공격 IV<input id="ivAttackInput" type="number" min="0" max="15" value="15" inputmode="numeric"></label><label>방어 IV<input id="ivDefenseInput" type="number" min="0" max="15" value="15" inputmode="numeric"></label><label>체력 IV<input id="ivStaminaInput" type="number" min="0" max="15" value="15" inputmode="numeric"></label></div>
+      <button id="calculateCpFromIv" class="outline iv-wide" type="button">입력 IV로 CP·최대 HP 계산</button>
     </form>
     <div id="ivCalculatorResults" class="iv-calculator-results" aria-live="polite"><p class="empty">포켓몬과 CP, HP를 입력해 주세요.</p></div>
   </dialog>

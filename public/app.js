@@ -866,6 +866,25 @@ $("ivCalculatorForm").addEventListener("submit", async event => {
     results.innerHTML = matches.length ? `<h3>가능한 조합 ${matches.length}개</h3><div class="iv-result-grid">${matches.map(row => `<article class="iv-result-card"><strong>${row.percent}%</strong><span>공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></article>`).join("")}</div>` : `<p class="empty">일치하는 조합이 없습니다. 포켓몬, 레벨, CP, HP를 확인해 주세요.</p>`;
   } catch (error) { results.innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
 });
+$("calculateCpFromIv").addEventListener("click", async () => {
+  const results = $("ivCalculatorResults");
+  const pokemonId = $("ivPokemonSelect").value;
+  const level = Number($("ivLevelSelect").value);
+  const attack = Number($("ivAttackInput").value);
+  const defense = Number($("ivDefenseInput").value);
+  const stamina = Number($("ivStaminaInput").value);
+  if (!pokemonId) { results.innerHTML = `<p class="empty">포켓몬을 먼저 선택해 주세요.</p>`; return; }
+  if (![attack, defense, stamina].every(value => Number.isInteger(value) && value >= 0 && value <= 15)) { results.innerHTML = `<p class="empty">각 IV는 0부터 15까지 입력해 주세요.</p>`; return; }
+  results.innerHTML = `<p class="muted">계산 중…</p>`;
+  try {
+    const data = await getStaticPokemonDetail(pokemonId);
+    const stats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(pokemonId)) || data.go_stats?.[0];
+    const value = goCpAtLevel(stats, level, attack, defense, stamina);
+    if (!value) throw new Error("이 포켓몬의 GO 능력치가 등록되지 않았습니다.");
+    const percent = ((attack + defense + stamina) / 45 * 100).toFixed(1);
+    results.innerHTML = `<h3>${esc(data.pokemon.korean_name)} · 레벨 ${level}${level === 51 ? " (베스트 버디)" : ""}</h3><article class="iv-cp-result"><strong>${percent}% IV</strong><span>공격 ${attack} · 방어 ${defense} · 체력 ${stamina}</span><b>CP ${value.cp} · 최대 HP ${value.hp}</b></article>`;
+  } catch (error) { results.innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
+});
 $("publicMainMoveResults").addEventListener("click", event => {
   const button = event.target.closest("[data-main-move-index]");
   if (!button) return;
@@ -1221,7 +1240,7 @@ async function openPokemonDetail(id) {
       ${stats?.attack && stats?.defense && stats?.stamina ? `
         <section class="detail-section level-cp-section">
           <h3>레벨별 100% CP · 최대 HP</h3>
-          <p class="muted">공격·방어·체력 IV가 모두 15일 때 기준입니다. 51레벨은 베스트 버디 부스트 적용 기준입니다.</p>
+          <p class="level-cp-basis"><strong>기준 IV 15 / 15 / 15 (100%)</strong><span>51레벨은 베스트 버디 부스트 적용 기준입니다.</span></p>
           <div class="level-cp-grid"><table><thead><tr><th>레벨</th><th>CP</th><th>최대 HP</th><th>레벨</th><th>CP</th><th>최대 HP</th></tr></thead><tbody>${Array.from({ length: 26 }, (_, row) => {
             const firstLevel = row + 1;
             const secondLevel = row + 27;

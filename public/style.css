@@ -283,6 +283,11 @@
 .iv-calculator-dialog { width: min(680px, calc(100% - 24px)); }
 .iv-calculator-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
 .iv-calculator-form label { display: flex; flex-direction: column; gap: 6px; color: #69717d; font-size: 12px; font-weight: 800; }
+.iv-entry-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.iv-cp-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.iv-cp-result strong { color: var(--red); }
+.iv-cp-result span { color: var(--muted); }
+.iv-cp-result b { margin-left: auto; }
 .iv-calculator-form input, .iv-calculator-form select { min-width: 0; width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; }
 .iv-wide { grid-column: 1 / -1; }
 .iv-calculator-results { margin-top: 16px; }
@@ -292,6 +297,9 @@
 .iv-result-card strong { color: var(--red); white-space: nowrap; }
 .iv-result-card span { color: var(--muted); text-align: right; }
 .level-cp-grid { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.level-cp-basis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; font-size: 12px; }
+.level-cp-basis strong { color: var(--red); }
+.level-cp-basis span { color: var(--muted); }
 .level-cp-grid table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 12px; text-align: center; }
 .level-cp-grid th, .level-cp-grid td { padding: 8px 6px; border-bottom: 1px solid var(--line); }
 .level-cp-grid thead th { background: var(--soft); color: #69717d; }
@@ -305,7 +313,7 @@
   .main-moves-dex { padding: 32px 17px 48px; }
   .main-moves-dialog { padding: 15px; }
   .main-moves-dialog .main-moves-dex { padding: 0; }
-  .iv-calculator-form, .iv-result-grid { grid-template-columns: 1fr; }
+  .iv-calculator-form, .iv-entry-grid, .iv-result-grid { grid-template-columns: 1fr; }
   .iv-calculator-dialog { padding: 16px; }
   .iv-result-card { align-items: flex-start; flex-direction: column; }
   .iv-result-card span { text-align: left; }
