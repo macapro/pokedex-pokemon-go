@@ -1910,12 +1910,9 @@ async function loadAdmin(force = false) {
   adminLoadPromise = (async () => {
     const data = await api("/api/admin/pokemon");
     adminItems = data.items;
-    let pickerItems = adminItems;
-    try {
-      const publishedItems = await getPublishedPokemonIndex();
-      const adminIds = new Set(adminItems.map(p => Number(p.id)));
-      pickerItems = [...adminItems, ...publishedItems.filter(p => [493, 773].includes(Number(p.national_number)) && adminIds.has(Number(p.id)) === false)];
-    } catch { /* The admin list remains available if the public index cannot load. */ }
+    // 수정 선택기는 D1 관리자 목록만 사용한다.
+    // 공개 캐시의 오래된 ID를 선택하면 수정 API에서 존재하지 않는 포켓몬으로 처리될 수 있다.
+    const pickerItems = adminItems;
     adminPokemonPickerItems = pickerItems;
     $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + pickerItems.map(p =>
       `<option value="${p.id}" data-search="${esc(`${p.english_name || ""} ${p.slug || ""}`)}">No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)} · ${esc(p.gender_form || p.form_name || "기본폼")}</option>`
