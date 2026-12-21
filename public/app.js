@@ -1924,16 +1924,34 @@ async function loadAdmin(force = false) {
           knownSlugs.add(slug);
           missingItems.push(item);
         }
-        for (let offset = 0; offset < missingItems.length; offset += 75) {
-          await api("/api/admin/pokemon/sync-public", {
-            method: "POST",
-            body: JSON.stringify({items: missingItems.slice(offset, offset + 75)})
-          });
+        let syncedCount = 0;
+        const syncErrors = [];
+        // Use the established admin-create endpoint per form. Do not send the
+        // public source ID: several form IDs exceed JavaScript's safe integer range.
+        for (const item of missingItems) {
+          const payload = {...item};
+          delete payload.id;
+          try {
+            await api("/api/admin/pokemon", {
+              method: "POST",
+              body: JSON.stringify(payload)
+            });
+            syncedCount++;
+          } catch (error) {
+            syncErrors.push(`${item.slug}: ${error.message}`);
+          }
         }
         if (missingItems.length) {
           data = await api("/api/admin/pokemon");
           adminItems = data.items || [];
-          $("adminMessage").textContent = `일반 도감에서 누락된 포켓몬 폼 ${missingItems.length}개를 관리자 목록에 동기화했습니다.`;
+          const remaining = missingItems.filter(item =>
+            !adminItems.some(saved => String(saved.slug || "").toLowerCase() === String(item.slug || "").toLowerCase())
+          );
+          if (remaining.length || syncErrors.length) {
+            $("adminMessage").textContent = `폼 동기화 일부 실패: ${syncedCount}개 저장, ${remaining.length}개 미등록. ${syncErrors.slice(0, 2).join(" / ")}`;
+          } else {
+            $("adminMessage").textContent = `일반 도감에서 누락된 포켓몬 폼 ${syncedCount}개를 관리자 목록에 동기화했습니다.`;
+          }
         }
       } catch (syncError) {
         $("adminMessage").textContent = `일반 도감 동기화 실패: ${syncError.message}`;
