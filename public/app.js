@@ -11,6 +11,14 @@ let detailDataPromise;
 let autoOpenedSharedPokemon = false;
 const mainMoveShardCache = new Map();
 let publicMainMoveDexPromise = null;
+const GO_LEVEL_CPM = [0,.094,.16639787,.21573247,.25572005,.29024988,.3210876,.34921268,.3752356,.39956728,.4225,.44310755,.4627984,.48168495,.49985844,.51739395,.5343543,.5507927,.5667545,.5822789,.5974,.6121573,.6265671,.64065295,.65443563,.667934,.6811649,.69414365,.7068842,.7193991,.7317,.7377695,.74378943,.74976104,.7556855,.76156384,.76739717,.7731865,.77893275,.784637,.7903,.79530001,.8003,.8053,.81029999,.81529999,.82029999,.82529999,.83029999,.83529999,.84029999,.84529999];
+function goCpAtLevel(stats, level, attackIV = 15, defenseIV = 15, staminaIV = 15) {
+  const cpm = GO_LEVEL_CPM[level];
+  if (!cpm || !stats?.attack || !stats?.defense || !stats?.stamina) return null;
+  const cp = Math.floor((Number(stats.attack) + attackIV) * Math.sqrt(Number(stats.defense) + defenseIV) * Math.sqrt(Number(stats.stamina) + staminaIV) * cpm * cpm / 10);
+  const hp = Math.floor((Number(stats.stamina) + staminaIV) * cpm);
+  return { cp: Math.max(10, cp), hp: Math.max(10, hp) };
+}
 let adminDataLoaded = false;
 let adminLoadPromise = null;
 
@@ -823,6 +831,41 @@ for (const id of ["openMainMovesSearch", "openMainMovesNav"]) {
   });
 }
 $("closeMainMoves").addEventListener("click", () => $("mainMovesDialog").close());
+$("closeIvCalculator").addEventListener("click", () => $("ivCalculatorDialog").close());
+$("openIvCalculator").addEventListener("click", async () => {
+  const modal = $("ivCalculatorDialog");
+  if (!modal.open) modal.showModal();
+  const select = $("ivPokemonSelect");
+  if (select.options.length > 1) return;
+  select.disabled = true;
+  try {
+    const items = await getPublishedPokemonIndex();
+    select.innerHTML = `<option value="">포켓몬 선택</option>${[...items].sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko")).map(p => `<option value="${esc(p.id)}">No.${String(p.national_number).padStart(4, "0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`).join("")}`;
+  } catch (error) {
+    $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`;
+  } finally { select.disabled = false; }
+});
+for (let level = 1; level <= 51; level++) $("ivLevelSelect").insertAdjacentHTML("beforeend", `<option value="${level}">${level}레벨${level === 51 ? " · 베스트 버디" : ""}</option>`);
+$("ivCalculatorForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const results = $("ivCalculatorResults");
+  const pokemonId = $("ivPokemonSelect").value;
+  const level = Number($("ivLevelSelect").value);
+  const targetCp = Number($("ivCpInput").value);
+  const targetHp = Number($("ivHpInput").value);
+  results.innerHTML = `<p class="muted">계산 중…</p>`;
+  try {
+    const data = await getStaticPokemonDetail(pokemonId);
+    const stats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(pokemonId)) || data.go_stats?.[0];
+    if (!stats?.attack || !stats?.defense || !stats?.stamina) throw new Error("이 포켓몬의 GO 능력치가 등록되지 않았습니다.");
+    const matches = [];
+    for (let attack = 0; attack <= 15; attack++) for (let defense = 0; defense <= 15; defense++) for (let stamina = 0; stamina <= 15; stamina++) {
+      const value = goCpAtLevel(stats, level, attack, defense, stamina);
+      if (value?.cp === targetCp && value.hp === targetHp) matches.push({ attack, defense, stamina, percent: ((attack + defense + stamina) / 45 * 100).toFixed(1) });
+    }
+    results.innerHTML = matches.length ? `<h3>가능한 조합 ${matches.length}개</h3><div class="iv-result-grid">${matches.map(row => `<article class="iv-result-card"><strong>${row.percent}%</strong><span>공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></article>`).join("")}</div>` : `<p class="empty">일치하는 조합이 없습니다. 포켓몬, 레벨, CP, HP를 확인해 주세요.</p>`;
+  } catch (error) { results.innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
+});
 $("publicMainMoveResults").addEventListener("click", event => {
   const button = event.target.closest("[data-main-move-index]");
   if (!button) return;
@@ -1172,6 +1215,20 @@ async function openPokemonDetail(id) {
             ${info("최대 HP", stats.max_hp)}
             ${info("파트너 거리", stats.buddy_distance)}
           </div>
+        </section>
+      ` : ""}
+
+      ${stats?.attack && stats?.defense && stats?.stamina ? `
+        <section class="detail-section level-cp-section">
+          <h3>레벨별 100% CP · 최대 HP</h3>
+          <p class="muted">공격·방어·체력 IV가 모두 15일 때 기준입니다. 51레벨은 베스트 버디 부스트 적용 기준입니다.</p>
+          <div class="level-cp-grid"><table><thead><tr><th>레벨</th><th>CP</th><th>최대 HP</th><th>레벨</th><th>CP</th><th>최대 HP</th></tr></thead><tbody>${Array.from({ length: 26 }, (_, row) => {
+            const firstLevel = row + 1;
+            const secondLevel = row + 27;
+            const first = goCpAtLevel(stats, firstLevel);
+            const second = secondLevel <= 51 ? goCpAtLevel(stats, secondLevel) : null;
+            return `<tr><th>${firstLevel}</th><td>${first?.cp ?? "-"}</td><td>${first?.hp ?? "-"}</td>${second ? `<th>${secondLevel}${secondLevel === 51 ? "*" : ""}</th><td>${second.cp}</td><td>${second.hp}</td>` : `<td colspan="3"></td>`}</tr>`;
+          }).join("")}</tbody></table></div>
         </section>
       ` : ""}
 

@@ -32,7 +32,7 @@
       <div class="hero-orb"><div class="pokeball"><i></i></div><span>GOTTA KNOW THEM ALL</span></div>
     </section>
     <section id="dex" class="dex-section">
-      <div class="section-heading"><div><p class="eyebrow">NATIONAL & FORMS</p><div class="dex-title-row"><h2>포켓몬 도감</h2><button type="button" class="main-move-shortcut" id="openMainMovesSearch">본가 기술 검색 <span aria-hidden="true">↗</span></button></div></div><div class="dex-status"><span id="count" class="count">불러오는 중…</span><span id="d1Status" class="connection-status is-checking" role="status" aria-live="polite" title="D1 연결 상태"><i class="status-dot" aria-hidden="true"></i><span>D1 확인 중</span></span></div></div>
+      <div class="section-heading"><div><p class="eyebrow">NATIONAL & FORMS</p><div class="dex-title-row"><h2>포켓몬 도감</h2><button type="button" class="main-move-shortcut" id="openMainMovesSearch">본가 기술 검색 <span aria-hidden="true">↗</span></button><button type="button" class="main-move-shortcut iv-calculator-shortcut" id="openIvCalculator">개체값 계산기 <span aria-hidden="true">↗</span></button></div></div><div class="dex-status"><span id="count" class="count">불러오는 중…</span><span id="d1Status" class="connection-status is-checking" role="status" aria-live="polite" title="D1 연결 상태"><i class="status-dot" aria-hidden="true"></i><span>D1 확인 중</span></span></div></div>
       <div class="filters"><label class="search"><span>⌕</span><input id="search" placeholder="이름 또는 도감 번호 검색"></label><details class="filter-disclosure" id="filterDisclosure"><summary><span>필터</span><span id="filterSummary">기본 포켓몬</span><span class="filter-chevron" aria-hidden="true">⌄</span></summary><div class="filter-controls"><select id="generationFilter" aria-label="세대별 분류">
   <option value="">세대별 분류</option>
   <option value="1">1세대</option>
@@ -78,6 +78,18 @@
       <div id="publicMainMoveResults" class="public-main-move-results"><div class="empty">기술 이름을 검색해 주세요.</div></div>
       <section id="publicMainMoveLearners" class="public-main-move-learners" aria-live="polite"></section>
     </section>
+  </dialog>
+  <dialog id="ivCalculatorDialog" class="iv-calculator-dialog" aria-labelledby="ivCalculatorTitle">
+    <div class="detail-header"><div><p class="eyebrow">POKÉMON GO IV</p><h2 id="ivCalculatorTitle">개체값 계산기</h2></div><button id="closeIvCalculator" class="icon-btn" type="button" aria-label="닫기">×</button></div>
+    <p class="muted">포켓몬과 레벨을 고른 뒤 현재 CP와 HP를 입력하면 가능한 개체값 조합을 보여줍니다.</p>
+    <form id="ivCalculatorForm" class="iv-calculator-form">
+      <label class="iv-wide">포켓몬<select id="ivPokemonSelect" required><option value="">포켓몬 선택</option></select></label>
+      <label>레벨<select id="ivLevelSelect" required></select></label>
+      <label>현재 CP<input id="ivCpInput" type="number" min="10" max="10000" inputmode="numeric" required placeholder="예: 1500"></label>
+      <label>현재 HP<input id="ivHpInput" type="number" min="10" max="1000" inputmode="numeric" required placeholder="예: 120"></label>
+      <button class="primary iv-wide" type="submit">개체값 계산</button>
+    </form>
+    <div id="ivCalculatorResults" class="iv-calculator-results" aria-live="polite"><p class="empty">포켓몬과 CP, HP를 입력해 주세요.</p></div>
   </dialog>
   <!-- 포켓몬 상세 정보 창 -->
   <dialog id="pokemonDetailDialog" class="pokemon-detail-dialog">

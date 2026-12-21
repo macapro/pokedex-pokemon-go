@@ -280,6 +280,22 @@
 .main-moves-dialog { width: min(1000px, calc(100% - 24px)); max-height: 92dvh; padding: 22px; }
 .main-moves-dialog .main-moves-dex { max-width: none; margin: 0; padding: 0; border: 0; }
 .main-moves-dialog .detail-header { margin-bottom: 14px; }
+.iv-calculator-dialog { width: min(680px, calc(100% - 24px)); }
+.iv-calculator-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.iv-calculator-form label { display: flex; flex-direction: column; gap: 6px; color: #69717d; font-size: 12px; font-weight: 800; }
+.iv-calculator-form input, .iv-calculator-form select { min-width: 0; width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; }
+.iv-wide { grid-column: 1 / -1; }
+.iv-calculator-results { margin-top: 16px; }
+.iv-calculator-results h3 { font-size: 15px; }
+.iv-result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.iv-result-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
+.iv-result-card strong { color: var(--red); white-space: nowrap; }
+.iv-result-card span { color: var(--muted); text-align: right; }
+.level-cp-grid { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.level-cp-grid table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 12px; text-align: center; }
+.level-cp-grid th, .level-cp-grid td { padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.level-cp-grid thead th { background: var(--soft); color: #69717d; }
+.level-cp-grid tbody tr:last-child th, .level-cp-grid tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 900px) { .main-move-learner-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   nav a[href="#mainMovesDialog"] { display: inline; font-size: 11px; }
@@ -289,6 +305,10 @@
   .main-moves-dex { padding: 32px 17px 48px; }
   .main-moves-dialog { padding: 15px; }
   .main-moves-dialog .main-moves-dex { padding: 0; }
+  .iv-calculator-form, .iv-result-grid { grid-template-columns: 1fr; }
+  .iv-calculator-dialog { padding: 16px; }
+  .iv-result-card { align-items: flex-start; flex-direction: column; }
+  .iv-result-card span { text-align: left; }
   .dex-title-row { gap: 8px; }
   .main-move-shortcut { min-height: 34px; padding: 0 9px; font-size: 11px; }
   .main-move-search { max-width: none; }
