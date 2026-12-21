@@ -2820,9 +2820,11 @@ $("pokemonForm").onsubmit = async e => {
       const statsResult = await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
       queued ||= Boolean(statsResult.queued);
       await saveOfflineGoStats(stats);
+      adminGoStats = adminGoStats.filter(item => Number(item.pokemon_id) !== pokemonId).concat(stats);
     }
     $("adminMessage").textContent = queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "저장했습니다.";
-    clearForm();
+    // 저장 직후 입력 폼을 초기화하지 않고 방금 저장한 포켓몬과 능력치를 유지한다.
+    fillForm(savedPokemon);
     if (!queued && navigator.onLine) await loadAdmin(true);
     invalidatePublicData();
   } catch(err) { $("adminMessage").textContent=err.message; }
