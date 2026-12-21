@@ -1366,6 +1366,8 @@ async function loadPublic() {
       return true;
     }).sort((a, b) =>
       Number(a.national_number) - Number(b.national_number) ||
+      (Number(a.national_number) === 718 ? ({ "50%": 0, "10%": 1, "퍼펙트": 2, "퍼펙트폼": 2, "메가진화": 3 }[a.form_name] ?? 99) : Number(b.is_base_form || 0)) -
+        (Number(b.national_number) === 718 ? ({ "50%": 0, "10%": 1, "퍼펙트": 2, "퍼펙트폼": 2, "메가진화": 3 }[b.form_name] ?? 99) : Number(a.is_base_form || 0)) ||
       Number(b.is_base_form || 0) - Number(a.is_base_form || 0) ||
       (Number(a.national_number) === 555 ? ({ "기본폼": 0, "달마모드": 1, "가라르": 2, "가라르달마모드": 3 }[a.form_name] ?? 99) : 0) -
         (Number(b.national_number) === 555 ? ({ "기본폼": 0, "달마모드": 1, "가라르": 2, "가라르달마모드": 3 }[b.form_name] ?? 99) : 0) ||
