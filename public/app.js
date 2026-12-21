@@ -2058,12 +2058,17 @@ function pokemonFormOrder(pokemon) {
   return ({ "기본폼": 0, "달마모드": 1, "가라르": 2, "가라르 기본폼": 2, "가라르달마모드": 3, "가라르 달마모드": 3 }[label] ?? 99);
 }
 
-function loadGoLearnsetPokemonOptions() {
-  const selected = $("goLearnsetPokemon").value;
-
+function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value) {
+  const selectedForm = $("goLearnsetForm").value || "기본폼";
+  const matchingPokemon = adminItems.filter(pokemon => {
+    const form = String(pokemon.form_name || pokemon.pokemon_form || "기본폼").trim() || "기본폼";
+    return selectedForm === "기본폼"
+      ? Number(pokemon.is_base_form) === 1 || form === "기본폼"
+      : form === selectedForm;
+  });
   $("goLearnsetPokemon").innerHTML =
     `<option value="">포켓몬 선택</option>` +
-    [...adminItems].sort((a, b) => Number(a.national_number) - Number(b.national_number) || pokemonFormOrder(a) - pokemonFormOrder(b) || learnsetFormLabel(a.form_name || "").localeCompare(learnsetFormLabel(b.form_name || ""), "ko")).map(pokemon => `
+    [...matchingPokemon].sort((a, b) => Number(a.national_number) - Number(b.national_number) || pokemonFormOrder(a) - pokemonFormOrder(b) || learnsetFormLabel(a.form_name || "").localeCompare(learnsetFormLabel(b.form_name || ""), "ko")).map(pokemon => `
       <option value="${pokemon.id}" data-search="${esc(`${pokemon.english_name || ""} ${pokemon.slug || ""}`)}">
         No.${String(pokemon.national_number).padStart(4, "0")}
         ${esc(pokemon.korean_name)} · ${esc(learnsetFormLabel(pokemon.form_name || "기본폼"))}
@@ -2071,23 +2076,18 @@ function loadGoLearnsetPokemonOptions() {
     `).join("");
   enhanceSearchableSelect("goLearnsetPokemon", "포켓몬 이름 또는 도감 번호 검색");
 
-  if (adminItems.some(p => String(p.id) === selected)) {
-    $("goLearnsetPokemon").value = selected;
+  if (matchingPokemon.some(p => String(p.id) === String(selectedId))) {
+    $("goLearnsetPokemon").value = String(selectedId);
   }
-  loadGoLearnsetFormOptions();
 }
 
 function loadGoLearnsetFormOptions(selectedForm) {
-  const pokemonId = $("goLearnsetPokemon").value;
-  const selectedPokemon = adminItems.find(pokemon => String(pokemon.id) === pokemonId);
-  const speciesForms = selectedPokemon
-    ? adminItems.filter(pokemon => String(pokemon.national_number) === String(selectedPokemon.national_number))
-    : [];
   const formEntries = new Map([["기본폼", {form_name: "기본폼", is_base_form: 1, form_categories: []}]]);
-  for (const pokemon of speciesForms) {
+  for (const pokemon of adminItems) {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "").trim();
     if (form && !formEntries.has(form)) formEntries.set(form, pokemon);
   }
+  const selectedPokemon = adminItems.find(pokemon => String(pokemon.id) === $("goLearnsetPokemon").value);
   const currentForm = selectedForm ?? (
     selectedPokemon && /메가|원시|다이맥스|거다이맥스/.test(String(selectedPokemon.form_name || ""))
       ? selectedPokemon.form_name
@@ -2112,7 +2112,8 @@ function loadGoLearnsetFormOptions(selectedForm) {
   $("goLearnsetForm").innerHTML = [...groupedForms.entries()].map(([category, forms]) =>
     `<optgroup label="${esc(category)}">${forms.map(form => `<option value="${esc(form)}">${esc(learnsetFormLabel(form))}</option>`).join("")}</optgroup>`
   ).join("");
-  $("goLearnsetForm").value = currentForm || "기본폼";
+  $("goLearnsetForm").value = formEntries.has(currentForm) ? currentForm : "기본폼";
+  loadGoLearnsetPokemonOptions($("goLearnsetPokemon").value);
 }
 
 function loadGoLearnsetMoveOptions() {
@@ -2243,14 +2244,16 @@ $("goLearnsetDelete").addEventListener("click", async () => {
 $("goLearnsetPokemon").addEventListener(
   "change",
   () => {
-    loadGoLearnsetFormOptions("기본폼");
     loadGoLearnsets();
   }
 );
 
 $("goLearnsetForm").addEventListener(
   "change",
-  loadGoLearnsets
+  () => {
+    loadGoLearnsetPokemonOptions("");
+    loadGoLearnsets();
+  }
 );
 
 $("goLearnsetSlot").addEventListener(
