@@ -2047,7 +2047,7 @@ function learnsetFormCategoryLabel(pokemon) {
   if (formName.startsWith("메가진화") || ["원시회귀", "메가진화"].includes(translatedFormName) || categories.includes("mega")) return "메가";
   const regionalCategory = { "리전폼(알로라)": "alola", "리전폼(가라르)": "galar", "리전폼(히스이)": "hisui", "리전폼(팔데아)": "paldea" }[formName];
   if (regionalCategory) return learnsetFormCategoryLabels[regionalCategory];
-  const categoryPriority = ["terastal", "dynamax", "gigantamax", "paradox_past", "paradox_future", "ultra_beast", "alola", "galar", "hisui", "paldea", "gender_forms", "costume", "other_forms"];
+  const categoryPriority = ["terastal", "gigantamax", "dynamax", "paradox_past", "paradox_future", "ultra_beast", "alola", "galar", "hisui", "paldea", "gender_forms", "costume", "other_forms"];
   const category = categoryPriority.find(item => categories.includes(item));
   return learnsetFormCategoryLabels[category] || "기타 폼";
 }
@@ -2145,7 +2145,13 @@ async function loadGoLearnsets() {
   loadGoLearnsetMoveOptions();
   const data = await api("/api/admin/go-learnsets");
 
-  adminGoLearnsets = (data.items || []).sort((a, b) =>
+  const uniqueLearnsets = new Map();
+  for (const item of data.items || []) {
+    const key = `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}`;
+    const existing = uniqueLearnsets.get(key);
+    if (!existing || Number(item.is_legacy) > Number(existing.is_legacy)) uniqueLearnsets.set(key, item);
+  }
+  adminGoLearnsets = [...uniqueLearnsets.values()].sort((a, b) =>
     Number(a.national_number) - Number(b.national_number) ||
     pokemonFormOrder(a) - pokemonFormOrder(b) ||
     learnsetFormLabel(a.form_name || a.pokemon_form || "").localeCompare(learnsetFormLabel(b.form_name || b.pokemon_form || ""), "ko") ||
@@ -2162,7 +2168,11 @@ async function loadGoLearnsets() {
     learnsetGroups.get(category).push(item);
   }
   picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` + [...learnsetGroups.entries()].map(([category, items]) =>
-    `<optgroup label="${esc(category)}">${items.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(item.korean_name)} · ${esc(learnsetFormLabel(item.form_name || item.pokemon_form || "기본폼"))} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`).join("")}</optgroup>`
+    `<optgroup label="${esc(category)}">${items.map(item => {
+      const form = learnsetFormLabel(item.form_name || item.pokemon_form || "기본폼");
+      const displayPokemon = category === "기본폼" ? item.korean_name : `${category}${item.korean_name}`;
+      return `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""} ${displayPokemon}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(displayPokemon)} · ${esc(form)} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`;
+    }).join("")}</optgroup>`
   ).join("");
   enhanceSearchableSelect("goLearnsetListPicker", "포켓몬 또는 기술 검색");
   if (adminGoLearnsets.some(item => String(item.id) === previous)) picker.value = previous;
