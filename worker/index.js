@@ -214,7 +214,7 @@ function validPokemon(body) {
   const genderForm = cleanString(body.gender_form, 10);
   const allowedFormCategories = new Set([
     "other_forms", "costume", "mega", "terastal", "dynamax", "gigantamax",
-    "gender_forms", "paradox_past", "paradox_future", "ultra_beast",
+    "gender_forms", "other_forms", "paradox_past", "paradox_future", "ultra_beast",
     "alola", "galar", "hisui", "paldea"
   ]);
   const formCategories = Array.isArray(body.form_categories)
