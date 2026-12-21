@@ -54,9 +54,11 @@ jobs:
 
           path = Path("public/index.html")
           content = path.read_text()
-          start = content.index("./app.js?v=")
-          end = content.index('"', start)
-          path.write_text(content[:start] + "./app.js?v=" + os.environ["GITHUB_SHA"] + content[end:])
+          for asset in ("app.js", "style.css"):
+              start = content.index(f"./{asset}?v=")
+              end = content.index('"', start)
+              content = content[:start] + f"./{asset}?v={os.environ['GITHUB_SHA']}" + content[end:]
+          path.write_text(content)
           PY
 
       - name: Deploy Pages site
