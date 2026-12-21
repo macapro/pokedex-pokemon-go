@@ -3181,19 +3181,24 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
         }
         const edit = path.match(/^\/api\/admin\/pokemon\/(\d+)$/);
         if (edit && request.method === "PUT") {
+          const pokemonId = Number(edit[1]);
           const p = validPokemon(await request.json());
+          if (!Number.isInteger(pokemonId) || pokemonId <= 0) return json({ error: "포켓몬 ID가 올바르지 않습니다." }, 400, cors);
           if (!p) return json({ error: "입력값을 확인해 주세요." }, 400, cors);
+          const existing = await env.DB.prepare("SELECT id FROM pokemon WHERE id=?").bind(pokemonId).first();
+          if (!existing) return json({ error: "수정할 포켓몬을 찾을 수 없습니다. 목록을 새로고침해 주세요." }, 404, cors);
           await env.DB.prepare(`
             UPDATE pokemon SET national_number=?,slug=?,korean_name=?,english_name=?,form_name=?,is_base_form=?,gender_form=?,generation=?,region=?,image_url=?,shiny_image_url=?,type1=?,type2=?,description=?,is_published=?,sort_order=?,rarity_category=?,trade_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?
-          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.is_base_form,p.gender_form,p.generation,p.region,p.image_url,p.shiny_image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정",Number(edit[1])).run();
-          await env.DB.prepare("DELETE FROM pokemon_form_categories WHERE pokemon_id=?").bind(Number(edit[1])).run();
+          `).bind(p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.is_base_form,p.gender_form,p.generation,p.region,p.image_url,p.shiny_image_url,p.type1,p.type2,p.description,p.is_published,p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정",pokemonId).run();
+          await env.DB.prepare("DELETE FROM pokemon_form_categories WHERE pokemon_id=?").bind(pokemonId).run();
           if (p.form_categories.length) {
             await env.DB.batch(p.form_categories.map(category => env.DB.prepare(`
               INSERT OR IGNORE INTO pokemon_form_categories (pokemon_id, category)
               VALUES (?, ?)
-            `).bind(Number(edit[1]), category)));
+            `).bind(pokemonId, category)));
           }
-          return json({ ok: true }, 200, cors);
+          const updated = await env.DB.prepare("SELECT * FROM pokemon WHERE id=?").bind(pokemonId).first();
+          return json({ ok: true, id: pokemonId, item: updated }, 200, cors);
         }
         if (edit && request.method === "DELETE") {
           await env.DB.prepare("DELETE FROM pokemon WHERE id=?").bind(Number(edit[1])).run();
