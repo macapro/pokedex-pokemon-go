@@ -2781,8 +2781,10 @@ document.querySelectorAll("[data-form-category]").forEach(button => {
     }
   });
 });
+let savingPokemonForm = false;
 $("pokemonForm").onsubmit = async e => {
   e.preventDefault();
+  if (savingPokemonForm) return;
   const p = {
     national_number:$("number").value, korean_name:$("koreanName").value,
     english_name:$("englishName").value, slug:$("slug").value,
@@ -2801,15 +2803,35 @@ $("pokemonForm").onsubmit = async e => {
     $("adminMessage").textContent = "능력치 값을 확인해 주세요.";
     return;
   }
+
+  const form = $("pokemonForm");
+  const saveButton = form.querySelector('button[type="submit"]');
+  const originalButtonText = saveButton?.textContent || "포켓몬 저장";
+  savingPokemonForm = true;
+  if (saveButton) {
+    saveButton.disabled = true;
+    saveButton.textContent = "저장 중…";
+    saveButton.setAttribute("aria-busy", "true");
+  }
+  $("adminMessage").textContent = "포켓몬 정보와 GO 능력치를 저장하고 있습니다.";
+  let savedPokemon = null;
+  let pokemonSaved = false;
   try {
     const id = $("editId").value.trim();
     const result = await api(id ? `/api/admin/pokemon/${id}` : "/api/admin/pokemon", {method:id?"PUT":"POST",body:JSON.stringify(p)});
     const pokemonId = Number(id || result.id);
-    if (!Number.isInteger(pokemonId) || pokemonId <= 0) throw new Error("저장된 포켓몬 ID를 확인할 수 없습니다.");
+    // 오프라인 신규 등록은 음수 임시 ID를 사용하므로 queued 응답일 때 허용한다.
+    if (!Number.isInteger(pokemonId) || pokemonId === 0 || (pokemonId < 0 && !result.queued)) {
+      throw new Error("저장된 포켓몬 ID를 확인할 수 없습니다.");
+    }
     let queued = Boolean(result.queued);
-    const savedPokemon = {...p, id: pokemonId};
+    savedPokemon = {...p, id: pokemonId};
+    pokemonSaved = true;
+    // 기본 정보 저장 직후 ID를 고정해 능력치 저장 실패 후 재시도해도 새 항목이 중복 생성되지 않게 한다.
+    $("editId").value = String(pokemonId);
     await saveOfflinePokemon(savedPokemon);
     adminItems = adminItems.filter(item => Number(item.id) !== pokemonId).concat(savedPokemon);
+
     const optionalNumber = fieldId => $(fieldId).value.trim() === "" ? null : Number($(fieldId).value);
     const stats = {
       pokemon_id: pokemonId,
@@ -2826,14 +2848,39 @@ $("pokemonForm").onsubmit = async e => {
       const statsResult = await api("/api/admin/go-stats", {method:"POST",body:JSON.stringify(stats)});
       queued ||= Boolean(statsResult.queued);
       await saveOfflineGoStats(stats);
+      if (!statsResult.queued) {
+        const check = await api("/api/admin/go-stats");
+        const savedStats = (check.items || []).find(item => Number(item.pokemon_id) === pokemonId);
+        const fields = ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"];
+        if (!savedStats || fields.some(field => {
+          const actual = savedStats[field] == null ? null : Number(savedStats[field]);
+          return actual !== stats[field];
+        })) throw new Error("GO 능력치 저장 확인에 실패했습니다. 능력치는 다시 저장해 주세요.");
+      }
       adminGoStats = adminGoStats.filter(item => Number(item.pokemon_id) !== pokemonId).concat(stats);
     }
-    $("adminMessage").textContent = queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "저장했습니다.";
-    // 저장 직후 입력 폼을 초기화하지 않고 방금 저장한 포켓몬과 능력치를 유지한다.
+
+    $("adminMessage").textContent = queued ? "오프라인에 저장했습니다. 연결되면 서버에 동기화됩니다." : "포켓몬 정보와 GO 능력치를 저장하고 서버 데이터까지 확인했습니다.";
     fillForm(savedPokemon);
     if (!queued && navigator.onLine) await loadAdmin(true);
     invalidatePublicData();
-  } catch(err) { $("adminMessage").textContent=err.message; }
+  } catch(err) {
+    $("adminMessage").textContent = pokemonSaved
+      ? `포켓몬 기본 정보는 저장됐지만 후속 저장이 완료되지 않았습니다: ${err.message} 포켓몬을 다시 선택하지 말고 현재 항목에서 저장을 다시 눌러 주세요.`
+      : err.message;
+    if (savedPokemon) {
+      $("editId").value = String(savedPokemon.id);
+      $("pokemonEditPicker").value = String(savedPokemon.id);
+      $("adminListPicker").value = String(savedPokemon.id);
+    }
+  } finally {
+    savingPokemonForm = false;
+    if (saveButton) {
+      saveButton.disabled = false;
+      saveButton.textContent = originalButtonText;
+      saveButton.removeAttribute("aria-busy");
+    }
+  }
 };
 loadPublic();
 void refreshAccount();
