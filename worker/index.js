@@ -2246,6 +2246,10 @@ charged_moves: imported.filter(
           if (!Number.isInteger(pokemonId) || pokemonId < 1) {
             return json({ error: "포켓몬 ID가 올바르지 않습니다." }, 400, cors);
           }
+          const existingPokemon = await env.DB.prepare("SELECT id FROM pokemon WHERE id=?").bind(pokemonId).first();
+          if (!existingPokemon) {
+            return json({ error: "선택한 포켓몬이 관리자 도감에 없습니다. 관리자 목록에서 다시 선택해 주세요." }, 404, cors);
+          }
 
           const values = [
             pokemonId,
