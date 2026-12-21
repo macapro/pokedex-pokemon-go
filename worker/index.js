@@ -1764,8 +1764,9 @@ const convertedForm = sourceForm
   ? formNameKo(sourceForm)
   : "";
 
-const formName =
-  /메가|원시|다이맥스|거다이맥스/.test(String(p.form_name || ""))
+const formName = Number(p.national_number) === 666
+  ? "기본폼"
+  : /메가|원시|다이맥스|거다이맥스/.test(String(p.form_name || ""))
     ? p.form_name
     : p.form_name !== "기본폼" &&
   (!sourceForm || convertedForm === "기본폼")
