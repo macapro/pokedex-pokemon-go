@@ -2202,15 +2202,19 @@ async function loadGoLearnsets() {
   );
   const picker = $("goLearnsetListPicker");
   const previous = picker.value;
+  const selectedPokemonId = Number($("goLearnsetPokemon").value || 0);
+  const visibleLearnsets = selectedPokemonId
+    ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId)
+    : adminGoLearnsets;
   const learnsetGroups = new Map();
-  for (const item of adminGoLearnsets) {
+  for (const item of visibleLearnsets) {
     const pokemon = adminItems.find(row => Number(row.id) === Number(item.pokemon_id));
     const formPokemon = pokemon;
     const category = learnsetFormCategoryLabel(formPokemon);
     if (!learnsetGroups.has(category)) learnsetGroups.set(category, []);
     learnsetGroups.get(category).push(item);
   }
-  picker.innerHTML = `<option value="">습득 기술을 선택하세요</option>` + [...learnsetGroups.entries()].map(([category, items]) =>
+  picker.innerHTML = `<option value="">${selectedPokemonId ? (visibleLearnsets.length ? "습득 기술을 선택하세요" : "선택한 포켓몬의 등록 습득 기술 없음") : "습득 기술을 선택하세요"}</option>` + [...learnsetGroups.entries()].map(([category, items]) =>
     `<optgroup label="${esc(category)}">${items.map(item => {
       const pokemon = adminItems.find(row => Number(row.id) === Number(item.pokemon_id));
       const pokemonForm = String(pokemon?.form_name || "기본폼");
@@ -2225,7 +2229,7 @@ async function loadGoLearnsets() {
     }).join("")}</optgroup>`
   ).join("");
   enhanceSearchableSelect("goLearnsetListPicker", "포켓몬 또는 기술 검색");
-  if (adminGoLearnsets.some(item => String(item.id) === previous)) picker.value = previous;
+  if (visibleLearnsets.some(item => String(item.id) === previous)) picker.value = previous;
   $("goLearnsetDelete").disabled = !picker.value;
 }
 
