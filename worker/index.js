@@ -3109,6 +3109,71 @@ if (existingForm) {
         }
 
         
+        if (path === "/api/admin/pokemon/sync-public" && request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const items = Array.isArray(body.items) ? body.items : [];
+          if (!items.length || items.length > 100) {
+            return json({ error: "동기화 항목은 1개 이상 100개 이하로 보내 주세요." }, 400, cors);
+          }
+
+          const existingResult = await env.DB.prepare("SELECT id, slug FROM pokemon").all();
+          const existingBySlug = new Map((existingResult.results || []).map(row => [String(row.slug), Number(row.id)]));
+          const existingById = new Map((existingResult.results || []).map(row => [Number(row.id), String(row.slug)]));
+          const insertStatements = [];
+          let skipped = 0;
+
+          for (const raw of items) {
+            const p = validPokemon(raw);
+            if (!p || !p.is_published) { skipped++; continue; }
+            if (existingBySlug.has(p.slug)) continue;
+
+            const requestedId = Number(raw.id);
+            const useRequestedId = Number.isSafeInteger(requestedId) && requestedId > 0 && !existingById.has(requestedId);
+            const columns = useRequestedId
+              ? "id,national_number,slug,korean_name,english_name,form_name,is_base_form,gender_form,generation,region,image_url,shiny_image_url,type1,type2,description,is_published,sort_order,rarity_category,trade_status,updated_at"
+              : "national_number,slug,korean_name,english_name,form_name,is_base_form,gender_form,generation,region,image_url,shiny_image_url,type1,type2,description,is_published,sort_order,rarity_category,trade_status,updated_at";
+            const placeholders = useRequestedId
+              ? "?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP"
+              : "?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP";
+            const values = [
+              ...(useRequestedId ? [requestedId] : []),
+              p.national_number,p.slug,p.korean_name,p.english_name,p.form_name,p.is_base_form,p.gender_form,
+              p.generation,p.region,p.image_url,p.shiny_image_url,p.type1,p.type2,p.description,p.is_published,
+              p.sort_order,p.rarity_category||"일반",p.trade_status||"미설정"
+            ];
+            insertStatements.push(env.DB.prepare(
+              `INSERT OR IGNORE INTO pokemon (${columns}) VALUES (${placeholders})`
+            ).bind(...values));
+            existingBySlug.set(p.slug, useRequestedId ? requestedId : -1);
+            if (useRequestedId) existingById.set(requestedId, p.slug);
+          }
+
+          let inserted = 0;
+          for (let offset = 0; offset < insertStatements.length; offset += 50) {
+            const results = await env.DB.batch(insertStatements.slice(offset, offset + 50));
+            inserted += results.reduce((sum, result) => sum + (result.meta?.changes || 0), 0);
+          }
+
+          const allRows = await env.DB.prepare("SELECT id, slug FROM pokemon").all();
+          const idBySlug = new Map((allRows.results || []).map(row => [String(row.slug), Number(row.id)]));
+          const categoryStatements = [];
+          for (const raw of items) {
+            const p = validPokemon(raw);
+            if (!p || !p.form_categories.length) continue;
+            const pokemonId = idBySlug.get(p.slug);
+            if (!pokemonId) continue;
+            for (const category of p.form_categories) {
+              categoryStatements.push(env.DB.prepare(
+                "INSERT OR IGNORE INTO pokemon_form_categories (pokemon_id, category) VALUES (?, ?)"
+              ).bind(pokemonId, category));
+            }
+          }
+          for (let offset = 0; offset < categoryStatements.length; offset += 50) {
+            await env.DB.batch(categoryStatements.slice(offset, offset + 50));
+          }
+
+          return json({ ok: true, received: items.length, inserted, already_exists: items.length - inserted - skipped, skipped }, 200, cors);
+        }
         if (path === "/api/admin/pokemon" && request.method === "GET") {
           const [pokemonResult, categoryResult] = await Promise.all([
             env.DB.prepare("SELECT * FROM pokemon ORDER BY national_number, sort_order, id").all(),
