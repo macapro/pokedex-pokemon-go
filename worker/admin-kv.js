@@ -12,6 +12,31 @@ const COLLECTIONS = {
 const MAIN_SHARDS = 24;
 const pad = value => String(value).padStart(2, "0");
 const nextId = rows => Math.max(Date.now() * 1000 + Math.floor(Math.random() * 1000), rows.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1);
+function shouldImportGoLearnsetForm(pokemon, sourceForm) {
+  const source = String(sourceForm || "").trim().toLowerCase();
+  const defaultSource = !source || ["normal", "standard", "기본폼"].includes(source);
+  const isMegaSource = /mega|primal|메가|원시/.test(source);
+  const isGigantamaxSource = /gigantamax|거다이맥스/.test(source);
+  const isDynamaxSource = /dynamax|다이맥스/.test(source) && !isGigantamaxSource;
+  const pokemonForm = String(pokemon.form_name || "기본폼");
+  const isMegaPokemon = /메가|원시/.test(pokemonForm);
+  const isGigantamaxPokemon = /거다이맥스/.test(pokemonForm);
+  const isDynamaxPokemon = /다이맥스/.test(pokemonForm) && !isGigantamaxPokemon;
+  if (defaultSource) return pokemonForm === "기본폼" || Number(pokemon.national_number) === 666;
+  if (isMegaSource) return isMegaPokemon;
+  if (isGigantamaxSource) return isGigantamaxPokemon;
+  if (isDynamaxSource) return isDynamaxPokemon;
+  if (isMegaPokemon || isGigantamaxPokemon || isDynamaxPokemon) return false;
+  return true;
+}
+function uniqueMoveNames(names) {
+  const unique = new Map();
+  for (const name of names) {
+    const key = String(name || "").trim().toLowerCase();
+    if (key && !unique.has(key)) unique.set(key, String(name).trim());
+  }
+  return [...unique.values()];
+}
 const lastKvWrite = new Map();
 async function read(env, key) {
   const value = await env.POKEDEX_ADMIN.get(key);
@@ -89,12 +114,13 @@ async function handleKvImport(request, env, url, path, cors, json, cleanString, 
     return respond({ ok:true, generation, pokemon_count:selected.length, available_moves:moveIds.size, learnsets_found:learnsets.length, learnsets:inserted, missing_moves:[...missing], failed, next_offset:nextOffset, total_pokemon:pokemon.length, completed:nextOffset>=pokemon.length });
   }
   if (path === "/api/admin/import/go-learnsets" && request.method === "POST") {
-    const body = await request.json().catch(()=>({})); const task="go-learnsets"; const progress=await read(env,"admin:import-progress"); const offset=Number(progress[task]?.next_offset??body.offset??0); const limit=Number(body.limit??2);
+    const body = await request.json().catch(()=>({})); const task="go-learnsets"; const progress=await read(env,"admin:import-progress"); const offset=Number(body.reset_existing ? 0 : progress[task]?.next_offset??body.offset??0); const limit=Number(body.limit??2);
     if (!Number.isInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>2) return respond({error:"offset 또는 limit 값이 올바르지 않습니다."},400);
     const [sourceData,pokemon,moves,learnsets]=await Promise.all([fetchPogoLearnsetSource(),read(env,"admin:pokemon"),read(env,COLLECTIONS["go-moves"]),read(env,COLLECTIONS["go-learnsets"])]);
     pokemon.sort((a,b)=>Number(a.national_number)-Number(b.national_number)||Number(a.id)-Number(b.id)); const moveMap=new Map(moves.map(m=>[String(m.name_en).trim().toLowerCase(),m.id])); const selected=pokemon.slice(offset,offset+limit); const missing=new Set(); const skipped=[]; let linked=0; let changes=0;
-    for(const p of selected){const sources=sourceData.filter(item=>Number(item.pokemon_id)===Number(p.national_number)); if(!sources.length){skipped.push({pokemon:p.english_name,error:"PoGoAPI 데이터를 찾지 못했습니다."});continue;} for(const source of sources){const sourceForm=String(source.form||"").trim();const converted=sourceForm?formNameKo(sourceForm):"";const formName=p.form_name!=="기본폼"&&(!sourceForm||converted==="기본폼")?p.form_name:(converted||p.form_name||"기본폼");const groups=[{slot:"노말기술",moves:[...(source.fast_moves||[]),...(source.elite_fast_moves||[])],elite:source.elite_fast_moves||[]},{slot:"스페셜기술",moves:[...(source.charged_moves||[]),...(source.elite_charged_moves||[])],elite:source.elite_charged_moves||[]}]; for(const group of groups)for(const name of group.moves){if(p.form_name.startsWith("패러독스")&&!['코라이돈','미라이돈'].includes(p.korean_name)&&['splash','struggle'].includes(String(name).trim().toLowerCase()))continue;const moveId=moveMap.get(String(name).trim().toLowerCase());if(!moveId){missing.add(name);continue;}const isLegacy=group.elite.some(item=>String(item).trim().toLowerCase()===String(name).trim().toLowerCase())?1:0;const existing=learnsets.find(row=>Number(row.pokemon_id)===Number(p.id)&&Number(row.move_id)===Number(moveId)&&row.form_name===formName);if(existing){existing.move_slot=group.slot;existing.is_legacy=isLegacy;existing.source="PoGoAPI";existing.updated_at=new Date().toISOString();}else{learnsets.push({id:nextId(learnsets),pokemon_id:p.id,move_id:moveId,form_name:formName,move_slot:group.slot,is_legacy:isLegacy,source:"PoGoAPI",created_at:new Date().toISOString(),updated_at:new Date().toISOString()});changes++;}}}linked++;}
-    await write(env,COLLECTIONS["go-learnsets"],learnsets); const total=pokemon.length; const nextOffset=offset+selected.length; progress[task]={task,generation:0,next_offset:nextOffset,total,status:nextOffset>=total?"completed":"running",updated_at:new Date().toISOString()}; await write(env,"admin:import-progress",progress); return respond({ok:true,fetched_pokemon:selected.length,linked_pokemon:linked,changes,missing_moves:[...missing],skipped,next_offset:nextOffset,total_pokemon:total,completed:nextOffset>=total});
+    const activeLearnsets = body.reset_existing && offset === 0 ? [] : learnsets;
+    for(const p of selected){const sources=sourceData.filter(item=>Number(item.pokemon_id)===Number(p.national_number)); if(!sources.length){skipped.push({pokemon:p.english_name,error:"PoGoAPI 데이터를 찾지 못했습니다."});continue;} for(const source of sources){const sourceForm=String(source.form||"").trim();if(!shouldImportGoLearnsetForm(p,sourceForm))continue;const converted=sourceForm?formNameKo(sourceForm):"";const formName=/메가|원시/.test(String(p.form_name||""))?p.form_name:(p.form_name!=="기본폼"&&(!sourceForm||converted==="기본폼")?p.form_name:(converted||p.form_name||"기본폼"));const groups=[{slot:"노말기술",moves:uniqueMoveNames([...(source.fast_moves||[]),...(source.elite_fast_moves||[])]),elite:source.elite_fast_moves||[]},{slot:"스페셜기술",moves:uniqueMoveNames([...(source.charged_moves||[]),...(source.elite_charged_moves||[])]),elite:source.elite_charged_moves||[]}]; for(const group of groups)for(const name of group.moves){if(p.form_name.startsWith("패러독스")&&!['코라이돈','미라이돈'].includes(p.korean_name)&&['splash','struggle'].includes(String(name).trim().toLowerCase()))continue;const moveId=moveMap.get(String(name).trim().toLowerCase());if(!moveId){missing.add(name);continue;}const isLegacy=group.elite.some(item=>String(item).trim().toLowerCase()===String(name).trim().toLowerCase())?1:0;const existing=activeLearnsets.find(row=>Number(row.pokemon_id)===Number(p.id)&&Number(row.move_id)===Number(moveId)&&row.form_name===formName);if(existing){existing.move_slot=group.slot;existing.is_legacy=isLegacy;existing.source="PoGoAPI";existing.updated_at=new Date().toISOString();}else{activeLearnsets.push({id:nextId(activeLearnsets),pokemon_id:p.id,move_id:moveId,form_name:formName,move_slot:group.slot,is_legacy:isLegacy,source:"PoGoAPI",created_at:new Date().toISOString(),updated_at:new Date().toISOString()});changes++;}}}linked++;}
+    await write(env,COLLECTIONS["go-learnsets"],activeLearnsets); const total=pokemon.length; const nextOffset=offset+selected.length; progress[task]={task,generation:0,next_offset:nextOffset,total,status:nextOffset>=total?"completed":"running",updated_at:new Date().toISOString()}; await write(env,"admin:import-progress",progress); return respond({ok:true,fetched_pokemon:selected.length,linked_pokemon:linked,changes,missing_moves:[...missing],skipped,next_offset:nextOffset,total_pokemon:total,completed:nextOffset>=total});
   }
   return null;
 }
@@ -246,7 +272,13 @@ export async function handleAdminKvRequest(request, env, url, path, cors, json, 
       let values;
       if (resource === "go-learnsets") { const slot = cleanString(body.move_slot, 30); if (!slot) return respond({ error: "기술 구분을 선택해 주세요." }, 400); values = { pokemon_id: pokemonId, move_id: moveId, form_name: cleanString(body.form_name, 100), move_slot: slot, is_legacy: body.is_legacy ? 1 : 0, source: cleanString(body.source, 100) || "manual", updated_at: new Date().toISOString() }; }
       else { const order = Number(body.recommendation_order || 1); const battle = cleanString(body.battle_mode, 30); const slot = cleanString(body.move_slot, 30); if (!battle || !slot || !Number.isInteger(order) || order < 1) return respond({ error: "추천 기술 정보를 확인해 주세요." }, 400); values = { pokemon_id: pokemonId, move_id: moveId, battle_mode: battle, move_slot: slot, recommendation_order: order, source: cleanString(body.source, 200), updated_at: new Date().toISOString() }; }
-      if (method === "POST") { const newId = nextId(rows); rows.push({ ...values, id: newId, created_at: new Date().toISOString() }); await write(env, key, rows); return respond({ ok: true, id: newId }, 201); }
+      if (method === "POST") {
+        if (resource === "go-learnsets") {
+          const at = rows.findIndex(row => Number(row.pokemon_id) === pokemonId && Number(row.move_id) === moveId && String(row.form_name || "") === String(values.form_name || ""));
+          if (at >= 0) { rows[at] = { ...rows[at], ...values, id: rows[at].id }; await write(env, key, rows); return respond({ ok: true, id: rows[at].id, updated: true }); }
+        }
+        const newId = nextId(rows); rows.push({ ...values, id: newId, created_at: new Date().toISOString() }); await write(env, key, rows); return respond({ ok: true, id: newId }, 201);
+      }
       const at = rows.findIndex(row => Number(row.id) === id); if (at < 0) return respond({ error: "저장된 항목을 찾을 수 없습니다." }, 404); rows[at] = { ...rows[at], ...values, id }; await write(env, key, rows); return respond({ ok: true });
     }
     if (method === "DELETE" && id) { const next = rows.filter(row => Number(row.id) !== id); if (next.length === rows.length) return respond({ error: "저장된 항목을 찾을 수 없습니다." }, 404); await write(env, key, next); return respond({ ok: true }); }

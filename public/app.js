@@ -2088,7 +2088,11 @@ function loadGoLearnsetFormOptions(selectedForm) {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "").trim();
     if (form && !formEntries.has(form)) formEntries.set(form, pokemon);
   }
-  const currentForm = selectedForm ?? $("goLearnsetForm").value ?? "기본폼";
+  const currentForm = selectedForm ?? (
+    selectedPokemon && /메가|원시|다이맥스|거다이맥스/.test(String(selectedPokemon.form_name || ""))
+      ? selectedPokemon.form_name
+      : $("goLearnsetForm").value || "기본폼"
+  );
   if (currentForm && !formEntries.has(currentForm)) formEntries.set(currentForm, {form_name: currentForm, form_categories: []});
   const darmanitanOrder = ["기본폼", "달마모드", "가라르", "가라르 기본폼", "가라르달마모드", "가라르 달마모드"];
   const isDarmanitan = Number(selectedPokemon?.national_number) === 555;
@@ -2812,6 +2816,7 @@ mainImportRender();
 const goLearnsetImportState = {
   running: false,
   paused: false,
+  resetExisting: false,
   offset: 0,
   total: 1024,
   changes: 0,
@@ -2940,7 +2945,7 @@ async function goLearnsetImportRun() {
   try {
     const progressData = await goLearnsetImportRequestWithRetry("/api/admin/import/progress", {}, "진행 상황 조회");
     const savedProgress = (progressData.progress || []).find(row => row.task === "go-learnsets");
-    if (savedProgress) {
+    if (savedProgress && !s.resetExisting) {
       s.offset = Number(savedProgress.next_offset || 0);
       s.total = Number(savedProgress.total || s.total);
     }
@@ -2953,7 +2958,8 @@ async function goLearnsetImportRun() {
           method: "POST",
           body: JSON.stringify({
             offset: s.offset,
-            limit: 2
+            limit: 2,
+            reset_existing: s.resetExisting
           })
         },
         `${s.offset}/${s.total} 배치`
@@ -2971,6 +2977,7 @@ async function goLearnsetImportRun() {
       }
 
       s.offset = result.next_offset;
+      s.resetExisting = false;
       s.total = Number(result.total_pokemon || s.total);
       s.changes += result.changes || 0;
 
@@ -3039,8 +3046,10 @@ if (goLearnsetImportEl.start) {
     s.changes = 0;
     s.missingMoves.clear();
     s.log = [];
+    s.offset = 0;
+    s.resetExisting = true;
 
-    goLearnsetImportLog("GO 기술 전체 자동 수집을 시작합니다.");
+    goLearnsetImportLog("기존 중복 데이터를 지우고 GO 기술 전체를 다시 수집합니다.");
     goLearnsetImportRun();
   });
 }

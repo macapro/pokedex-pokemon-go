@@ -17,16 +17,49 @@ function formNameKo(name) {
     "Hisuian": "히스이폼",
     "Paldean": "팔데아폼",
     "mega": "메가진화",
+    "Mega": "메가진화",
     "mega_evolution": "메가진화",
     "primal": "원시회귀",
+    "Primal": "원시회귀",
     "dynamax": "다이맥스",
+    "Dynamax": "다이맥스",
     "gigantamax": "거다이맥스",
+    "Gigantamax": "거다이맥스",
     "ancient_paradox": "패러독스(과거)",
     "future_paradox": "패러독스(미래)"
   };
 
   const value = String(name || "").trim();
   return names[value] || value;
+}
+
+function shouldImportGoLearnsetForm(pokemon, sourceForm) {
+  const source = String(sourceForm || "").trim().toLowerCase();
+  const defaultSource = !source || ["normal", "standard", "기본폼"].includes(source);
+  const isMegaSource = /mega|primal|메가|원시/.test(source);
+  const isGigantamaxSource = /gigantamax|거다이맥스/.test(source);
+  const isDynamaxSource = /dynamax|다이맥스/.test(source) && !isGigantamaxSource;
+  const pokemonForm = String(pokemon.form_name || "기본폼");
+  const isMegaPokemon = /메가|원시/.test(pokemonForm);
+  const isGigantamaxPokemon = /거다이맥스/.test(pokemonForm);
+  const isDynamaxPokemon = /다이맥스/.test(pokemonForm) && !isGigantamaxPokemon;
+  if (defaultSource) {
+    return pokemonForm === "기본폼" || Number(pokemon.national_number) === 666;
+  }
+  if (isMegaSource) return isMegaPokemon;
+  if (isGigantamaxSource) return isGigantamaxPokemon;
+  if (isDynamaxSource) return isDynamaxPokemon;
+  if (isMegaPokemon || isGigantamaxPokemon || isDynamaxPokemon) return false;
+  return true;
+}
+
+function uniqueMoveNames(names) {
+  const unique = new Map();
+  for (const name of names) {
+    const key = String(name || "").trim().toLowerCase();
+    if (key && !unique.has(key)) unique.set(key, String(name).trim());
+  }
+  return [...unique.values()];
 }
 async function saveImportProgress(
   env,
@@ -1636,7 +1669,7 @@ await saveImportProgress(
      const body = await request.json().catch(() => ({}));
   const task = "go-learnsets";
   const savedProgress = await env.DB.prepare(`SELECT next_offset FROM import_progress WHERE task = ?`).bind(task).first();
-  const offset = Number(savedProgress?.next_offset ?? body.offset ?? 0);
+  const offset = Number(body.reset_existing ? 0 : savedProgress?.next_offset ?? body.offset ?? 0);
   const limit = Number(body.limit ?? 2);
 
   if (
@@ -1647,6 +1680,11 @@ await saveImportProgress(
   }
 
   const sourceData = await fetchPogoLearnsetSource();
+
+  if (body.reset_existing && offset === 0) {
+    await env.DB.prepare("DELETE FROM pokemon_go_learnsets").run();
+    await saveImportProgress(env, task, 0, 0, 0, "running");
+  }
 
 const pokemonResult = await env.DB.prepare(`
   SELECT id, national_number, korean_name, english_name, form_name
@@ -1688,12 +1726,15 @@ if (sourcePokemonList.length === 0) {
 
 for (const sourcePokemon of sourcePokemonList) {
 const sourceForm = String(sourcePokemon.form || "").trim();
+if (!shouldImportGoLearnsetForm(p, sourceForm)) continue;
 const convertedForm = sourceForm
   ? formNameKo(sourceForm)
   : "";
 
 const formName =
-  p.form_name !== "기본폼" &&
+  /메가|원시|다이맥스|거다이맥스/.test(String(p.form_name || ""))
+    ? p.form_name
+    : p.form_name !== "기본폼" &&
   (!sourceForm || convertedForm === "기본폼")
     ? p.form_name
     : (convertedForm || p.form_name || "기본폼");
@@ -1701,18 +1742,18 @@ const formName =
   const moveGroups = [
     {
       slot: "노말기술",
-      moves: [
+      moves: uniqueMoveNames([
         ...(sourcePokemon.fast_moves || []),
         ...(sourcePokemon.elite_fast_moves || [])
-      ],
+      ]),
       elite: sourcePokemon.elite_fast_moves || []
     },
     {
       slot: "스페셜기술",
-      moves: [
+      moves: uniqueMoveNames([
         ...(sourcePokemon.charged_moves || []),
         ...(sourcePokemon.elite_charged_moves || [])
-      ],
+      ]),
       elite: sourcePokemon.elite_charged_moves || []
     }
   ];
