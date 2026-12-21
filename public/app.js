@@ -8,6 +8,7 @@ let adminPokemonPickerItems = [];
 let adminGoStats = [];
 let publishedPokemonIndexPromise;
 let publicSnapshotPromise;
+let publicPokemonSnapshot = [];
 let detailDataPromise;
 let autoOpenedSharedPokemon = false;
 const mainMoveShardCache = new Map();
@@ -651,6 +652,28 @@ async function toggleOwnedPokemon(pokemonId) {
       const result = await api("/api/account/owned", {method:"PUT", body:JSON.stringify({pokemon_ids:snapshot})});
       ownedPokemonIds = new Set((result.pokemon_ids || []).map(Number));
       updateAccountControls();
+      const unsavedIds = (result.unsaved_ids || []).map(Number);
+      const notRemovedIds = (result.not_removed_ids || []).map(Number);
+      if (result.partial || unsavedIds.length || notRemovedIds.length) {
+        const byId = new Map(publicPokemonSnapshot.map(pokemon => [Number(pokemon.id), pokemon]));
+        const formatName = id => {
+          const pokemon = byId.get(id);
+          return pokemon ? `${pokemon.korean_name}${pokemon.form_name && pokemon.form_name !== "기본폼" ? ` (${pokemon.form_name})` : ""}` : `도감 ID ${id}`;
+        };
+        const addNames = unsavedIds.map(formatName);
+        const removeNames = notRemovedIds.map(formatName);
+        const compact = names => {
+          const shown = names.slice(0, 12);
+          const more = names.length > shown.length ? ` 외 ${names.length - shown.length}마리` : "";
+          return `${shown.join(", ")}${more}`;
+        };
+        const details = [];
+        if (addNames.length) details.push(`저장 누락: ${compact(addNames)}`);
+        if (removeNames.length) details.push(`해제되지 않음: ${compact(removeNames)}`);
+        $("accountMessage").textContent = `저장 한도 또는 일시적인 저장 오류로 일부 변경을 반영하지 못했습니다. ${details.join(" · ")}`;
+      } else {
+        $("accountMessage").textContent = "보유 목록을 저장했습니다.";
+      }
     } catch (error) {
       ownedPokemonIds = previousIds;
       updateAccountControls();
@@ -1606,6 +1629,7 @@ async function loadPublic() {
   try {
     if (!publicSnapshotPromise) publicSnapshotPromise = getPublishedPokemonIndex();
     const allItems = await publicSnapshotPromise;
+    publicPokemonSnapshot = allItems;
     const normalizeSearch = value => String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
     const query = normalizeSearch(q);
     const formNames = {

@@ -557,6 +557,7 @@ export default {
         if (!allowed || origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
         const userId = await authenticatedUserId(request, env);
         if (!userId) return json({ error: "로그인해 주세요." }, 401, cors);
+        if (!env.ACCOUNT_RATE_LIMITER || !(await accountRequestAllowed(request, env))) return json({ error: "계정 요청이 많습니다. 잠시 후 다시 시도해 주세요." }, 429, cors);
         let body;
         try { body = await readJsonLimited(request, 262144); }
         catch (error) { return json({ error: error.message === "body-too-large" ? "요청이 너무 큽니다." : "요청 형식이 올바르지 않습니다." }, error.message === "body-too-large" ? 413 : 400, cors); }
@@ -569,12 +570,34 @@ export default {
             .bind(JSON.stringify(pokemonIds)).first();
           if (Number(valid?.count) !== pokemonIds.length) return json({ error: "도감에 공개된 포켓몬만 등록할 수 있습니다." }, 400, cors);
         }
-        await env.DB.batch([
-          env.DB.prepare("DELETE FROM user_owned_pokemon WHERE user_id = ?").bind(userId),
-          env.DB.prepare("INSERT INTO user_owned_pokemon (user_id, pokemon_id) SELECT ?, CAST(value AS INTEGER) FROM json_each(?)")
-            .bind(userId, JSON.stringify(pokemonIds))
-        ]);
-        return json({ ok: true, pokemon_ids: pokemonIds }, 200, cors);
+        const currentRows = await env.DB.prepare("SELECT pokemon_id FROM user_owned_pokemon WHERE user_id = ?").bind(userId).all();
+        const currentIds = new Set((currentRows.results || []).map(row => Number(row.pokemon_id)));
+        const targetIds = new Set(pokemonIds);
+        let partial = false;
+        try {
+          await env.DB.prepare("DELETE FROM user_owned_pokemon WHERE user_id = ? AND pokemon_id NOT IN (SELECT CAST(value AS INTEGER) FROM json_each(?))")
+            .bind(userId, JSON.stringify(pokemonIds)).run();
+        } catch {
+          partial = true;
+        }
+        const additions = pokemonIds.filter(id => !currentIds.has(id));
+        if (!partial) {
+          for (let offset = 0; offset < additions.length; offset += 50) {
+            const chunk = additions.slice(offset, offset + 50);
+            try {
+              await env.DB.batch(chunk.map(id => env.DB.prepare("INSERT OR IGNORE INTO user_owned_pokemon (user_id, pokemon_id) VALUES (?, ?)").bind(userId, id)));
+            } catch {
+              partial = true;
+              break;
+            }
+          }
+        }
+        const savedRows = await env.DB.prepare("SELECT pokemon_id FROM user_owned_pokemon WHERE user_id = ? ORDER BY pokemon_id").bind(userId).all();
+        const savedIds = (savedRows.results || []).map(row => Number(row.pokemon_id));
+        const saved = new Set(savedIds);
+        const unsavedIds = pokemonIds.filter(id => !saved.has(id));
+        const notRemovedIds = savedIds.filter(id => !targetIds.has(id));
+        return json({ ok: true, pokemon_ids: savedIds, unsaved_ids: unsavedIds, not_removed_ids: notRemovedIds, partial: partial || unsavedIds.length > 0 || notRemovedIds.length > 0 }, 200, cors);
       }
 
       if (path === "/api/admin/login" && request.method === "POST") {
