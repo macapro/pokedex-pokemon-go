@@ -1730,6 +1730,7 @@ $("tradeStatus").value = "미설정";
   clearGoLearnsetEdit();
   $("goLearnsetPokemon").value = "";
   $("pokemonEditPicker").value = "";
+  $("adminListPicker").value = "";
   $("editModeStatus").hidden = true;
   $("editModeStatus").textContent = "";
   $("deleteGoStats").disabled = true;
@@ -1799,6 +1800,7 @@ function fillForm(p) {
   $("rarityCategory").value = p.rarity_category || "일반";
   $("tradeStatus").value = p.trade_status || "미설정";
   $("pokemonEditPicker").value = String(p.id);
+  $("adminListPicker").value = String(p.id);
   $("goLearnsetPokemon").value = String(p.id);
   const stats = adminGoStats.find(item => Number(item.pokemon_id) === Number(p.id));
   $("saveGoStats").disabled = false;
@@ -1942,6 +1944,7 @@ $("adminListPicker").addEventListener("change", () => {
   const selected = adminItems.find(p => String(p.id) === $("adminListPicker").value);
   $("deleteSelectedPokemon").disabled = !selected;
   if (selected) fillForm(selected);
+  else if (!$("pokemonEditPicker").value) clearForm();
 });
 $("deleteSelectedPokemon").addEventListener("click", async () => {
   const id = $("adminListPicker").value;
@@ -2738,9 +2741,13 @@ $("pokemonForm").onsubmit = async e => {
     return;
   }
   try {
-    const id=$("editId").value;
+    const id = $("editId").value.trim();
+    if (id && !adminItems.some(item => Number(item.id) === Number(id))) {
+      throw new Error("선택한 포켓몬이 목록에 없습니다. 목록을 새로고침한 뒤 다시 선택해 주세요.");
+    }
     const result = await api(id ? `/api/admin/pokemon/${id}` : "/api/admin/pokemon", {method:id?"PUT":"POST",body:JSON.stringify(p)});
     const pokemonId = Number(id || result.id);
+    if (!Number.isInteger(pokemonId) || pokemonId <= 0) throw new Error("저장된 포켓몬 ID를 확인할 수 없습니다.");
     let queued = Boolean(result.queued);
     const savedPokemon = {...p, id: pokemonId};
     await saveOfflinePokemon(savedPokemon);
