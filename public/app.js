@@ -2782,9 +2782,23 @@ document.querySelectorAll("[data-form-category]").forEach(button => {
   });
 });
 let savingPokemonForm = false;
+// 모바일 브라우저가 submit 이벤트 전에 필수 입력칸으로만 이동시키는 현상을 막고,
+// 저장 직전에 선택된 기존 포켓몬의 ID와 필수값을 다시 동기화한다.
+$("pokemonForm").noValidate = true;
 $("pokemonForm").onsubmit = async e => {
   e.preventDefault();
   if (savingPokemonForm) return;
+  const selectedId = $("pokemonEditPicker").value || $("adminListPicker").value;
+  const selectedPokemon = adminItems.find(item => String(item.id) === String(selectedId));
+  const missingRequired = !$("number").value || !$("koreanName").value.trim() || !$("slug").value.trim();
+  if (selectedPokemon && (String($("editId").value) !== String(selectedPokemon.id) || missingRequired)) {
+    fillForm(selectedPokemon);
+  }
+  if (!$("pokemonForm").checkValidity()) {
+    $("pokemonForm").reportValidity();
+    $("adminMessage").textContent = "필수 입력값을 확인해 주세요. 선택한 포켓몬 정보도 다시 불러왔습니다.";
+    return;
+  }
   const p = {
     national_number:$("number").value, korean_name:$("koreanName").value,
     english_name:$("englishName").value, slug:$("slug").value,
