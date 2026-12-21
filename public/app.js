@@ -2788,13 +2788,8 @@ $("pokemonForm").noValidate = true;
 $("pokemonForm").onsubmit = async e => {
   e.preventDefault();
   if (savingPokemonForm) return;
-  // 수정 중인 ID를 가장 우선해 드롭다운의 오래된 선택값이 저장 대상을 덮지 않게 한다.
-  const selectedId = $("editId").value || $("pokemonEditPicker").value || $("adminListPicker").value;
-  const selectedPokemon = adminItems.find(item => String(item.id) === String(selectedId));
-  const missingRequired = !$("number").value.trim() || !$("koreanName").value.trim() || !$("slug").value.trim();
-  if (selectedPokemon && (String($("editId").value) !== String(selectedPokemon.id) || missingRequired)) {
-    fillForm(selectedPokemon);
-  }
+  // 저장 시 드롭다운의 현재 선택값으로 폼을 덮어쓰지 않는다.
+  // 포켓몬 선택 이벤트에서만 fillForm을 실행하고, 저장은 현재 입력값을 그대로 사용한다.
   // reportValidity()는 모바일에서 이름 입력칸으로 강제 이동시켜 저장이 안 된 것처럼 보이게 한다.
   // 필수값을 직접 검사하고 상태 메시지만 표시해 사용자가 원인을 알 수 있게 한다.
   const invalidRequired = !$("number").value.trim() || !$("koreanName").value.trim() || !/^[a-z0-9-]+$/.test($("slug").value.trim());
@@ -2822,7 +2817,7 @@ $("pokemonForm").onsubmit = async e => {
   }
 
   const form = $("pokemonForm");
-  const saveButton = form.querySelector('button[type="submit"]');
+  const saveButton = $("pokemonSaveButton");
   const originalButtonText = saveButton?.textContent || "포켓몬 저장";
   savingPokemonForm = true;
   if (saveButton) {
