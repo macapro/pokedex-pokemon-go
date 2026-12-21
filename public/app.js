@@ -1,5 +1,6 @@
 // 배포 후 본인의 Cloudflare Worker 주소로 바꾸세요.
-const API_BASE = "https://pokedex-pokemon-go.gaiogaang16.workers.dev";
+const API_BASE = location.origin;
+const WORKER_BASE = "https://pokedex-pokemon-go.gaiogaang16.workers.dev";
 const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
@@ -11,6 +12,9 @@ let detailDataPromise;
 let autoOpenedSharedPokemon = false;
 const mainMoveShardCache = new Map();
 let publicMainMoveDexPromise = null;
+let currentAccount = null;
+let ownedPokemonIds = new Set();
+let ownedSaveQueue = Promise.resolve();
 const GO_LEVEL_CPM = [0,.094,.16639787,.21573247,.25572005,.29024988,.3210876,.34921268,.3752356,.39956728,.4225,.44310755,.4627984,.48168495,.49985844,.51739395,.5343543,.5507927,.5667545,.5822789,.5974,.6121573,.6265671,.64065295,.65443563,.667934,.6811649,.69414365,.7068842,.7193991,.7317,.7377695,.74378943,.74976104,.7556855,.76156384,.76739717,.7731865,.77893275,.784637,.7903,.79530001,.8003,.8053,.81029999,.81529999,.82029999,.82529999,.83029999,.83529999,.84029999,.84529999];
 function goCpAtLevel(stats, level, attackIV = 15, defenseIV = 15, staminaIV = 15) {
   const cpm = GO_LEVEL_CPM[level];
@@ -543,6 +547,132 @@ function defaultPokemonArtwork(p) {
     : "";
 }
 
+function updateAccountControls() {
+  const button = $("accountOpen");
+  if (button) button.textContent = currentAccount ? `내 도감 · ${currentAccount}` : "로그인";
+  const signedIn = $("accountSignedIn");
+  if (signedIn) {
+    signedIn.hidden = !currentAccount;
+    const label = signedIn.querySelector("p");
+    if (label) label.textContent = `${currentAccount || ""} 계정으로 로그인됨 · 내 보유 목록은 이 계정에서만 보여요.`;
+  }
+  document.querySelectorAll(".owned-toggle").forEach(button => {
+    const isOwned = ownedPokemonIds.has(Number(button.dataset.ownedPokemonId));
+    button.setAttribute("aria-pressed", String(isOwned));
+    button.innerHTML = `<span aria-hidden="true">${isOwned ? "✓" : "☐"}</span> ${isOwned ? "보유 등록됨" : "내 포켓몬으로 등록"}`;
+    button.classList.toggle("is-owned", isOwned);
+  });
+  const filter = $("ownedFilter");
+  if (filter) {
+    filter.setAttribute("aria-pressed", String(filter.dataset.active === "true"));
+    filter.textContent = `${filter.dataset.active === "true" ? "☑" : "☐"} 내 포켓몬만`;
+  }
+}
+async function refreshAccount() {
+  try {
+    const session = await api("/api/account/me");
+    currentAccount = session.authenticated ? session.username : null;
+    if (currentAccount) {
+      const owned = await api("/api/account/owned");
+      ownedPokemonIds = new Set((owned.pokemon_ids || []).map(Number));
+    } else ownedPokemonIds = new Set();
+  } catch {
+    currentAccount = null;
+    ownedPokemonIds = new Set();
+  }
+  updateAccountControls();
+  if ($("grid").children.length) loadPublic();
+}
+async function submitAccount(mode) {
+  const message = $("accountMessage");
+  message.textContent = mode === "register" ? "계정을 만드는 중…" : "로그인 중…";
+  try {
+    const result = await api(`/api/account/${mode}`, {method:"POST", body:JSON.stringify({username:$("accountUsername").value.trim(), password:$("accountPassword").value, privacy_consent:mode === "register" && $("accountPrivacyConsent").checked})});
+    currentAccount = result.username;
+    $("accountPassword").value = "";
+    await refreshAccount();
+    message.textContent = mode === "register" ? "계정을 만들었습니다. 보유 포켓몬을 체크해 보세요." : "로그인했습니다. 보유 목록을 불러왔습니다.";
+  } catch (error) { message.textContent = error.message; }
+}
+$("accountOpen").addEventListener("click", () => {
+  $("accountDialog").showModal();
+  $("accountMessage").textContent = "";
+});
+$("accountClose").addEventListener("click", () => $("accountDialog").close());
+$("accountForm").addEventListener("submit", event => { event.preventDefault(); void submitAccount("login"); });
+$("accountRegister").addEventListener("click", () => {
+  if (!$("accountUsername").checkValidity() || !$("accountPassword").checkValidity()) {
+    $("accountUsername").reportValidity();
+    if ($("accountUsername").checkValidity()) $("accountPassword").reportValidity();
+    return;
+  }
+  if (!$("accountPrivacyConsent").checked) {
+    $("accountMessage").textContent = "계정 생성과 보유목록 저장을 위한 개인정보 처리에 동의해 주세요.";
+    return;
+  }
+  void submitAccount("register");
+});
+$("accountLogout").addEventListener("click", async () => {
+  try { await api("/api/account/logout", {method:"POST"}); } catch {}
+  currentAccount = null;
+  ownedPokemonIds = new Set();
+  $("accountMessage").textContent = "로그아웃했습니다. 보유 목록은 계정에 안전하게 남아 있습니다.";
+  updateAccountControls();
+  loadPublic();
+});
+$("accountDelete").addEventListener("click", async () => {
+  if (!window.confirm("계정과 보유 포켓몬 목록을 영구 삭제할까요? 삭제 후 복구할 수 없습니다.")) return;
+  const password = window.prompt("계정 비밀번호를 입력해 본인임을 확인해 주세요.");
+  if (password === null) return;
+  try {
+    await api("/api/account/delete", {method:"POST", body:JSON.stringify({password})});
+    currentAccount = null;
+    ownedPokemonIds = new Set();
+    $("accountPassword").value = "";
+    $("accountMessage").textContent = "계정과 보유 목록을 삭제했습니다.";
+    updateAccountControls();
+    loadPublic();
+  } catch (error) { $("accountMessage").textContent = error.message; }
+});
+async function toggleOwnedPokemon(pokemonId) {
+  if (!currentAccount) {
+    $("accountDialog").showModal();
+    $("accountMessage").textContent = "보유 포켓몬 목록을 계정 간 공유하려면 로그인해 주세요.";
+    return;
+  }
+  const id = Number(pokemonId);
+  const previousIds = new Set(ownedPokemonIds);
+  if (ownedPokemonIds.has(id)) ownedPokemonIds.delete(id);
+  else ownedPokemonIds.add(id);
+  updateAccountControls();
+  const snapshot = [...ownedPokemonIds];
+  ownedSaveQueue = ownedSaveQueue.then(async () => {
+    try {
+      const result = await api("/api/account/owned", {method:"PUT", body:JSON.stringify({pokemon_ids:snapshot})});
+      ownedPokemonIds = new Set((result.pokemon_ids || []).map(Number));
+      updateAccountControls();
+    } catch (error) {
+      ownedPokemonIds = previousIds;
+      updateAccountControls();
+      $("accountDialog").showModal();
+      $("accountMessage").textContent = `보유 목록을 저장하지 못했습니다: ${error.message}`;
+    }
+  });
+  await ownedSaveQueue;
+  if ($("ownedFilter").dataset.active === "true") loadPublic();
+}
+$("ownedFilter").addEventListener("click", () => {
+  if (!currentAccount) {
+    $("accountDialog").showModal();
+    $("accountMessage").textContent = "내 포켓몬만 보려면 로그인해 주세요.";
+    return;
+  }
+  const filter = $("ownedFilter");
+  filter.dataset.active = filter.dataset.active === "true" ? "false" : "true";
+  updateAccountControls();
+  loadPublic();
+});
+
 function card(p) {
   const imageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
   const fallbackImageUrl = [p.image_url, defaultPokemonArtwork(p)].find(url => url && url !== imageUrl) || "";
@@ -580,6 +710,7 @@ function card(p) {
         ${zygardeFormLabel ? `<small>${esc(zygardeFormLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
+      <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
     </article>
   `;
 }
@@ -1047,7 +1178,7 @@ function roundedPath(context, x, y, width, height, radius) {
   context.closePath();
 }
 function makePokemonShareUrl(pokemonId, isShiny) {
-  const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(pokemonId)}`, API_BASE);
+  const shareUrl = new URL(`/share/pokemon/${encodeURIComponent(pokemonId)}`, WORKER_BASE);
   if (isShiny) shareUrl.searchParams.set("shiny", "1");
   shareUrl.searchParams.set("v", "3");
   return shareUrl.href;
@@ -1444,6 +1575,8 @@ ${goMoveSection("Z기술", "Z기술")}
 
 // 포켓몬 카드 클릭 및 키보드 실행
 $("grid").addEventListener("click", e => {
+  const ownedButton = e.target.closest(".owned-toggle");
+  if (ownedButton) { e.preventDefault(); e.stopPropagation(); void toggleOwnedPokemon(ownedButton.dataset.ownedPokemonId); return; }
   const cardElement = e.target.closest("[data-pokemon-id]");
   if (!cardElement) return;
 
@@ -1451,6 +1584,7 @@ $("grid").addEventListener("click", e => {
 });
 
 $("grid").addEventListener("keydown", e => {
+  if (e.target.closest(".owned-toggle")) return;
   if (e.key !== "Enter" && e.key !== " ") return;
 
   const cardElement = e.target.closest("[data-pokemon-id]");
@@ -1482,6 +1616,7 @@ async function loadPublic() {
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
     const items = allItems.filter(p => {
+      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const isTypeForm = [493, 773].includes(Number(p.national_number)) && (/타입$/u.test(String(p.form_name || "")) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말"));
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
@@ -1512,7 +1647,7 @@ async function loadPublic() {
       String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko") ||
       Number(a.id) - Number(b.id)
     );
-    $("count").textContent = `${items.length}개 항목 · 저장 데이터`;
+    $("count").textContent = `${items.length}개 항목 · 저장 데이터${$("ownedFilter").dataset.active === "true" ? " · 내 보유 포켓몬" : ""}`;
     const emptyMessage = formCategory === "costume"
       ? "등록된 공개 이벤트·코스튬 데이터가 없습니다."
       : "검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.";
@@ -2610,6 +2745,7 @@ $("pokemonForm").onsubmit = async e => {
   } catch(err) { $("adminMessage").textContent=err.message; }
 };
 loadPublic();
+void refreshAccount();
 // ==========================================
 // 본가 기술 및 포켓몬별 습득 기술 자동 수집
 // ==========================================

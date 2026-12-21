@@ -277,6 +277,26 @@
 .dex-title-row h2 { margin: 0; }
 .main-move-shortcut { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 1px solid #f1cbc8; border-radius: 10px; background: #fff; color: var(--red); font: inherit; font-size: 12px; font-weight: 800; }
 .main-move-shortcut:hover { background: #fff5f4; }
+.owned-toggle { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #69717d; font: inherit; font-size: 10px; font-weight: 800; }
+.owned-toggle.is-owned { border-color: #a8dfc4; background: #effaf4; color: #16834f; }
+.owned-filter { min-height: 44px; white-space: nowrap; }
+.account-dialog { width: min(460px, calc(100% - 24px)); }
+.account-form { display: grid; gap: 12px; margin-top: 18px; }
+.account-form label { display: grid; gap: 6px; color: #69717d; font-size: 12px; font-weight: 800; }
+.account-form input { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: white; font: inherit; font-size: 13px; }
+.account-actions { display: flex; gap: 8px; }
+.account-signed-in { padding: 12px; border: 1px solid #a8dfc4; border-radius: 10px; background: #effaf4; }
+.account-signed-in p { margin: 0 0 10px; font-size: 12px; font-weight: 800; }
+.account-signed-in[hidden] { display: none; }
+.account-signed-in { display: grid; gap: 8px; }
+.danger-outline { border-color: #efc5c2; color: #bd3430; }
+.privacy-consent { display: flex !important; grid-template-columns: auto 1fr; flex-direction: row !important; align-items: flex-start; gap: 8px !important; padding: 10px; border: 1px solid var(--line); border-radius: 9px; line-height: 1.55; }
+.privacy-consent input { flex: 0 0 auto; width: 16px; min-height: 16px; margin-top: 2px; }
+.privacy-guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 1000px; margin: 24px auto 0; text-align: left; }
+.privacy-guide article { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.privacy-guide h3 { margin: 0 0 8px; font-size: 14px; }
+.privacy-guide p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.privacy-contact { margin: 18px auto 0; max-width: 1000px; color: var(--muted); font-size: 12px; }
 .main-moves-dialog { width: min(1000px, calc(100% - 24px)); max-height: 92dvh; padding: 22px; }
 .main-moves-dialog .main-moves-dex { max-width: none; margin: 0; padding: 0; border: 0; }
 .main-moves-dialog .detail-header { margin-bottom: 14px; }
@@ -325,6 +345,9 @@
   .iv-result-card span { text-align: left; }
   .dex-title-row { gap: 8px; }
   .main-move-shortcut { min-height: 34px; padding: 0 9px; font-size: 11px; }
+  .owned-filter { min-height: 40px; }
+  .account-actions { flex-direction: column; }
+  .privacy-guide { grid-template-columns: 1fr; }
   .main-move-search { max-width: none; }
   .public-main-move-results { grid-template-columns: 1fr; }
   .main-move-learner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
