@@ -1646,7 +1646,7 @@ async function loadPublic() {
     const items = allItems.filter(p => {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
-      const isTypeForm = !formCategories.includes("other_forms") && [493, 773].includes(Number(p.national_number)) && (/타입$/u.test(String(p.form_name || "")) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말"));
+      const isTypeForm = [493, 773].includes(Number(p.national_number)) && (/타입$/u.test(String(p.form_name || "")) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말") || (Number(p.national_number) === 773 && Number(p.is_base_form) === 1));
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
