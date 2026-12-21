@@ -291,6 +291,8 @@ const FORM_NAMES_KO = {
   "폼체인지": "폼체인지",
   "Standard": "기본폼", // 불비달마 기준 '노말모드'로 변경 가능
   "Ordinary": "일반폼",
+  "mega": "메가진화",
+  "Mega": "메가진화",
   "mega_evolution": "메가진화",
   "메가진화": "메가진화",
   "terastal": "테라스탈",
@@ -1353,8 +1355,9 @@ async function loadPublic() {
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
-      // 기본 상태와 전설·환상 분류에서는 기본폼만 보여준다.
-      if ((!formCategory || formCategory === "legendary" || formCategory === "mythical") && Number(p.is_base_form) !== 1) return false;
+      // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
+      const specialMegaOrGmax = /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(String(p.form_name || "")) || formCategories.some(category => ["mega", "gigantamax"].includes(category));
+      if ((!formCategory || formCategory === "legendary" || formCategory === "mythical") && (Number(p.is_base_form) !== 1 || specialMegaOrGmax)) return false;
       if (formCategory === "legendary" && p.rarity_category !== "전설") return false;
       if (formCategory === "mythical" && p.rarity_category !== "환상") return false;
       if (type && p.type1 !== type && p.type2 !== type) return false;
@@ -1362,7 +1365,9 @@ async function loadPublic() {
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
       if (formCategory === "costume" && !formCategories.includes("costume") && !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name)) return false;
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
-      if (formNames[formCategory] && !formCategories.includes(formCategory) && !formNames[formCategory].includes(p.form_name)) return false;
+      if (formCategory === "mega" && !formCategories.includes("mega") && !/(mega|primal|메가|원시회귀)/i.test(String(p.form_name || ""))) return false;
+      if (formCategory === "gigantamax" && !formCategories.includes("gigantamax") && !/(gigantamax|gmax|거다이맥스)/i.test(String(p.form_name || ""))) return false;
+      if (formNames[formCategory] && !["mega", "gigantamax"].includes(formCategory) && !formCategories.includes(formCategory) && !formNames[formCategory].includes(p.form_name)) return false;
       return true;
     }).sort((a, b) =>
       Number(a.national_number) - Number(b.national_number) ||
@@ -2040,11 +2045,13 @@ const learnsetFormCategoryLabels = {
 };
 
 function learnsetFormCategoryLabel(pokemon) {
-  if (Number(pokemon?.is_base_form) === 1 || (pokemon?.form_name || "기본폼") === "기본폼") return "기본폼";
   const formName = String(pokemon?.form_name || pokemon?.pokemon_form || "");
   const categories = Array.isArray(pokemon?.form_categories) ? pokemon.form_categories : [];
   const translatedFormName = learnsetFormLabel(formName);
   if (formName.startsWith("메가진화") || ["원시회귀", "메가진화"].includes(translatedFormName) || categories.includes("mega")) return "메가";
+  if (/거다이맥스|gigantamax|gmax/i.test(formName) || categories.includes("gigantamax")) return "거다이맥스";
+  if (/^다이맥스$|^dynamax$/i.test(formName) || categories.includes("dynamax")) return "다이맥스";
+  if (Number(pokemon?.is_base_form) === 1 || (pokemon?.form_name || "기본폼") === "기본폼") return "기본폼";
   const regionalCategory = { "리전폼(알로라)": "alola", "리전폼(가라르)": "galar", "리전폼(히스이)": "hisui", "리전폼(팔데아)": "paldea" }[formName];
   if (regionalCategory) return learnsetFormCategoryLabels[regionalCategory];
   const categoryPriority = ["terastal", "gigantamax", "dynamax", "paradox_past", "paradox_future", "ultra_beast", "alola", "galar", "hisui", "paldea", "gender_forms", "costume", "other_forms"];
@@ -2062,9 +2069,13 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
   const selectedForm = $("goLearnsetForm").value || "기본폼";
   const matchingPokemon = adminItems.filter(pokemon => {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "기본폼").trim() || "기본폼";
-    return selectedForm === "기본폼"
-      ? Number(pokemon.is_base_form) === 1 || form === "기본폼"
-      : form === selectedForm;
+    const categories = Array.isArray(pokemon.form_categories) ? pokemon.form_categories : [];
+    const specialBaseForm = /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(form) || categories.some(category => ["mega", "gigantamax"].includes(category));
+    if (!selectedForm || selectedForm === "기본폼") return !specialBaseForm && (Number(pokemon.is_base_form) === 1 || form === "기본폼");
+    if (["메가진화", "원시회귀"].includes(selectedForm)) return categories.includes("mega") || form.startsWith("메가") || form.startsWith(selectedForm) || /(mega|mega_evolution|primal)/i.test(form);
+    if (selectedForm === "거다이맥스") return categories.includes("gigantamax") || /^(gigantamax|gmax|거다이맥스)/i.test(form);
+    if (selectedForm === "다이맥스") return categories.includes("dynamax") || (/^(dynamax|다이맥스)$/i.test(form) && !/gmax|gigantamax/i.test(form));
+    return form === selectedForm || learnsetFormLabel(form) === learnsetFormLabel(selectedForm);
   });
   $("goLearnsetPokemon").innerHTML =
     `<option value="">포켓몬 선택</option>` +
@@ -2082,18 +2093,26 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
 }
 
 function loadGoLearnsetFormOptions(selectedForm) {
-  const formEntries = new Map([["기본폼", {form_name: "기본폼", is_base_form: 1, form_categories: []}]]);
+  const formEntries = new Map([
+    ["메가진화", {form_name: "메가진화", form_categories: ["mega"]}],
+    ["원시회귀", {form_name: "원시회귀", form_categories: ["mega"]}],
+    ["다이맥스", {form_name: "다이맥스", form_categories: ["dynamax"]}],
+    ["거다이맥스", {form_name: "거다이맥스", form_categories: ["gigantamax"]}]
+  ]);
   for (const pokemon of adminItems) {
     const form = String(pokemon.form_name || pokemon.pokemon_form || "").trim();
+    if (!form || form === "기본폼") continue;
+    if (/mega|primal|gigantamax|gmax|dynamax|메가|원시회귀|다이맥스|거다이맥스/i.test(form)) continue;
     if (form && !formEntries.has(form)) formEntries.set(form, pokemon);
   }
   const selectedPokemon = adminItems.find(pokemon => String(pokemon.id) === $("goLearnsetPokemon").value);
   const currentForm = selectedForm ?? (
     selectedPokemon && /메가|원시|다이맥스|거다이맥스/.test(String(selectedPokemon.form_name || ""))
       ? selectedPokemon.form_name
-      : $("goLearnsetForm").value || "기본폼"
+      : $("goLearnsetForm").value || ""
   );
-  if (currentForm && !formEntries.has(currentForm)) formEntries.set(currentForm, {form_name: currentForm, form_categories: []});
+  const normalizedCurrentForm = currentForm === "기본폼" ? "" : currentForm;
+  if (normalizedCurrentForm && !formEntries.has(normalizedCurrentForm)) formEntries.set(normalizedCurrentForm, {form_name: normalizedCurrentForm, form_categories: []});
   const darmanitanOrder = ["기본폼", "달마모드", "가라르", "가라르 기본폼", "가라르달마모드", "가라르 달마모드"];
   const isDarmanitan = Number(selectedPokemon?.national_number) === 555;
   const groupedForms = new Map();
@@ -2101,18 +2120,16 @@ function loadGoLearnsetFormOptions(selectedForm) {
     const aIndex = isDarmanitan ? darmanitanOrder.indexOf(learnsetFormLabel(a)) : -1;
     const bIndex = isDarmanitan ? darmanitanOrder.indexOf(learnsetFormLabel(b)) : -1;
     if (aIndex >= 0 || bIndex >= 0) return (aIndex < 0 ? 99 : aIndex) - (bIndex < 0 ? 99 : bIndex);
-    if (a === "기본폼") return -1;
-    if (b === "기본폼") return 1;
     return new Intl.Collator("ko").compare(learnsetFormLabel(a), learnsetFormLabel(b));
   }).forEach(([form, pokemon]) => {
     const category = learnsetFormCategoryLabel(pokemon);
     if (!groupedForms.has(category)) groupedForms.set(category, []);
     groupedForms.get(category).push(form);
   });
-  $("goLearnsetForm").innerHTML = [...groupedForms.entries()].map(([category, forms]) =>
+  $("goLearnsetForm").innerHTML = `<option value="">폼 없음 (기본 포켓몬)</option>` + [...groupedForms.entries()].map(([category, forms]) =>
     `<optgroup label="${esc(category)}">${forms.map(form => `<option value="${esc(form)}">${esc(learnsetFormLabel(form))}</option>`).join("")}</optgroup>`
   ).join("");
-  $("goLearnsetForm").value = formEntries.has(currentForm) ? currentForm : "기본폼";
+  $("goLearnsetForm").value = formEntries.has(normalizedCurrentForm) ? normalizedCurrentForm : "";
   loadGoLearnsetPokemonOptions($("goLearnsetPokemon").value);
 }
 
@@ -2142,6 +2159,7 @@ const moves = adminGoMoves
 }
 
 async function loadGoLearnsets() {
+  loadGoLearnsetFormOptions();
   loadGoLearnsetPokemonOptions();
   loadGoLearnsetMoveOptions();
   const data = await api("/api/admin/go-learnsets");
@@ -2199,8 +2217,8 @@ $("goLearnsetListPicker").addEventListener("change", () => {
   const item = adminGoLearnsets.find(row => String(row.id) === $("goLearnsetListPicker").value);
   if (!item) { clearGoLearnsetEdit(); return; }
   $("goLearnsetEditId").value = item.id;
-  $("goLearnsetPokemon").value = item.pokemon_id;
   loadGoLearnsetFormOptions(item.form_name || item.pokemon_form || "기본폼");
+  $("goLearnsetPokemon").value = item.pokemon_id;
   $("goLearnsetPokemon").disabled = true;
   $("goLearnsetSlot").value = item.move_slot;
   loadGoLearnsetMoveOptions();
@@ -2311,7 +2329,7 @@ else compactFiltersMedia.addListener(syncFilterDisclosure);
 const dexFilters = ["generationFilter", "formFilter", "typeFilter"];
 function updateFilterSummary() {
   const activeCount = dexFilters.filter(id => $(id).value).length;
-  $("filterSummary").textContent = activeCount ? `${activeCount}개 적용` : "기본폼만";
+  $("filterSummary").textContent = activeCount ? `${activeCount}개 적용` : "기본 포켓몬";
 }
 for (const filterId of dexFilters) $(filterId).addEventListener("change", () => {
   updateFilterSummary();

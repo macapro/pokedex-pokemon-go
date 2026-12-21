@@ -153,6 +153,11 @@ function validPokemon(body) {
   const formCategories = Array.isArray(body.form_categories)
     ? [...new Set(body.form_categories.map(category => cleanString(category, 30)))]
     : [];
+  const rawFormName = cleanString(body.form_name, 100);
+  const normalizedFormName = rawFormName.toLowerCase();
+  if (/(mega|mega_evolution|메가)/.test(normalizedFormName) && !formCategories.includes("mega")) formCategories.push("mega");
+  if (/(primal|원시회귀)/.test(normalizedFormName) && !formCategories.includes("mega")) formCategories.push("mega");
+  if (/(gigantamax|gmax|거다이맥스)/.test(normalizedFormName) && !formCategories.includes("gigantamax")) formCategories.push("gigantamax");
   if (formCategories.some(category => !allowedFormCategories.has(category))) return null;
   if (genderForm && !formCategories.includes("gender_forms")) {
     formCategories.push("gender_forms");
@@ -173,8 +178,8 @@ function validPokemon(body) {
     slug,
     korean_name: name,
     english_name: cleanString(body.english_name, 100),
-    form_name: cleanString(body.form_name, 100) || "",
-    is_base_form: formCategories.includes("gender_forms") ? 0 : (body.is_base_form ? 1 : 0),
+    form_name: rawFormName,
+    is_base_form: formCategories.some(category => ["gender_forms", "mega", "gigantamax"].includes(category)) || /mega|primal|메가|원시회귀|gigantamax|gmax|거다이맥스/i.test(rawFormName) ? 0 : (body.is_base_form ? 1 : 0),
     gender_form: genderForm,
     form_categories: formCategories,
     generation,
@@ -425,9 +430,16 @@ if (/^[1-9]$/.test(generation)) {
 const showAllZygardeForms = /지가르데|zygarde/i.test(q);
 if (!formCategory && !showAllZygardeForms) {
   sql += ` AND is_base_form = 1
+    AND lower(form_name) NOT LIKE '%mega%'
+    AND lower(form_name) NOT LIKE '%primal%'
+    AND lower(form_name) NOT LIKE '%gigantamax%'
+    AND lower(form_name) NOT LIKE '%gmax%'
+    AND form_name NOT LIKE '메가%'
+    AND form_name NOT LIKE '원시회귀%'
+    AND form_name NOT LIKE '거다이맥스%'
     AND NOT EXISTS (
       SELECT 1 FROM pokemon_form_categories fc
-      WHERE fc.pokemon_id = pokemon.id AND fc.category = 'gender_forms'
+      WHERE fc.pokemon_id = pokemon.id AND fc.category IN ('gender_forms', 'mega', 'gigantamax')
     )`;
 }
 
@@ -441,7 +453,13 @@ if (category === "mythical") {
 }
 
 if (category === "mega") {
-  sql += " AND form_name IN ('메가진화', '원시회귀')";
+  sql += ` AND (
+    form_name LIKE '메가%'
+    OR form_name LIKE '원시회귀%'
+    OR lower(form_name) LIKE '%mega%'
+    OR lower(form_name) LIKE '%primal%'
+    OR EXISTS (SELECT 1 FROM pokemon_form_categories fc WHERE fc.pokemon_id = pokemon.id AND fc.category = 'mega')
+  )`;
 }
 
 if (category === "paradox_past") {
@@ -461,7 +479,12 @@ if (category === "dynamax") {
 }
 
 if (category === "gigantamax") {
-  sql += " AND form_name = '거다이맥스'";
+  sql += ` AND (
+    form_name LIKE '거다이맥스%'
+    OR lower(form_name) LIKE '%gigantamax%'
+    OR lower(form_name) LIKE '%gmax%'
+    OR EXISTS (SELECT 1 FROM pokemon_form_categories fc WHERE fc.pokemon_id = pokemon.id AND fc.category = 'gigantamax')
+  )`;
 }
 
 if (category === "form_change") {
@@ -508,7 +531,9 @@ if (formCategory === "gender_forms") {
   )`;
 } else if (formCategory === "gigantamax") {
   sql += ` AND (
-    form_name = '거다이맥스'
+    form_name LIKE '거다이맥스%'
+    OR lower(form_name) LIKE '%gigantamax%'
+    OR lower(form_name) LIKE '%gmax%'
     OR EXISTS (
       SELECT 1 FROM pokemon_form_categories fc
       WHERE fc.pokemon_id = pokemon.id AND fc.category = 'gigantamax'
@@ -533,7 +558,10 @@ if (formCategory === "gender_forms") {
         SELECT 1 FROM pokemon_form_categories fc
         WHERE fc.pokemon_id = pokemon.id AND fc.category = 'mega'
       )
-      OR form_name IN ('메가진화', '원시회귀')
+      OR form_name LIKE '메가%'
+      OR form_name LIKE '원시회귀%'
+      OR lower(form_name) LIKE '%mega%'
+      OR lower(form_name) LIKE '%primal%'
     )`;
   } else {
     sql += ` AND (
