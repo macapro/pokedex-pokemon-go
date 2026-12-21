@@ -2072,6 +2072,7 @@ function learnsetFormCategoryLabel(pokemon) {
   const translatedFormName = learnsetFormLabel(formName);
   const koreanName = String(pokemon?.korean_name || "");
   const englishName = String(pokemon?.english_name || "");
+  if (Number(pokemon?.national_number) === 718 && formName && formName !== "기본폼" && !/mega|메가진화/i.test(formName)) return formName;
   if (/primal|원시회귀/i.test(formName) || /^원시\s*/u.test(koreanName) || /^primal\b/i.test(englishName)) return "원시회귀";
   if (formName.startsWith("메가진화") || translatedFormName === "메가진화" || categories.includes("mega") || /^메가\s*/u.test(koreanName) || /^mega\b/i.test(englishName)) return "메가진화";
 
