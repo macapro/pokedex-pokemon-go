@@ -738,9 +738,13 @@ function card(p) {
   `;
 }
 function mergePokemonIndexes(staticItems, databaseItems) {
-  const keyFor = item => item.id != null
-    ? `id:${item.id}`
-    : `${item.national_number || ""}:${item.form_name || "기본폼"}:${item.slug || item.korean_name || ""}`;
+  // Static JSON and D1 may assign different numeric IDs to the same form.
+  // Slug is the stable cross-source identity; using ID first duplicated forms.
+  const keyFor = item => item.slug
+    ? `slug:${String(item.slug).trim().toLowerCase()}`
+    : item.id != null
+      ? `id:${item.id}`
+      : `${item.national_number || ""}:${item.form_name || "기본폼"}:${item.korean_name || ""}`;
   const rows = new Map();
   for (const item of staticItems || []) rows.set(keyFor(item), item);
   for (const item of databaseItems || []) rows.set(keyFor(item), item);
