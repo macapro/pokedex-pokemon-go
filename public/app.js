@@ -2204,10 +2204,10 @@ async function loadGoLearnsets() {
   const previous = picker.value;
   const selectedPokemonId = Number($("goLearnsetPokemon").value || 0);
   const selectedPokemon = adminItems.find(item => Number(item.id) === selectedPokemonId);
+  // Vivillon's patterns are separate Pokédex entries. Keep the picker scoped
+  // to the exact selected pattern just like every other Pokémon form.
   const visibleLearnsets = selectedPokemonId
-    ? Number(selectedPokemon?.national_number) === 666
-      ? adminGoLearnsets.filter(item => Number(item.national_number) === 666)
-      : adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId)
+    ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId)
     : adminGoLearnsets;
   const learnsetGroups = new Map();
   for (const item of visibleLearnsets) {
