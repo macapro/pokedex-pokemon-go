@@ -833,7 +833,7 @@ $("publicMainMoveResults").addEventListener("click", event => {
       const image = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
       const displayName = pokemonDisplayName(p);
       const displayCategory = learnsetFormCategoryLabel(p);
-      const showFormSuffix = !["메가", "거다이맥스"].includes(displayCategory);
+      const showFormSuffix = !["메가진화", "거다이맥스"].includes(displayCategory);
       return `<button type="button" class="main-move-learner" data-pokemon-id="${p.id}">
         ${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : ""}
         <span>No.${String(p.national_number).padStart(4, "0")}</span><strong>${esc(displayName)}</strong>${showFormSuffix ? `<small>${esc(learnsetFormLabel(p.form_name || "기본폼"))}</small>` : ""}
@@ -2058,7 +2058,7 @@ $("raidRecommendationCancel").addEventListener(
 let adminGoLearnsets = [];
 
 const learnsetFormCategoryLabels = {
-  mega: "메가", terastal: "테라스탈", dynamax: "다이맥스",
+  mega: "메가진화", terastal: "테라스탈", dynamax: "다이맥스",
   primal: "원시회귀",
   gigantamax: "거다이맥스", paradox_past: "패러독스(과거)", paradox_future: "패러독스(미래)",
   ultra_beast: "울트라비스트", alola: "리전폼(알로라)", galar: "리전폼(가라르)",
@@ -2073,7 +2073,7 @@ function learnsetFormCategoryLabel(pokemon) {
   const koreanName = String(pokemon?.korean_name || "");
   const englishName = String(pokemon?.english_name || "");
   if (/primal|원시회귀/i.test(formName) || /^원시\s*/u.test(koreanName) || /^primal\b/i.test(englishName)) return "원시회귀";
-  if (formName.startsWith("메가진화") || ["원시회귀", "메가진화"].includes(translatedFormName) || categories.includes("mega") || /^메가\s*/u.test(koreanName) || /^mega\b/i.test(englishName)) return "메가";
+  if (formName.startsWith("메가진화") || translatedFormName === "메가진화" || categories.includes("mega") || /^메가\s*/u.test(koreanName) || /^mega\b/i.test(englishName)) return "메가진화";
 
   if (/거다이맥스|gigantamax|gmax/i.test(formName) || categories.includes("gigantamax") || /^거다이맥스\s*/u.test(koreanName) || /^(gigantamax|gmax)\b/i.test(englishName)) return "거다이맥스";
   if (/^다이맥스$|^dynamax$/i.test(formName) || categories.includes("dynamax")) return "다이맥스";
@@ -2109,7 +2109,7 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
     [...matchingPokemon].sort((a, b) => Number(a.national_number) - Number(b.national_number) || pokemonFormOrder(a) - pokemonFormOrder(b) || learnsetFormLabel(a.form_name || "").localeCompare(learnsetFormLabel(b.form_name || ""), "ko")).map(pokemon => `
       <option value="${pokemon.id}" data-search="${esc(`${pokemon.english_name || ""} ${pokemon.slug || ""}`)}">
         No.${String(pokemon.national_number).padStart(4, "0")}
-        ${esc(pokemonDisplayName(pokemon))}${["메가", "거다이맥스"].includes(learnsetFormCategoryLabel(pokemon)) ? "" : ` · ${esc(learnsetFormLabel(pokemon.form_name || "기본폼"))}`}
+        ${esc(pokemonDisplayName(pokemon))}${["메가진화", "거다이맥스"].includes(learnsetFormCategoryLabel(pokemon)) ? "" : ` · ${esc(learnsetFormLabel(pokemon.form_name || "기본폼"))}`}
       </option>
     `).join("");
   enhanceSearchableSelect("goLearnsetPokemon", "포켓몬 이름 또는 도감 번호 검색");
@@ -2215,7 +2215,7 @@ async function loadGoLearnsets() {
       const pokemonForm = String(pokemon?.form_name || "기본폼");
       const pokemonCategory = learnsetFormCategoryLabel(pokemon);
       const displayPokemon = pokemonDisplayName(pokemon || item);
-      const form = pokemonCategory === "원시회귀" ? "원시회귀" : pokemonCategory === "메가"
+      const form = pokemonCategory === "원시회귀" ? "원시회귀" : pokemonCategory === "메가진화"
         ? (/원시회귀|primal/i.test(pokemonForm) ? "원시회귀" : "메가진화")
         : pokemonCategory === "거다이맥스" ? "거다이맥스" : learnsetFormLabel(pokemonForm);
 
