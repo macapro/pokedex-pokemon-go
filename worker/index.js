@@ -142,6 +142,7 @@ function validPokemon(body) {
   const number = Number(body.national_number);
   const name = cleanString(body.korean_name, 80);
   const slug = cleanString(body.slug, 100).toLowerCase();
+  const englishName = cleanString(body.english_name, 100);
   const generation = body.generation === "" || body.generation == null
     ? null : Number(body.generation);
   const genderForm = cleanString(body.gender_form, 10);
@@ -153,11 +154,15 @@ function validPokemon(body) {
   const formCategories = Array.isArray(body.form_categories)
     ? [...new Set(body.form_categories.map(category => cleanString(category, 30)))]
     : [];
-  const rawFormName = cleanString(body.form_name, 100);
+  let rawFormName = cleanString(body.form_name, 100);
+  const megaByIdentity = /^메가/.test(name) || /^mega\b/i.test(englishName) || /^mega[-_]/i.test(slug);
+  const gigantamaxByIdentity = /^거다이맥스/.test(name) || /^gigantamax\b/i.test(englishName) || /^(gigantamax|gmax)[-_]/i.test(slug);
+  if (megaByIdentity && (!rawFormName || /^(기본폼|normal|standard)$/i.test(rawFormName))) rawFormName = "메가진화";
+  if (gigantamaxByIdentity && (!rawFormName || /^(기본폼|normal|standard)$/i.test(rawFormName))) rawFormName = "거다이맥스";
   const normalizedFormName = rawFormName.toLowerCase();
-  if (/(mega|mega_evolution|메가)/.test(normalizedFormName) && !formCategories.includes("mega")) formCategories.push("mega");
+  if ((/(mega|mega_evolution|메가)/.test(normalizedFormName) || megaByIdentity) && !formCategories.includes("mega")) formCategories.push("mega");
   if (/(primal|원시회귀)/.test(normalizedFormName) && !formCategories.includes("mega")) formCategories.push("mega");
-  if (/(gigantamax|gmax|거다이맥스)/.test(normalizedFormName) && !formCategories.includes("gigantamax")) formCategories.push("gigantamax");
+  if ((/(gigantamax|gmax|거다이맥스)/.test(normalizedFormName) || gigantamaxByIdentity) && !formCategories.includes("gigantamax")) formCategories.push("gigantamax");
   if (formCategories.some(category => !allowedFormCategories.has(category))) return null;
   if (genderForm && !formCategories.includes("gender_forms")) {
     formCategories.push("gender_forms");
@@ -177,7 +182,7 @@ function validPokemon(body) {
     national_number: number,
     slug,
     korean_name: name,
-    english_name: cleanString(body.english_name, 100),
+    english_name: englishName,
     form_name: rawFormName,
     is_base_form: formCategories.some(category => ["gender_forms", "mega", "gigantamax"].includes(category)) || /mega|primal|메가|원시회귀|gigantamax|gmax|거다이맥스/i.test(rawFormName) ? 0 : (body.is_base_form ? 1 : 0),
     gender_form: genderForm,
