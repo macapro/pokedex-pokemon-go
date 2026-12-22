@@ -1,4 +1,4 @@
-const API_ORIGIN = "https://pokedex-pokemon-go.gaiogaang16.workers.dev";
+const API_ORIGIN = "https://pokedex-pokemon-go-private.gaiogaang16.workers.dev";
 
 export async function onRequest({ request }) {
   const incoming = new URL(request.url);
