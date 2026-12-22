@@ -1070,6 +1070,12 @@ function setIvInputs(attack, defense, stamina, level) {
   $("ivStaminaInput").value = stamina;
   $("ivCalcLevelSelect").value = String(level);
 }
+function applyIvAppraisalInputs() {
+  if (!ivAppraisalIV) return;
+  $("ivAttackInput").value = ivAppraisalIV.attack;
+  $("ivDefenseInput").value = ivAppraisalIV.defense;
+  $("ivStaminaInput").value = ivAppraisalIV.stamina;
+}
 function showIvProjection(stats, level, attack, defense, stamina) {
   const value = goCpAtLevel(stats, level, attack, defense, stamina);
   $("ivPowerUpResults").innerHTML = value
@@ -1485,6 +1491,7 @@ $("ivAppraisalInput").addEventListener("change", async event => {
   try {
     ivAppraisalIV = await analyzeIvAppraisalImage(file);
     $("ivAppraisalStatus").textContent = `평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15. CP·HP 후보와 대조합니다.`;
+    applyIvAppraisalInputs();
     if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) await findIvMatches({automatic:true});
   } catch (error) {
     ivAppraisalIV = null;
@@ -1559,6 +1566,7 @@ $("ivPhotoInput").addEventListener("change", async event => {
       try {
         ivAppraisalIV = await analyzeIvAppraisalImage(file);
         $("ivAppraisalStatus").textContent = `전체 사진 평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · 체력 ${ivAppraisalIV.stamina}/15`;
+        applyIvAppraisalInputs();
       } catch (barError) {
         ivAppraisalIV = null;
         $("ivAppraisalStatus").textContent = `평가 막대 자동 인식 실패: ${barError.message}`;
