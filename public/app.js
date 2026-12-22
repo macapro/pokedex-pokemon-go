@@ -1177,21 +1177,79 @@ function makeIvOcrImage(file) {
     image.src = sourceUrl;
   });
 }
-function detectIvPokemonFromOcr(raw) {
-  const text = String(raw || "").toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, "");
-  if (!text || !ivPokemonItems.length) return null;
-  const matches = ivPokemonItems.map(p => ({
-    p,
-    names: [p.korean_name, p.english_name].filter(Boolean).map(v => String(v).toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, ""))
-  })).filter(row => row.names.some(name => name.length >= 2 && text.includes(name)));
-  if (!matches.length) return null;
-  const score = row => Math.max(0, ...row.names.filter(name => text.includes(name)).map(name => name.length));
-  matches.sort((a,b) => score(b)-score(a));
-  const top = matches.filter(row => score(row) === score(matches[0]));
-  if (top.length === 1) return top[0].p;
-  const base = top.filter(row => Number(row.p.is_base_form) === 1 || !row.p.form_name || row.p.form_name === "기본폼");
-  return base.length === 1 ? base[0].p : null;
+function normalizeIvPokemonName(value) {
+  return String(value || "").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu, "");
 }
+function getIvPokemonImage(p, shiny = false) {
+  if (shiny) return p.home_shiny_image_url || p.shiny_image_url || p.home_image_url || p.image_url || defaultPokemonArtwork(p);
+  return p.home_image_url || p.image_url || defaultPokemonArtwork(p);
+}
+function detectIvPokemonFromOcr(raw) {
+  const source = String(raw || "").toLocaleLowerCase().normalize("NFKC");
+  const text = normalizeIvPokemonName(source);
+  if (!text || !ivPokemonItems.length) return {pokemon:null,candidates:[],shiny:/색이 다른|이로치|shiny/.test(source)};
+  const aliases = (() => { try { return JSON.parse(localStorage.getItem("ivPokemonOcrAliases") || "{}"); } catch { return {}; } })();
+  const savedId = aliases[text];
+  const saved = ivPokemonItems.find(p => String(p.id) === String(savedId));
+  const shiny = /색이 다른|이로치|shiny/.test(source);
+  if (saved) return {pokemon:saved,candidates:[saved],shiny,remembered:true};
+  const rows = ivPokemonItems.map(p => {
+    const name = normalizeIvPokemonName(p.korean_name);
+    const english = normalizeIvPokemonName(p.english_name);
+    const form = normalizeIvPokemonName(p.form_name);
+    const formKo = normalizeIvPokemonName(formNameKo(p.form_name));
+    const variants = [name,english,name+formKo,formKo+name,name+form,form+name].filter(v => v.length >= 2);
+    let score = 0;
+    for (const variant of variants) {
+      if (text === variant) score = Math.max(score, 120 + variant.length);
+      else if (text.includes(variant) || variant.includes(text)) score = Math.max(score, 85 + Math.min(text.length,variant.length));
+    }
+    const tokens = [p.korean_name,p.english_name,p.form_name,formNameKo(p.form_name)].flatMap(v => String(v || "").normalize("NFKC").toLocaleLowerCase().split(/[^\\p{L}\\p{N}]+/u)).filter(v => v.length >= 2);
+    const tokenHits = tokens.filter(token => normalizeIvPokemonName(source).includes(normalizeIvPokemonName(token)));
+    if (tokens.length && tokenHits.length) score = Math.max(score, 55 + Math.round(tokenHits.length / tokens.length * 35));
+    return {p,score};
+  }).filter(row => row.score > 0).sort((a,b) => b.score-a.score || Number(a.p.national_number)-Number(b.p.national_number));
+  const candidates = rows.slice(0,8).map(row => row.p);
+  const top = rows.filter(row => row.score === rows[0]?.score);
+  const pokemon = top.length === 1 && rows[0].score >= 85 ? top[0].p : null;
+  return {pokemon,candidates,shiny};
+}
+function renderIvPokemonCandidates(candidates, shiny = false) {
+  const host = $("ivPokemonCandidates");
+  if (!host) return;
+  if (!candidates.length) {
+    host.innerHTML = '<p class="muted">이름과 비슷한 포켓몬을 찾지 못했습니다. 포켓몬 이름 일부를 검색해 주세요.</p>';
+    return;
+  }
+  host.innerHTML = '<p class="muted">이름이 다르게 등록된 경우에도 폼 이름을 함께 비교했습니다. 맞는 포켓몬을 선택하세요.</p>' +
+    candidates.map(p => {
+      const normal = getIvPokemonImage(p,false), shinyUrl = p.home_shiny_image_url || p.shiny_image_url || "";
+      const chosen = shiny && shinyUrl ? shinyUrl : normal;
+      return `<article class="iv-pokemon-candidate"><img src="${esc(chosen)}" alt="${esc(p.korean_name)}"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong><small>${esc(formNameKo(p.form_name))} · ${esc(p.english_name || "")}</small><div class="iv-candidate-actions"><button type="button" data-iv-pokemon-pick="${esc(p.id)}">이 포켓몬 선택</button>${shinyUrl ? `<button type="button" data-iv-shiny-pick="${esc(p.id)}">색이 다른 모습</button>` : ""}<button type="button" data-iv-pokemon-remember="${esc(p.id)}">이 이름으로 기억</button></div></div></article>`;
+    }).join("");
+  host._candidates = candidates;
+  host.dataset.shiny = shiny ? "1" : "0";
+}
+$("ivPokemonCandidates").addEventListener("click", event => {
+  const button = event.target.closest("[data-iv-pokemon-pick],[data-iv-shiny-pick],[data-iv-pokemon-remember]");
+  if (!button) return;
+  const id = button.dataset.ivPokemonPick || button.dataset.ivShinyPick || button.dataset.ivPokemonRemember;
+  const p = ivPokemonItems.find(item => String(item.id) === String(id));
+  if (!p) return;
+  if (button.hasAttribute("data-iv-pokemon-remember")) {
+    const raw = normalizeIvPokemonName($("ivPhotoStatus").dataset.ocrText || $("ivPokemonSearch").value);
+    try { const aliases=JSON.parse(localStorage.getItem("ivPokemonOcrAliases") || "{}"); aliases[raw]=String(p.id); localStorage.setItem("ivPokemonOcrAliases",JSON.stringify(aliases)); } catch {}
+  }
+  $("ivPokemonSearch").value = p.korean_name || p.english_name || "";
+  renderIvPokemonOptions($("ivPokemonSearch").value);
+  $("ivPokemonSelect").value = String(p.id);
+  if (button.hasAttribute("data-iv-shiny-pick")) {
+    const url = p.home_shiny_image_url || p.shiny_image_url;
+    if (url) $("ivPhotoStatus").insertAdjacentHTML("beforeend", '<p class="muted">색이 다른 모습(이로치) 이미지를 선택했습니다.</p>');
+  }
+  $("ivPokemonCandidates").innerHTML = `<p class="muted">${esc(p.korean_name)} · ${esc(formNameKo(p.form_name))} 선택 완료${button.hasAttribute("data-iv-pokemon-remember") ? " · 다음부터 이 OCR 이름을 자동 연결합니다." : ""}</p>`;
+  if (ivPhotoReady) findIvMatches({automatic:true});
+});
 function parseIvOcrText(raw) {
   const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
   const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
@@ -1232,11 +1290,17 @@ $("ivPhotoInput").addEventListener("change", async event => {
       const enhanced = parseIvOcrText(processedResult.data.text);
       const cp = enhanced.cp || original.cp;
       const hp = enhanced.hp || original.hp;\n      const detectedLevel = enhanced.level || original.level;
-      const detectedPokemon = detectIvPokemonFromOcr(original.text + " " + enhanced.text);
+      const detection = detectIvPokemonFromOcr(original.text + " " + enhanced.text);
+      const detectedPokemon = detection.pokemon;
+      $("ivPhotoStatus").dataset.ocrText = original.text + " " + enhanced.text;
       if (detectedPokemon) {
         $("ivPokemonSearch").value = detectedPokemon.korean_name || detectedPokemon.english_name || "";
         renderIvPokemonOptions($("ivPokemonSearch").value);
         $("ivPokemonSelect").value = String(detectedPokemon.id);
+        $("ivPokemonCandidates").innerHTML = `<p class="muted">${esc(detectedPokemon.korean_name)} · ${esc(formNameKo(detectedPokemon.form_name))}${detection.remembered ? " · 저장한 이름 연결을 적용했습니다." : " 자동 인식했습니다."}</p>`;
+      } else {
+        renderIvPokemonCandidates(detection.candidates, detection.shiny);
+        if (detection.candidates.length) $("ivPhotoStatus").textContent = "포켓몬 이름을 정확히 찾지 못해 비슷한 포켓몬을 표시했습니다. 맞는 폼을 선택해 주세요.";
       }\n      if (detectedLevel) $("ivLevelSelect").value = String(detectedLevel);
       if (cp) $("ivCpInput").value = cp;
       if (hp) $("ivHpInput").value = hp;
