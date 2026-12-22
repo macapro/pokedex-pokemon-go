@@ -1031,9 +1031,9 @@ let ivPhotoReady = false;
 function renderIvPokemonOptions(query = "") {
   const select = $("ivPokemonSelect");
   const selected = select.value;
-  const normalized = String(query || "").toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, "");
+  const normalized = String(query || "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
   const filtered = ivPokemonItems.filter(p => {
-    const haystack = [p.korean_name, p.english_name, p.form_name, p.national_number, `No.${p.national_number}`].join(" ").toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, "");
+    const haystack = [p.korean_name, p.english_name, p.form_name, p.national_number, `No.${p.national_number}`].join(" ").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
     return !normalized || haystack.includes(normalized);
   });
   select.innerHTML = `<option value="">포켓몬 선택 (${filtered.length}마리)</option>${filtered.map(p => `<option value="${esc(p.id)}">No.${String(p.national_number).padStart(4, "0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`).join("")}`;
@@ -1193,7 +1193,7 @@ function makeIvOcrImage(file) {
   });
 }
 function normalizeIvPokemonName(value) {
-  return String(value || "").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu, "");
+  return String(value || "").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
 }
 function getIvPokemonImage(p, shiny = false) {
   if (shiny) return p.home_shiny_image_url || p.shiny_image_url || p.home_image_url || p.image_url || defaultPokemonArtwork(p);
@@ -1227,9 +1227,12 @@ function detectIvPokemonFromOcr(raw) {
     if (exactBase.length) score = Math.max(score, 120 + Math.max(...exactBase.map(v => v.length)));
     return {p,score};
   }).filter(row => row.score > 0).sort((a,b) => b.score-a.score || Number(a.p.national_number)-Number(b.p.national_number));
-  const candidates = rows.slice(0,8).map(row => row.p);
+  // OCR hallucinations can accidentally contain several unrelated species names.
+  // Never show a broad list of unrelated Pokémon as if they came from the photo.
+  const species = [...new Set(rows.map(row => Number(row.p.national_number)))];
+  const candidates = species.length === 1 ? rows.slice(0,8).map(row => row.p) : [];
   const top = rows.filter(row => row.score === rows[0]?.score);
-  const pokemon = top.length === 1 && rows[0].score >= 78 ? top[0].p : null;
+  const pokemon = species.length === 1 && top.length === 1 && rows[0].score >= 78 ? top[0].p : null;
   return {pokemon,candidates,shiny};
 }
 function renderIvPokemonCandidates(candidates, shiny = false) {
