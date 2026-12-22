@@ -1068,14 +1068,15 @@ function applyIvAppraisalInputs() {
   $("ivStaminaInput").value = ivAppraisalIV.stamina;
 }
 function showIvIvResult() {
-  const values = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => Number($(id).value));
-  if (!values.every(value => Number.isInteger(value) && value >= 0 && value <= 15)) {
+  const rawValues = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
+  const values = rawValues.map(Number);
+  if (rawValues.some(value => value === "") || !values.every(value => Number.isInteger(value) && value >= 0 && value <= 15)) {
     $("ivCalculatorResults").innerHTML = '<p class="empty">평가 사진을 첨부하거나 공격·방어·HP IV를 각각 0~15로 입력해 주세요.</p>';
     return;
   }
   const [attack, defense, stamina] = values;
   const total = attack + defense + stamina;
-  const percent = Math.round(total / 45 * 100);
+  const percent = (total / 45 * 100).toFixed(1);
   const stars = total === 45 ? "별 3개 · 완벽한 개체" : total >= 37 ? "별 3개" : total >= 30 ? "별 2개" : total >= 23 ? "별 1개" : "별 0개";
   const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
   $("ivCalculatorResults").innerHTML = `
