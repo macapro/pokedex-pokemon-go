@@ -1097,11 +1097,18 @@ async function findIvMatches({ automatic = false } = {}) {
     matches.sort((a, b) => Number(b.percent) - Number(a.percent) || a.level - b.level);
     ivCurrentMatches = matches;
     if (matches.length) {
+      const ivKeys = [...new Set(matches.map(row => `${row.attack}-${row.defense}-${row.stamina}`))];
+      const levelValues = [...new Set(matches.map(row => row.level))].sort((a,b)=>a-b);
       const best = matches[0];
-      setIvInputs(best.attack, best.defense, best.stamina, best.level);
+      if (ivKeys.length === 1) {
+        setIvInputs(best.attack, best.defense, best.stamina, best.level);
+        showIvProjection(stats, best.level, best.attack, best.defense, best.stamina);
+      } else {
+        $("ivPowerUpResults").innerHTML = "";
+      }
+      const levelText = levelValues.length === 1 ? `레벨 ${formatGoLevel(levelValues[0])}` : `추정 레벨 ${formatGoLevel(levelValues[0])}~${formatGoLevel(levelValues[levelValues.length-1])} (${levelValues.length}개 후보)`;
       const cards = matches.map((row, index) => `<button type="button" class="iv-result-card iv-match-choice ${index === 0 ? "is-selected" : ""}" data-iv-match-index="${index}"><strong>${row.percent}% IV</strong><span>레벨 ${formatGoLevel(row.level)} · 공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></button>`).join("");
-      results.innerHTML = `<h3>가능한 IV 조합 ${matches.length}개 · 높은 IV부터 표시</h3><div class="iv-result-grid">${cards}</div><p class="muted">조합을 누르면 해당 IV로 강화 예상치가 바뀝니다.</p>`;
-      showIvProjection(stats, best.level, best.attack, best.defense, best.stamina);
+      results.innerHTML = `<h3>CP·HP 일치 · ${levelText}</h3><p class="muted">가능한 조합 ${matches.length}개${ivKeys.length > 1 ? " · 평가 화면 확인 전에는 IV를 자동 확정하지 않습니다." : " · IV 조합이 하나로 확인됐습니다."}</p><div class="iv-result-grid">${cards}</div>`;
     } else {
       $("ivPowerUpResults").innerHTML = "";
       results.innerHTML = '<p class="empty">일치하는 조합이 없습니다. 포켓몬·레벨·CP·HP를 확인해 주세요. 레벨 자동 추정도 사용해 보세요.</p>';
@@ -1174,10 +1181,12 @@ function parseIvOcrText(raw) {
   const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
   const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
     || text.match(/(?:전투력|CP)[^\d]{0,12}(\d{2,5})/i);
-  const hpMatch = text.match(/\bHP\b\s*[:：]?\s*(\d{1,4})/i)
-    || text.match(/(?:체력|HP)[^\d]{0,12}(\d{1,4})/i)
-    || text.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/);
-  return { cp: cpMatch?.[1] || "", hp: hpMatch?.[1] || "", text };
+  const hpMatch = text.match(/\\bHP\\b\\s*[:：]?\\s*(\\d{1,4})/i)
+    || text.match(/(?:체력|HP)[^\\d]{0,12}(\\d{1,4})/i)
+    || text.match(/\\b(\\d{1,4})\\s*\\/\\s*\\d{1,4}\\b/);
+  const levelMatch = text.match(/(?:레벨|LEVEL|LV\\.?)[^\\d]{0,8}(\\d{1,2}(?:[.,]\\d)?)/i);
+  const parsedLevel = levelMatch ? Number(levelMatch[1].replace(",", ".")) : null;
+  return { cp: cpMatch?.[1] || "", hp: hpMatch?.[1] || "", level: Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 51 ? parsedLevel : null, text };
 }
 $("ivPhotoInput").addEventListener("change", async event => {
   const file = event.target.files?.[0];
@@ -1202,10 +1211,10 @@ $("ivPhotoInput").addEventListener("change", async event => {
       const original = parseIvOcrText(originalResult.data.text);
       const enhanced = parseIvOcrText(processedResult.data.text);
       const cp = enhanced.cp || original.cp;
-      const hp = enhanced.hp || original.hp;
+      const hp = enhanced.hp || original.hp;\n      const detectedLevel = enhanced.level || original.level;\n      if (detectedLevel) $("ivLevelSelect").value = String(detectedLevel);
       if (cp) $("ivCpInput").value = cp;
       if (hp) $("ivHpInput").value = hp;
-      const found = [cp && `CP ${cp}`, hp && `HP ${hp}`].filter(Boolean);
+      const found = [cp && `CP ${cp}`, hp && `HP ${hp}`, detectedLevel && `레벨 ${formatGoLevel(detectedLevel)}`].filter(Boolean);
       ivPhotoReady = found.length === 2;
       if (ivPhotoReady) {
         status.textContent = `${found.join(" · ")} 인식 완료. 선택한 포켓몬의 능력치와 대조해 IV와 레벨을 계산합니다.`;
