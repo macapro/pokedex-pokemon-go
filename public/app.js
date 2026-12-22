@@ -6,7 +6,7 @@ const dialog = $("adminDialog");
 let adminItems = [];
 let adminPokemonPickerItems = [];
 function adminPokemonIdentityKey(item) {
-  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s_\\-·ㆍ()[\\]{}]/g, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
   return [Number(item.national_number) || 0, normalize(item.form_name || "기본폼"), normalize(item.gender_form || "")].join(":");
 }
 function findDuplicateAdminPokemon(items) {
@@ -969,7 +969,7 @@ async function getPublicMainMoveDex() {
 }
 async function renderPublicMainMoveSearch() {
   const rawQuery = String($("publicMainMoveSearch").value || "").trim();
-  const query = rawQuery.toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
   const result = $("publicMainMoveResults");
   const learners = $("publicMainMoveLearners");
   learners.innerHTML = "";
@@ -1010,8 +1010,8 @@ async function renderPublicMainMoveSearch() {
       generations: [...new Set(move.generations)].sort((a, b) => a - b),
       pokemon: move.pokemon.sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"))
     }));
-    if (query !== String($("publicMainMoveSearch").value || "").trim().toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "")) return;
-    const matches = moves.filter(move => move.name.toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "").includes(query)).slice(0, 60);
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
     result.innerHTML = matches.length ? matches.map((move, index) => `
       <button type="button" class="public-main-move-result" data-main-move-index="${index}">
         <strong>${esc(move.name)}</strong><small>${move.generations.map(gen => `${gen}세대`).join(" · ") || "세대 정보 없음"} · 배우는 포켓몬/폼 ${move.pokemon.length}개</small>
@@ -1041,9 +1041,9 @@ let ivPhotoObjectUrl = "";
 function renderIvPokemonOptions(query = "") {
   const select = $("ivPokemonSelect");
   const selected = select.value;
-  const normalized = String(query || "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
   const filtered = ivPokemonItems.filter(p => {
-    const haystack = [p.korean_name, p.english_name, p.form_name, p.national_number, `No.${p.national_number}`].join(" ").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
     return !normalized || haystack.includes(normalized);
   });
   select.innerHTML = `<option value="">포켓몬 선택 (${filtered.length}마리)</option>${filtered.map(p => `<option value="${esc(p.id)}">No.${String(p.national_number).padStart(4, "0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`).join("")}`;
@@ -1166,7 +1166,7 @@ function makeIvOcrImage(file) {
   });
 }
 function normalizeIvPokemonName(value) {
-  return String(value || "").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
 }
 function getIvPokemonImage(p, shiny = false) {
   if (shiny) return p.home_shiny_image_url || p.shiny_image_url || p.home_image_url || p.image_url || defaultPokemonArtwork(p);
@@ -1529,7 +1529,7 @@ $("publicMainMoveLearners").addEventListener("click", event => {
   if (button) openPokemonDetail(button.dataset.pokemonId);
 });
 function normalizeLegendaryFormKey(value, nationalNumber) {
-  const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s_()（）-]+/g, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
   if (!form || ["기본폼", "기본", "normal", "standard", "hero"].includes(form)) return "hero";
   if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) return "crowned_sword";
   if (["방패왕", "방패왕폼", "왕의방패", "crownedshield", "shield"].includes(form)) return "crowned_shield";
@@ -2095,7 +2095,7 @@ async function loadPublic() {
     if (!publicSnapshotPromise) publicSnapshotPromise = getPublishedPokemonIndex();
     const allItems = await publicSnapshotPromise;
     publicPokemonSnapshot = allItems;
-    const normalizeSearch = value => String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]/g, "");
     const query = normalizeSearch(q);
     const formNames = {
       mega: ["메가진화", "원시회귀"], terastal: ["테라스탈"], dynamax: ["다이맥스"],
