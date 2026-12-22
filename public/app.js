@@ -1028,6 +1028,10 @@ $("closeMainMoves").addEventListener("click", () => $("mainMovesDialog").close()
 $("closeIvCalculator").addEventListener("click", () => $("ivCalculatorDialog").close());
 let ivPokemonItems = [];
 let ivPhotoReady = false;
+let ivAppraisalIV = null;
+let ivPhotoObjectUrl = "";
+let ivAppraisalObjectUrl = "";
+
 function renderIvPokemonOptions(query = "") {
   const select = $("ivPokemonSelect");
   const selected = select.value;
@@ -1040,9 +1044,7 @@ function renderIvPokemonOptions(query = "") {
   if (filtered.some(p => String(p.id) === selected)) select.value = selected;
 }
 $("ivPokemonSearch").addEventListener("input", event => renderIvPokemonOptions(event.target.value));
-$("openIvCalculator").addEventListener("click", async () => {
-  const modal = $("ivCalculatorDialog");
-  if (!modal.open) modal.showModal();
+async function ensureIvPokemonItems() {
   if (ivPokemonItems.length) return;
   const select = $("ivPokemonSelect");
   select.disabled = true;
@@ -1050,130 +1052,80 @@ $("openIvCalculator").addEventListener("click", async () => {
     const items = await getPublishedPokemonIndex();
     ivPokemonItems = [...items].sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"));
     renderIvPokemonOptions($("ivPokemonSearch").value);
-  } catch (error) {
-    $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`;
   } finally { select.disabled = false; }
+}
+$("openIvCalculator").addEventListener("click", async () => {
+  const modal = $("ivCalculatorDialog");
+  if (!modal.open) modal.showModal();
+  try { await ensureIvPokemonItems(); }
+  catch (error) { $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`; }
 });
-for (let level = 1; level <= 50; level += 0.5) {
-  const value = Number(level.toFixed(1));
-  $("ivLevelSelect").insertAdjacentHTML("beforeend", `<option value="${value}">레벨 ${formatGoLevel(value)}</option>`);
-  if (value !== 1) $("ivCalcLevelSelect").insertAdjacentHTML("beforeend", `<option value="${value}">레벨 ${formatGoLevel(value)}</option>`);
-}
-$("ivLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51 · 베스트 버디</option>');
-$("ivCalcLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51 · 베스트 버디</option>');
-let ivCurrentMatches = [];
-let ivCurrentStats = null;
-let ivAppraisalIV = null;
-function setIvInputs(attack, defense, stamina, level) {
-  $("ivAttackInput").value = attack;
-  $("ivDefenseInput").value = defense;
-  $("ivStaminaInput").value = stamina;
-  $("ivCalcLevelSelect").value = String(level);
-}
+
 function applyIvAppraisalInputs() {
   if (!ivAppraisalIV) return;
   $("ivAttackInput").value = ivAppraisalIV.attack;
   $("ivDefenseInput").value = ivAppraisalIV.defense;
   $("ivStaminaInput").value = ivAppraisalIV.stamina;
 }
-function showIvProjection(stats, level, attack, defense, stamina) {
-  const value = goCpAtLevel(stats, level, attack, defense, stamina);
-  $("ivPowerUpResults").innerHTML = value
-    ? `<div class="iv-cp-result"><strong>레벨 ${formatGoLevel(level)}</strong><span>CP ${value.cp}</span><span>HP ${value.hp}</span></div>${renderIvPowerUpTable(stats, level, attack, defense, stamina)}`
-    : '<p class="empty">선택한 레벨의 CP·HP를 계산할 수 없습니다.</p>';
-}
-async function loadIvPokemonStats(pokemonId) {
-  const data = await getStaticPokemonDetail(pokemonId);
-  const stats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(pokemonId)) || data.go_stats?.[0];
-  if (stats?.attack == null || stats?.defense == null || stats?.stamina == null) throw new Error("이 포켓몬의 GO 능력치가 등록되지 않았습니다.");
-  ivCurrentStats = stats;
-  return stats;
-}
-async function findIvMatches({ automatic = false } = {}) {
-  const results = $("ivCalculatorResults");
-  const pokemonId = $("ivPokemonSelect").value;
-  const level = Number($("ivLevelSelect").value);
-  const targetCp = Number($("ivCpInput").value);
-  const targetHp = Number($("ivHpInput").value);
-  if (!pokemonId || !targetCp || !targetHp) {
-    if (!automatic) results.innerHTML = `<p class="empty">포켓몬과 현재 CP·HP를 입력해 주세요.</p>`;
+function showIvIvResult() {
+  const rawValues = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
+  const values = rawValues.map(Number);
+  if (rawValues.some(value => value === "") || !values.every(value => Number.isInteger(value) && value >= 0 && value <= 15)) {
+    $("ivCalculatorResults").innerHTML = '<p class="empty">평가 사진을 첨부하거나 공격·방어·HP IV를 각각 0~15로 입력해 주세요.</p>';
     return;
   }
-  results.innerHTML = '<p class="muted">가능한 레벨과 IV 조합을 찾는 중…</p>';
-  try {
-    const stats = await loadIvPokemonStats(pokemonId);
-    const levels = level === 0 ? Array.from({length: 99}, (_, i) => Number((1 + i * 0.5).toFixed(1))).concat(51) : [level];
-    const matches = [];
-    for (const candidateLevel of levels) {
-      for (let attack = 0; attack <= 15; attack++) for (let defense = 0; defense <= 15; defense++) for (let stamina = 0; stamina <= 15; stamina++) {
-        const value = goCpAtLevel(stats, candidateLevel, attack, defense, stamina);
-        if (value?.cp === targetCp && value.hp === targetHp && (!ivAppraisalIV || (attack === ivAppraisalIV.attack && defense === ivAppraisalIV.defense && stamina === ivAppraisalIV.stamina))) matches.push({ level: candidateLevel, attack, defense, stamina, percent: Math.floor((attack + defense + stamina) / 45 * 100) });
-      }
-    }
-    // Sort by level and IV values only; never rank or preselect by IV percentage.
-    matches.sort((a, b) => a.level - b.level || a.attack - b.attack || a.defense - b.defense || a.stamina - b.stamina);
-    ivCurrentMatches = matches;
-    if (matches.length) {
-      const ivKeys = [...new Set(matches.map(row => `${row.attack}-${row.defense}-${row.stamina}`))];
-      const levelValues = [...new Set(matches.map(row => row.level))].sort((a,b)=>a-b);
-      if (ivKeys.length === 1) {
-        const exactIv = matches[0];
-        setIvInputs(exactIv.attack, exactIv.defense, exactIv.stamina, exactIv.level);
-        showIvProjection(stats, exactIv.level, exactIv.attack, exactIv.defense, exactIv.stamina);
-      } else {
-        // Several IV combinations fit this Pokémon's CP/HP: clear stale values and require an explicit choice.
-        $("ivAttackInput").value = "";
-        $("ivDefenseInput").value = "";
-        $("ivStaminaInput").value = "";
-        $("ivPowerUpResults").innerHTML = "";
-      }
-      const levelText = levelValues.length === 1 ? `레벨 ${formatGoLevel(levelValues[0])}` : `추정 레벨 ${formatGoLevel(levelValues[0])}~${formatGoLevel(levelValues[levelValues.length-1])} (${levelValues.length}개 후보)`;
-      const cards = matches.map((row, index) => `<button type="button" class="iv-result-card iv-match-choice" data-iv-match-index="${index}"><strong>${row.percent}% IV</strong><span>레벨 ${formatGoLevel(row.level)} · 공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></button>`).join("");
-      results.innerHTML = `<h3>CP·HP 일치 · ${levelText}</h3><p class="muted">${ivKeys.length > 1 ? "여러 IV 조합이 해당 포켓몬의 CP·HP와 일치합니다. 실제 조합을 눌러 선택하세요." : "해당 포켓몬의 CP·HP에 맞는 IV 조합이 하나로 확인됐습니다."} (후보 ${matches.length}개)</p><div class="iv-result-grid">${cards}</div>`;
-    } else {
-      $("ivPowerUpResults").innerHTML = "";
-      results.innerHTML = '<p class="empty">일치하는 조합이 없습니다. 포켓몬·레벨·CP·HP를 확인해 주세요. 레벨 자동 추정도 사용해 보세요.</p>';
-    }
-  } catch (error) { results.innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
+  const [attack, defense, stamina] = values;
+  const total = attack + defense + stamina;
+  const percent = (total / 45 * 100).toFixed(1);
+  const stars = total === 45 ? "별 3개 · 완벽한 개체" : total >= 37 ? "별 3개" : total >= 30 ? "별 2개" : total >= 23 ? "별 1개" : "별 0개";
+  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+  $("ivCalculatorResults").innerHTML = `
+    <section class="iv-summary-card">
+      <div class="iv-summary-heading"><strong>${pokemon ? esc(pokemon.korean_name) : "개체값 분석 결과"}</strong><span>${percent}%</span></div>
+      <div class="iv-total-track"><span style="width:${percent}%"></span></div>
+      <p class="iv-rating">${stars} · 총 ${total}/45</p>
+      <div class="iv-stat-grid">
+        <div><span>공격</span><strong>${attack}<small>/15</small></strong></div>
+        <div><span>방어</span><strong>${defense}<small>/15</small></strong></div>
+        <div><span>HP</span><strong>${stamina}<small>/15</small></strong></div>
+      </div>
+      <p class="muted">평가 막대에서 읽은 값 또는 직접 입력한 값입니다. 사진 인식 결과는 막대가 선명한지 확인해 주세요.</p>
+    </section>`;
 }
-$("ivCalculatorResults").addEventListener("click", event => {
-  const button = event.target.closest("[data-iv-match-index]");
-  if (!button) return;
-  const match = ivCurrentMatches[Number(button.dataset.ivMatchIndex)];
-  if (!match || !ivCurrentStats) return;
-  $("ivCalculatorResults").querySelectorAll("[data-iv-match-index]").forEach(item => item.classList.toggle("is-selected", item === button));
-  setIvInputs(match.attack, match.defense, match.stamina, match.level);
-  showIvProjection(ivCurrentStats, match.level, match.attack, match.defense, match.stamina);
-});
-$("ivCalculatorForm").addEventListener("submit", async event => {
+function findIvMatches() {
+  if (ivAppraisalIV) applyIvAppraisalInputs();
+  showIvIvResult();
+}
+$("ivCalculatorForm").addEventListener("submit", event => {
   event.preventDefault();
-  await findIvMatches();
+  showIvIvResult();
 });
-$("ivPokemonSelect").addEventListener("change", () => { if (ivPhotoReady) findIvMatches({automatic:true}); });
-$("ivLevelSelect").addEventListener("change", () => { if (ivPhotoReady) findIvMatches({automatic:true}); });
-$("ivCpInput").addEventListener("input", () => { if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) findIvMatches({automatic:true}); });
-$("ivHpInput").addEventListener("input", () => { if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) findIvMatches({automatic:true}); });
-$("calculateCpFromIv").addEventListener("click", async () => {
-  const pokemonId = $("ivPokemonSelect").value;
-  const level = Number($("ivCalcLevelSelect").value);
-  const attack = Number($("ivAttackInput").value);
-  const defense = Number($("ivDefenseInput").value);
-  const stamina = Number($("ivStaminaInput").value);
-  if (!pokemonId) { $("ivPowerUpResults").innerHTML = '<p class="empty">먼저 포켓몬을 선택해 주세요.</p>'; return; }
-  if (![attack, defense, stamina].every(value => Number.isInteger(value) && value >= 0 && value <= 15)) { $("ivPowerUpResults").innerHTML = '<p class="empty">IV는 각각 0~15 사이의 정수로 입력해 주세요.</p>'; return; }
+$("ivPokemonSelect").addEventListener("change", () => {
+  if (ivAppraisalIV) showIvIvResult();
+});
+$("ivAppraisalInput").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const status = $("ivAppraisalStatus");
+  ivAppraisalIV = null;
+  $("ivAttackInput").value = $("ivDefenseInput").value = $("ivStaminaInput").value = "";
+  if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
+  if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
+  if (ivAppraisalObjectUrl) URL.revokeObjectURL(ivAppraisalObjectUrl);
+  ivAppraisalObjectUrl = URL.createObjectURL(file);
+  $("ivAppraisalPreview").src = ivAppraisalObjectUrl;
+  $("ivAppraisalPreview").hidden = false;
+  status.textContent = "평가 막대 3개를 분석하고 있습니다…";
   try {
-    const stats = await loadIvPokemonStats(pokemonId);
-    showIvProjection(stats, level, attack, defense, stamina);
-  } catch (error) { $("ivPowerUpResults").innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
+    ivAppraisalIV = await analyzeIvAppraisalImage(file);
+    applyIvAppraisalInputs();
+    status.textContent = `평가 막대 인식 완료: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15`;
+    showIvIvResult();
+  } catch (error) {
+    ivAppraisalIV = null;
+    status.textContent = error.message;
+  }
 });
-for (const id of ["ivAttackInput", "ivDefenseInput", "ivStaminaInput", "ivCalcLevelSelect"]) {
-  $(id).addEventListener("change", () => {
-    if (!$("ivPokemonSelect").value || !ivCurrentStats) return;
-    const attack = Number($("ivAttackInput").value), defense = Number($("ivDefenseInput").value), stamina = Number($("ivStaminaInput").value), level = Number($("ivCalcLevelSelect").value);
-    if ([attack, defense, stamina].every(value => Number.isInteger(value) && value >= 0 && value <= 15)) showIvProjection(ivCurrentStats, level, attack, defense, stamina);
-  });
-}
-let ivPhotoObjectUrl = "";
 function makeIvOcrImage(file) {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -1483,126 +1435,54 @@ function analyzeIvAppraisalImage(file) {
     image.src = url;
   });
 }
-$("ivAppraisalInput").addEventListener("change", async event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const status = $("ivAppraisalStatus");
-  status.textContent = "평가 막대 3개를 분석하고 있습니다…";
-  try {
-    ivAppraisalIV = await analyzeIvAppraisalImage(file);
-    $("ivAppraisalStatus").textContent = `평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15. CP·HP 후보와 대조합니다.`;
-    applyIvAppraisalInputs();
-    if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) await findIvMatches({automatic:true});
-    // Keep the directly recognized appraisal IVs after CP/HP candidate calculation.
-    applyIvAppraisalInputs();
-  } catch (error) {
-    ivAppraisalIV = null;
-    status.textContent = error.message;
-  }
-});
-
-function parseIvOcrText(raw) {
-  // Read labelled values even when OCR places the number on the next line.
-  // Never take weight/height measurements as HP.
-  const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
-  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const isMeasurementLine = line => /몸무게|무게|키\s*[:：]|height|weight|\bkg\b|\bcm\b/i.test(line);
-  const labelledValue = (labels, maxDigits) => {
-    const label = new RegExp(labels, "i");
-    for (let i = 0; i < lines.length; i++) {
-      if (isMeasurementLine(lines[i]) || !label.test(lines[i])) continue;
-      const sameLine = lines[i].match(new RegExp("(?:CP|HP|전투력|체력)\\s*[:：]?\\s*(\\d{1," + maxDigits + "})", "i"));
-      if (sameLine) return sameLine[1];
-      const afterLabel = lines[i].replace(label, "").replace(/[:：]/g, "").trim();
-      const candidate = afterLabel.match(new RegExp("^([0-9Il]{1," + maxDigits + "})$"));
-      if (candidate) return candidate[1].replace(/[Il]/g, "1");
-      const next = lines[i + 1] || "";
-      if (!isMeasurementLine(next) && new RegExp("^[0-9Il]{1," + maxDigits + "}$").test(next)) return next.replace(/[Il]/g, "1");
-    }
-    return "";
-  };
-  const cp = labelledValue("\\bCP\\b|전투력", 5);
-  const hp = labelledValue("\\bHP\\b|체력", 3);
-  const levelMatch = text.match(/(?:레벨|LEVEL|LV\\.?)\\s*[^\\d]{0,8}(\\d{1,2}(?:[.,]\\d)?)/i);
-  const parsedLevel = levelMatch ? Number(levelMatch[1].replace(",", ".")) : null;
-  return { cp, hp, level: Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 51 ? parsedLevel : null, text };
-}
 $("ivPhotoInput").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   const status = $("ivPhotoStatus");
-  ivPhotoReady = false;
-  // Do not let values from a previous upload masquerade as OCR results for this photo.
-  $("ivCpInput").value = "";
-  $("ivHpInput").value = "";
+  ivPhotoReady = true;
   ivAppraisalIV = null;
-  $("ivAppraisalStatus").textContent = "새 사진의 평가 막대를 확인하고 있습니다…";
-  $("ivCalculatorResults").innerHTML = '<p class="empty">새 사진의 CP·HP를 읽은 뒤 계산합니다.</p>';
+  $("ivAttackInput").value = $("ivDefenseInput").value = $("ivStaminaInput").value = "";
   if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
   if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
   if (ivPhotoObjectUrl) URL.revokeObjectURL(ivPhotoObjectUrl);
   ivPhotoObjectUrl = URL.createObjectURL(file);
   $("ivPhotoPreview").src = ivPhotoObjectUrl;
   $("ivPhotoPreview").hidden = false;
-  status.textContent = "사진을 선명하게 보정한 뒤 CP·HP를 읽고 있습니다…";
-  $("ivCalculatorResults").innerHTML = '<p class="muted">사진 속 CP·HP 숫자를 분석하고 있습니다…</p>';
+  status.textContent = "사진에서 포켓몬 이름과 평가 막대를 확인하고 있습니다…";
+  $("ivPokemonCandidates").innerHTML = "";
   try {
-    if (!ivPokemonItems.length) {
-      const items = await getPublishedPokemonIndex();
-      ivPokemonItems = [...items].sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"));
-      renderIvPokemonOptions($("ivPokemonSearch").value);
-    }
+    await ensureIvPokemonItems();
     if (!window.Tesseract?.createWorker) throw new Error("사진 인식 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
     const worker = await Tesseract.createWorker("kor+eng");
     try {
       const processed = await makeIvOcrImage(file);
       const originalResult = await worker.recognize(file);
       const processedResult = await worker.recognize(processed);
-      const original = parseIvOcrText(originalResult.data.text);
-      const enhanced = parseIvOcrText(processedResult.data.text);
-      const cp = enhanced.cp || original.cp;
-      const hp = enhanced.hp || original.hp;
-      const detectedLevel = enhanced.level || original.level;
-      const detection = detectIvPokemonFromOcr(original.text + " " + enhanced.text);
-      // A single full-screen appraisal screenshot can provide both CP/HP OCR and the three IV bars.
-      try {
-        ivAppraisalIV = await analyzeIvAppraisalImage(file);
-        $("ivAppraisalStatus").textContent = `전체 사진 평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · 체력 ${ivAppraisalIV.stamina}/15`;
-        applyIvAppraisalInputs();
-      } catch (barError) {
-        ivAppraisalIV = null;
-        $("ivAppraisalStatus").textContent = `평가 막대 자동 인식 실패: ${barError.message}`;
-      }
-      const detectedPokemon = detection.pokemon;
-      $("ivPhotoStatus").dataset.ocrText = original.text + " " + enhanced.text;
-      if (detectedPokemon) {
-        $("ivPokemonSearch").value = detectedPokemon.korean_name || detectedPokemon.english_name || "";
+      const rawText = originalResult.data.text + " " + processedResult.data.text;
+      $("ivPhotoStatus").dataset.ocrText = rawText;
+      const detection = detectIvPokemonFromOcr(rawText);
+      if (detection.pokemon) {
+        $("ivPokemonSearch").value = detection.pokemon.korean_name || detection.pokemon.english_name || "";
         renderIvPokemonOptions($("ivPokemonSearch").value);
-        $("ivPokemonSelect").value = String(detectedPokemon.id);
-        $("ivPokemonCandidates").innerHTML = `<p class="muted">${esc(detectedPokemon.korean_name)} · ${esc(formNameKo(detectedPokemon.form_name))}${detection.remembered ? " · 저장한 이름 연결을 적용했습니다." : " 자동 인식했습니다."}</p>`;
+        $("ivPokemonSelect").value = String(detection.pokemon.id);
+        $("ivPokemonCandidates").innerHTML = `<p class="muted">${esc(detection.pokemon.korean_name)} · ${esc(formNameKo(detection.pokemon.form_name))} 자동 인식 완료</p>`;
       } else {
         renderIvPokemonCandidates(detection.candidates, detection.shiny);
-        if (detection.candidates.length) $("ivPhotoStatus").textContent = "포켓몬 이름을 정확히 찾지 못해 비슷한 포켓몬을 표시했습니다. 맞는 폼을 선택해 주세요.";
       }
-      if (detectedLevel) $("ivLevelSelect").value = String(detectedLevel);
-      if (cp) $("ivCpInput").value = cp;
-      if (hp) $("ivHpInput").value = hp;
-      const found = [detectedPokemon && `포켓몬 ${detectedPokemon.korean_name}`, cp && `CP ${cp}`, hp && `HP ${hp}`, detectedLevel && `레벨 ${formatGoLevel(detectedLevel)}`].filter(Boolean);
-      ivPhotoReady = Boolean(cp && hp);
-      if (ivPhotoReady) {
-        status.textContent = `${found.join(" · ")} 인식 완료. ${ivAppraisalIV ? "평가 막대까지 인식했습니다." : "평가 막대는 사진에서 확인되지 않았습니다."} ${detectedPokemon ? "포켓몬을 자동 선택했습니다." : "포켓몬 이름 일부만으로 후보를 찾거나 검색해 선택할 수 있습니다."}`;
-        if ($("ivPokemonSelect").value) await findIvMatches({automatic:true});
-        else $("ivCalculatorResults").innerHTML = '<p class="empty">포켓몬을 위 검색칸에서 선택하면 사진의 CP·HP로 IV와 레벨을 자동 추정합니다.</p>';
-        // CP/HP matching can update or clear IV fields; the appraisal bars are authoritative.
-        if (ivAppraisalIV) applyIvAppraisalInputs();
-      } else {
-        status.textContent = `${found.join(" · ") || "CP·HP를 읽지 못했습니다."} 사진을 확인하고 인식되지 않은 값을 직접 입력한 뒤 포켓몬을 선택해 주세요.`;
-        $("ivCalculatorResults").innerHTML = '<p class="empty">CP와 HP가 모두 입력되면 IV·레벨 추정이 가능합니다. 숫자가 잘 보이도록 포켓몬 정보 화면을 크게 캡처해 주세요.</p>';
+      try {
+        ivAppraisalIV = await analyzeIvAppraisalImage(file);
+        applyIvAppraisalInputs();
+        $("ivAppraisalStatus").textContent = `같은 사진에서 평가 막대 인식 완료: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15`;
+      } catch (barError) {
+        $("ivAppraisalStatus").textContent = `이 사진에서 평가 막대를 찾지 못했습니다. 평가 화면을 별도 첨부해 주세요. (${barError.message})`;
       }
+      status.textContent = detection.pokemon ? "포켓몬 이름을 인식했습니다. 평가 막대 결과를 확인해 주세요." : "포켓몬 이름을 자동으로 찾지 못했습니다. 아래 검색칸에서 직접 선택해 주세요.";
+      if (ivAppraisalIV) showIvIvResult();
+      else $("ivCalculatorResults").innerHTML = '<p class="empty">평가 화면 사진을 추가하거나 IV를 직접 입력하면 결과를 계산합니다.</p>';
     } finally { await worker.terminate(); }
   } catch (error) {
-    status.textContent = `사진 인식에 실패했습니다: ${error.message}`;
-    $("ivCalculatorResults").innerHTML = '<p class="empty">사진 인식에 실패했습니다. CP와 HP를 직접 입력해도 IV·레벨을 계산할 수 있습니다.</p>';
+    status.textContent = `사진 분석 중 오류: ${error.message}`;
+    $("ivCalculatorResults").innerHTML = '<p class="empty">평가 사진을 별도로 첨부하거나 IV를 직접 입력해 주세요.</p>';
   }
 });
 $("publicMainMoveResults").addEventListener("click", event => {

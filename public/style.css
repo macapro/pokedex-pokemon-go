@@ -301,6 +301,19 @@
 .main-moves-dialog .main-moves-dex { max-width: none; margin: 0; padding: 0; border: 0; }
 .main-moves-dialog .detail-header { margin-bottom: 14px; }
 .iv-calculator-dialog { width: min(680px, calc(100% - 24px)); }
+.iv-summary-card { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, #fff); }
+.iv-summary-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
+.iv-summary-heading span { color: var(--red); font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.iv-total-track { height: 9px; margin-top: 12px; overflow: hidden; border-radius: 99px; background: var(--soft); }
+.iv-total-track span { display: block; height: 100%; border-radius: inherit; background: var(--red); }
+.iv-rating { margin: 9px 0 14px; color: var(--muted); font-size: 12px; font-weight: 800; }
+.iv-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.iv-stat-grid > div { display: flex; flex-direction: column; gap: 5px; padding: 12px; border-radius: 9px; background: var(--soft); }
+.iv-stat-grid span { color: var(--muted); font-size: 12px; }
+.iv-stat-grid strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.iv-stat-grid small { color: var(--muted); font-size: 11px; }
+.iv-summary-card > .muted { margin: 13px 0 0; font-size: 11px; line-height: 1.6; }
+
 .iv-calculator-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
 .iv-calculator-form .iv-wide { grid-column: 1 / -1; }
 .iv-section-title { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 900; }
