@@ -1278,18 +1278,23 @@ function analyzeIvAppraisalImage(file) {
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        // Scan the entire screenshot. Saturated red/orange/yellow/green bar pixels
-        // are grouped by horizontal row so the three appraisal bars can be found
-        // even when the user has not cropped the image.
+        const isFill = (r,g,b) => {
+          const max = Math.max(r,g,b), min = Math.min(r,g,b);
+          return max > 105 && max - min > 38 && max > b * 1.18 &&
+            ((r > g * 1.06 && g > b * 1.08) || (g > r * 1.06 && r > b * 1.08) || (r > 150 && g < 125 && r > b * 1.35));
+        };
+        const isTrack = (r,g,b) => {
+          const max = Math.max(r,g,b), min = Math.min(r,g,b);
+          return max > 42 && max < 205 && max - min < 32;
+        };
         const rows = [];
         for (let y = 0; y < height; y++) {
           let count = 0, left = width, right = -1;
           for (let x = 0; x < width; x++) {
-            const i = (y * width + x) * 4, r = data[i], g = data[i+1], b = data[i+2];
-            const max = Math.max(r,g,b), min = Math.min(r,g,b);
-            const vividBar = max > 105 && max - min > 38 && max > b * 1.18 &&
-              ((r > g * 1.06 && g > b * 1.08) || (g > r * 1.06 && r > b * 1.08) || (r > 150 && g < 125 && r > b * 1.35));
-            if (vividBar) { count++; left = Math.min(left,x); right = Math.max(right,x); }
+            const i = (y * width + x) * 4;
+            if (isFill(data[i], data[i+1], data[i+2])) {
+              count++; left = Math.min(left,x); right = Math.max(right,x);
+            }
           }
           if (count >= Math.max(7, width * 0.012)) rows.push({ y, count, left, right });
         }
@@ -1302,13 +1307,12 @@ function analyzeIvAppraisalImage(file) {
         }
         const bands = groups.filter(g => g.rows.length >= Math.max(2, height * 0.002))
           .map(g => ({
-            y: (g.start + g.end) / 2,
+            y: (g.start + g.end) / 2, top: g.start, bottom: g.end,
             left: Math.min(...g.rows.map(r => r.left)),
             right: Math.max(...g.rows.map(r => r.right)),
             width: Math.max(...g.rows.map(r => r.right - r.left + 1)),
             density: Math.max(...g.rows.map(r => r.count))
           })).filter(b => b.width > width * 0.045 && b.density > width * 0.012);
-        // Remove nearby fragments belonging to the same bar.
         const merged = [];
         for (const band of bands) {
           const previous = merged[merged.length - 1];
@@ -1316,15 +1320,39 @@ function analyzeIvAppraisalImage(file) {
             if (band.width * band.density > previous.width * previous.density) merged[merged.length - 1] = band;
           } else merged.push(band);
         }
-        URL.revokeObjectURL(url);
-        if (merged.length < 3) return reject(new Error("사진 전체에서 평가 막대 3개를 찾지 못했어요. 포켓몬 GO 평가 화면이 선명하게 보이는 사진인지 확인해 주세요."));
-        // The three most plausible bar rows are the three strongest separated
-        // horizontal colored bands; use their common detected track width as scale.
+        if (merged.length < 3) throw new Error("평가 막대 3개를 찾지 못했습니다. 평가 화면 전체가 선명하게 보이도록 첨부해 주세요.");
         const strongest = [...merged].sort((a,b) => b.width * b.density - a.width * a.density).slice(0,3).sort((a,b) => a.y-b.y);
-        const trackWidth = Math.max(...strongest.map(b => b.width));
-        const values = strongest.map(b => Math.max(0, Math.min(15, Math.round((b.width / trackWidth) * 15))));
+        // Use the empty grey track to estimate the full bar width. The longest fill is NOT assumed to be 15.
+        const tracks = strongest.map(band => {
+          let bestRun = 0, bestEnd = null;
+          const y0 = Math.max(0, Math.floor(band.top - 1));
+          const y1 = Math.min(height - 1, Math.ceil(band.bottom + 1));
+          for (let y = y0; y <= y1; y++) {
+            let run = 0, runEnd = band.right;
+            for (let x = band.right + 1; x < Math.min(width, band.right + Math.round(width * 0.55)); x++) {
+              const i = (y * width + x) * 4;
+              if (isTrack(data[i], data[i+1], data[i+2])) { run++; runEnd = x; }
+              else if (run) break;
+            }
+            if (run > bestRun) { bestRun = run; bestEnd = runEnd; }
+          }
+          return { start: band.left, fillEnd: band.right, trackEnd: bestRun >= Math.max(4, band.width * 0.08) ? bestEnd : null };
+        });
+        const knownEnds = tracks.map(t => t.trackEnd).filter(Number.isFinite).sort((a,b)=>a-b);
+        if (!knownEnds.length) throw new Error("막대의 빈 트랙 끝을 확인하지 못해 IV를 확정하지 않았습니다. 평가 화면을 다시 첨부해 주세요.");
+        const trackEnd = knownEnds[Math.floor(knownEnds.length / 2)];
+        const values = tracks.map(t => {
+          const total = trackEnd - t.start + 1;
+          const filled = Math.max(0, Math.min(total, t.fillEnd - t.start + 1));
+          return Math.max(0, Math.min(15, Math.round(filled / total * 15)));
+        });
+        if (trackEnd <= Math.max(...tracks.map(t=>t.start))) throw new Error("막대 비율을 안정적으로 측정하지 못했습니다.");
+        URL.revokeObjectURL(url);
         resolve({ attack: values[0], defense: values[1], stamina: values[2] });
-      } catch (error) { URL.revokeObjectURL(url); reject(error); }
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        reject(error);
+      }
     };
     image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("평가 사진을 읽을 수 없습니다.")); };
     image.src = url;
