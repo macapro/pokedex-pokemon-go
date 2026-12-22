@@ -1291,7 +1291,9 @@ function analyzeIvAppraisalImage(file) {
         const isTrack = (r,g,b) => {
           const max = Math.max(r,g,b), min = Math.min(r,g,b);
           // The appraisal track is neutral grey and can be very dark on some displays.
-          return max > 22 && max < 220 && max - min < 42;
+          // The grey remainder is rendered around RGB 226 on modern GO screenshots.
+          // The old <220 ceiling rejected the actual track and caused false candidates.
+          return max > 150 && max < 250 && max - min < 28;
         };
         // A red appraisal bar represents a full 15/15 stat. Because it has no
         // visible grey remainder, its own colored endpoint is also the track end.
@@ -1300,10 +1302,12 @@ function analyzeIvAppraisalImage(file) {
         // Standard appraisal screenshot: three orange bars are inside the lower-left
         // portion of the leader appraisal card. Restrict both axes to avoid feathers,
         // HP bar, badge and other colored UI outside that card.
-        const scanLeft = Math.round(width * 0.10);
-        const scanRight = Math.round(width * 0.52);
-        const scanTop = Math.round(height * 0.69);
-        const scanBottom = Math.round(height * 0.90);
+        const scanLeft = Math.round(width * 0.08);
+        const scanRight = Math.round(width * 0.46);
+        // Exclude the orange Ho-Oh feathers above the appraisal card; the three
+        // stat bars sit lower in the screenshot (roughly 76–86% of image height).
+        const scanTop = Math.round(height * 0.73);
+        const scanBottom = Math.round(height * 0.89);
         // A colored label or icon can share the same scanline as a stat bar.
         // Keep the longest horizontal color run instead of spanning every colored
         // pixel on that row. Small gaps are joined to tolerate segmented/antialiased bars.
