@@ -1803,7 +1803,7 @@ async function openPokemonDetail(id) {
   return section(title, moves, m =>
     item(
       m.name_ko || m.name_en,
-      `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}${m.is_legacy ? " · 레거시" : ""}`
+      `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}${m.is_legacy ? " · 레거시" : ""}`
     )
   );
 };
@@ -1864,7 +1864,7 @@ ${section("레이드 추천 노말기술",
   ),
   m => item(
     m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`
   )
 )}
 ${section("레이드 추천 스페셜기술",
@@ -1873,18 +1873,18 @@ ${section("레이드 추천 스페셜기술",
   ),
   m => item(
     m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`
   )
 )}
 ${section("레이드 추천 거다이기술",
   (data.go_recommendations || []).filter(m => m.move_slot === "GMAX"),
   m => item(m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`)
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
 )}
 ${section("레이드 추천 Z기술",
   (data.go_recommendations || []).filter(m => m.move_slot === "Z"),
   m => item(m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"}`)
+    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
 )}
 ${goMoveSection("노말기술", "노말")}
 
@@ -2473,6 +2473,14 @@ function goMoveListCategory(move) {
   }
   return normalizeGoMoveCategory(move.category);
 }
+function formatGoMoveCooldown(move) {
+  if (move?.cooldown_ms == null || move.cooldown_ms === "") return "쿨다운 미입력";
+  const milliseconds = Number(move.cooldown_ms);
+  if (!Number.isFinite(milliseconds) || milliseconds < 0) return "쿨다운 미입력";
+  const seconds = (milliseconds / 1000).toFixed(2).replace(/\.?0+$/, "");
+  return `쿨다운 ${seconds}초`;
+}
+
 function clearGoMoveForm() {
   $("goMoveEditId").value = "";
   $("goMoveSlot").value = "노말";
@@ -2481,6 +2489,7 @@ function clearGoMoveForm() {
   $("goMoveType").value = "";
   $("goMovePower").value = "";
   $("goMoveEnergy").value = "";
+  $("goMoveCooldown").value = "";
   $("goMoveSave").textContent = "기술 등록";
 }
 
@@ -2513,7 +2522,8 @@ async function loadGoMoves() {
             ${esc(move.name_en || "-")} ·
             ${esc(move.move_type || "-")} ·
             위력 ${move.power ?? "-"} ·
-            에너지 ${move.energy ?? "-"}
+            에너지 ${move.energy ?? "-"} ·
+            ${formatGoMoveCooldown(move)}
           </small>
         </div>
         <div>
@@ -2547,6 +2557,7 @@ async function loadGoMoves() {
       $("goMoveType").value = move.move_type || "";
       $("goMovePower").value = move.power ?? "";
       $("goMoveEnergy").value = move.energy ?? "";
+      $("goMoveCooldown").value = move.cooldown_ms == null ? "" : Number(move.cooldown_ms) / 1000;
 
       $("goMoveSave").textContent = "기술 수정";
       $("goMoveNameKo").focus();
@@ -2611,12 +2622,18 @@ $("goMoveSave").addEventListener("click", async () => {
     power: $("goMovePower").value === ""
       ? null : Number($("goMovePower").value),
     energy: $("goMoveEnergy").value === ""
-      ? null : Number($("goMoveEnergy").value)
+      ? null : Number($("goMoveEnergy").value),
+    cooldown_ms: $("goMoveCooldown").value === ""
+      ? null : Math.round(Number($("goMoveCooldown").value) * 1000)
   };
 
   if (!move.name_ko || !move.name_en) {
     $("goMoveMessage").textContent =
       "한글 기술명과 영문 기술명을 입력해 주세요.";
+    return;
+  }
+  if (move.cooldown_ms !== null && (!Number.isInteger(move.cooldown_ms) || move.cooldown_ms < 0 || move.cooldown_ms > 120000)) {
+    $("goMoveMessage").textContent = "쿨다운은 0초 이상 120초 이하로 입력해 주세요.";
     return;
   }
 
