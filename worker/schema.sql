@@ -68,6 +68,18 @@ CREATE TABLE IF NOT EXISTS evolutions (
   to_pokemon_id INTEGER NOT NULL REFERENCES pokemon(id) ON DELETE CASCADE,
   condition_text TEXT DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS pokemon_go_moves (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name_ko TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  move_type TEXT DEFAULT '',
+  category TEXT NOT NULL,
+  power INTEGER,
+  energy INTEGER,
+  cooldown_ms INTEGER,
+  UNIQUE (name_en, category)
+);
+
 CREATE TABLE IF NOT EXISTS pokemon_go_learnsets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   pokemon_id INTEGER NOT NULL REFERENCES pokemon(id) ON DELETE CASCADE,

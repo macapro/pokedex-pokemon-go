@@ -862,7 +862,8 @@ sql += " ORDER BY national_number, sort_order, id";
             m.move_type,
             m.category AS move_category,
             m.power,
-            m.energy
+            m.energy,
+            m.cooldown_ms
           FROM pokemon_go_recommendations r
           JOIN pokemon p ON p.id = r.pokemon_id
           JOIN pokemon_go_moves m ON m.id = r.move_id
@@ -1196,7 +1197,8 @@ env.DB.prepare(`
       m.move_type,
       m.category,
       m.power,
-      m.energy
+      m.energy,
+      m.cooldown_ms
     FROM pokemon_go_recommendations r
     JOIN pokemon_go_moves m ON m.id = r.move_id
     WHERE r.pokemon_id = ?
@@ -1309,7 +1311,8 @@ if (
       m.move_type,
       m.category,
       m.power,
-      m.energy
+      m.energy,
+      m.cooldown_ms
     FROM pokemon_go_learnsets l
     JOIN pokemon p ON p.id = l.pokemon_id
     JOIN pokemon_go_moves m ON m.id = l.move_id
@@ -2137,7 +2140,10 @@ const moveNameKo = {
         category: endpoint.category,
         power: move.power == null ? null : Number(move.power),
         energy: move.energy_delta == null
-          ? null : Number(move.energy_delta)
+          ? null : Number(move.energy_delta),
+        // PoGoAPI duration is the move's execution time in milliseconds.
+        cooldown_ms: move.duration == null
+          ? null : Number(move.duration)
       });
     }
   }
@@ -2156,21 +2162,24 @@ const moveNameKo = {
             move_type,
             category,
             power,
-            energy
+            energy,
+            cooldown_ms
           )
-          VALUES (?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(name_en, category) DO UPDATE SET
             name_ko = excluded.name_ko,
             move_type = excluded.move_type,
             power = excluded.power,
-            energy = excluded.energy
+            energy = excluded.energy,
+            cooldown_ms = COALESCE(pokemon_go_moves.cooldown_ms, excluded.cooldown_ms)
         `).bind(
           move.name_ko,
           move.name_en,
           move.move_type,
           move.category,
           move.power,
-          move.energy
+          move.energy,
+          move.cooldown_ms
         )
       );
 
