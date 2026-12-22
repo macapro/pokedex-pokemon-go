@@ -601,8 +601,12 @@ export default {
       }
 
       if (path === "/api/admin/login" && request.method === "POST") {
-        const body = await request.json();
+        // Require the first-party site origin and rate-limit password attempts.
+        if (!allowed || origin !== allowed) return json({ error: "허용되지 않은 출처입니다." }, 403, cors);
         if (!env.ADMIN_PASSWORD || !env.AUTH_SECRET) return json({ error: "서버 관리자 비밀값이 설정되지 않았습니다." }, 503, cors);
+        if (!env.ACCOUNT_RATE_LIMITER || !(await accountRequestAllowed(request, env))) {
+          return json({ error: "로그인 요청이 많습니다. 잠시 후 다시 시도해 주세요." }, 429, cors);
+        }
         const supplied = encoder.encode(String(body.password || ""));
         const expected = encoder.encode(env.ADMIN_PASSWORD);
         let diff = supplied.length ^ expected.length;
