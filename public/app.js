@@ -270,7 +270,7 @@ async function refreshD1Status() {
     badge.title = online ? "D1 연결됨" : "D1에 연결할 수 없습니다";
   });
   try {
-    const response = await fetch(`${API_BASE}/api/health`, { cache: "no-store" });
+    const response = await fetch(`${WORKER_BASE}/api/health`, { cache: "no-store", credentials: "omit" });
     const health = await response.json();
     const online = response.ok && health.d1 === "online";
     setStatus(online);
