@@ -1300,7 +1300,9 @@ function analyzeIvAppraisalImage(file) {
         // A colored label or icon can share the same scanline as a stat bar.
         // Keep the longest horizontal color run instead of spanning every colored
         // pixel on that row. Small gaps are joined to tolerate segmented/antialiased bars.
-        const maxFillGap = Math.max(2, Math.round(width * 0.004));
+        // The appraisal bars contain two narrow white divider gaps between the three 5-point segments.
+        // Join those separators so each stat is measured as one continuous filled bar.
+        const maxFillGap = Math.max(8, Math.round(width * 0.012));
         for (let y = 0; y < height; y++) {
           let count = 0, runStart = -1, runEnd = -1;
           const runs = [];
