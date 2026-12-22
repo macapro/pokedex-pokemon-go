@@ -11,8 +11,11 @@ function adminPokemonIdentityKey(item) {
   };
   const number = Number(item.national_number) || 0;
   let form = normalize(item.form_name || "기본폼");
-  // Zacian and Zamazenta each have exactly two Pokédex forms:
-  // Hero of Many Battles is the base form; their crowned forms stay separate.
+  // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
+  // Keep these aliases scoped to their species; Origin and other type forms remain distinct.
+  if (number === 483 && ["어나더폼", "altered", "alteredforme"].includes(form)) form = "기본폼";
+  if (number === 493 && ["노말타입폼", "normal", "normaltype"].includes(form)) form = "기본폼";
+  // Zacian and Zamazenta: Hero is the base form; crowned forms stay separate.
   if (number === 888 || number === 889) {
     if (form.includes("검왕")) form = "검왕";
     else if (form.includes("방패왕")) form = "방패왕";
@@ -805,10 +808,23 @@ function card(p) {
   `;
 }
 function mergePokemonIndexes(staticItems, databaseItems) {
-  // Admin records are authoritative and must never be collapsed against one
-  // another: their stable IDs own their stats, moves, and related records.
-  // Only suppress a static mirror row when an admin record represents it.
-  const adminRows = Array.isArray(databaseItems) ? databaseItems : [];
+  // Keep one public list entry per GO species/form identity. Admin IDs and their
+  // related records remain untouched in storage; only duplicate list rows are hidden.
+  const sourceRows = Array.isArray(databaseItems) ? databaseItems : [];
+  const adminRows = [];
+  const adminByKey = new Map();
+  for (const item of sourceRows) {
+    const key = adminPokemonIdentityKey(item);
+    const existingIndex = adminByKey.get(key);
+    if (existingIndex === undefined) {
+      adminByKey.set(key, adminRows.length);
+      adminRows.push(item);
+      continue;
+    }
+    const existing = adminRows[existingIndex];
+    const isDefault = value => normalizePokemonIdentityText(value?.form_name || "기본폼") === "기본폼";
+    if (!isDefault(existing) && isDefault(item)) adminRows[existingIndex] = item;
+  }
   const adminKeys = new Set(adminRows.map(adminPokemonIdentityKey));
   const staticRows = (Array.isArray(staticItems) ? staticItems : [])
     .filter(item => !adminKeys.has(adminPokemonIdentityKey(item)));
