@@ -1261,9 +1261,9 @@ function parseIvOcrText(raw) {
   const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
   const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
     || text.match(/(?:전투력|CP)[^\d]{0,12}(\d{2,5})/i);
-  const hpMatch = text.match(/\\bHP\\b\\s*[:：]?\\s*(\\d{1,4})/i)
-    || text.match(/(?:체력|HP)[^\\d]{0,12}(\\d{1,4})/i)
-    || text.match(/\\b(\\d{1,4})\\s*\\/\\s*\\d{1,4}\\b/);
+  const hpMatch = text.match(/\bHP\b\s*[:：]?\s*(\d{1,4})/i)
+    || text.match(/(?:체력|HP)[^\d]{0,12}(\d{1,4})/i)
+    || text.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/);
   const levelMatch = text.match(/(?:레벨|LEVEL|LV\\.?)[^\\d]{0,8}(\\d{1,2}(?:[.,]\\d)?)/i);
   const parsedLevel = levelMatch ? Number(levelMatch[1].replace(",", ".")) : null;
   return { cp: cpMatch?.[1] || "", hp: hpMatch?.[1] || "", level: Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 51 ? parsedLevel : null, text };
