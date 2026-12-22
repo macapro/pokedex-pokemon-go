@@ -36,20 +36,14 @@ function goCpAtLevel(stats, level, attackIV = 15, defenseIV = 15, staminaIV = 15
   return { cp: Math.max(10, cp), hp: Math.max(10, hp) };
 }
 function formatGoLevel(level) { return Number.isInteger(Number(level)) ? String(level) : Number(level).toFixed(1); }
-function renderIvPowerUpTable(stats, startLevel, attackIV, defenseIV, staminaIV) {
-  const start = Number(startLevel);
-  if (!Number.isFinite(start) || start < 1 || start > 51) return "";
+function renderIvPowerUpTable(stats, attackIV, defenseIV, staminaIV) {
   const levels = [];
-  for (let level = Math.ceil(start * 2) / 2; level <= 50; level += 0.5) {
-    if (level >= start - 0.001) levels.push(Number(level.toFixed(1)));
-  }
-  if (start <= 51 && !levels.includes(51)) levels.push(51);
-  return `<section class="iv-powerup-section"><h3>이 포켓몬 강화 시 CP · HP 예상</h3><p class="level-cp-basis"><strong>IV ${attackIV}/${defenseIV}/${staminaIV}</strong><span>현재 레벨 ${formatGoLevel(start)}부터 0.5레벨 단위 · 51은 베스트 버디</span></p><div class="level-cp-grid"><table><thead><tr><th>강화 후 레벨</th><th>예상 CP</th><th>예상 HP</th><th>변화 CP</th></tr></thead><tbody>${levels.map((level, index) => {
+  for (let level = 1; level <= 50; level += 0.5) levels.push(Number(level.toFixed(1)));
+  levels.push(51);
+  return `<section class="iv-powerup-section"><h3>레벨별 강화 예상 CP · HP</h3><p class="level-cp-basis"><strong>IV ${attackIV}/${defenseIV}/${staminaIV}</strong><span>레벨 1부터 0.5레벨 단위 · 51은 베스트 버디 적용</span></p><div class="level-cp-grid"><table><thead><tr><th>포켓몬 레벨</th><th>예상 CP</th><th>예상 HP</th></tr></thead><tbody>${levels.map(level => {
     const value = goCpAtLevel(stats, level, attackIV, defenseIV, staminaIV);
-    const previous = index ? goCpAtLevel(stats, levels[index - 1], attackIV, defenseIV, staminaIV) : null;
-    const delta = previous && value ? value.cp - previous.cp : 0;
-    return `<tr class="${Math.abs(level - start) < 0.001 ? "is-current-level" : ""}"><th>${formatGoLevel(level)}${level === 51 ? "*" : ""}</th><td>${value?.cp ?? "-"}</td><td>${value?.hp ?? "-"}</td><td>${index ? (delta >= 0 ? "+" : "") + delta : "현재"}</td></tr>`;
-  }).join("")}</tbody></table></div></section>`;
+    return `<tr class="${level === 1 ? "is-current-level" : ""}"><th>${formatGoLevel(level)}${level === 51 ? "*" : ""}</th><td>${value?.cp ?? "-"}</td><td>${value?.hp ?? "-"}</td></tr>`;
+  }).join("")}</tbody></table></div><p class="muted">* 레벨 51은 베스트 버디 상태에서만 적용됩니다. CP·HP는 게임 내 반올림 규칙에 따른 예상치입니다.</p></section>`;
 }
 let adminDataLoaded = false;
 let adminLoadPromise = null;
@@ -1067,7 +1061,18 @@ function applyIvAppraisalInputs() {
   $("ivDefenseInput").value = ivAppraisalIV.defense;
   $("ivStaminaInput").value = ivAppraisalIV.stamina;
 }
-function showIvIvResult() {
+async function getIvPokemonGoStats(pokemon) {
+  if (!pokemon) return null;
+  const items = await getPublishedPokemonIndex();
+  const speciesForms = items.filter(item => Number(item.national_number) === Number(pokemon.national_number));
+  const basePokemon = speciesForms.find(item => Number(item.is_base_form) === 1) || speciesForms.find(item => item.form_name === "기본폼");
+  const {go} = await getStaticDetailData();
+  const rows = go.pokemon_go_stats || [];
+  return rows.find(row => Number(row.pokemon_id) === Number(pokemon.id))
+    || rows.find(row => Number(row.pokemon_id) === Number(basePokemon?.id))
+    || null;
+}
+async function showIvIvResult() {
   const rawValues = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
   const values = rawValues.map(Number);
   if (rawValues.some(value => value === "") || !values.every(value => Number.isInteger(value) && value >= 0 && value <= 15)) {
@@ -1079,7 +1084,8 @@ function showIvIvResult() {
   const percent = (total / 45 * 100).toFixed(1);
   const stars = total === 45 ? "별 3개 · 완벽한 개체" : total >= 37 ? "별 3개" : total >= 30 ? "별 2개" : total >= 23 ? "별 1개" : "별 0개";
   const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
-  $("ivCalculatorResults").innerHTML = `
+  const result = $("ivCalculatorResults");
+  result.innerHTML = `
     <section class="iv-summary-card">
       <div class="iv-summary-heading"><strong>${pokemon ? esc(pokemon.korean_name) : "개체값 분석 결과"}</strong><span>${percent}%</span></div>
       <div class="iv-total-track"><span style="width:${percent}%"></span></div>
@@ -1090,7 +1096,23 @@ function showIvIvResult() {
         <div><span>HP</span><strong>${stamina}<small>/15</small></strong></div>
       </div>
       <p class="muted">평가 막대에서 읽은 값 또는 직접 입력한 값입니다. 사진 인식 결과는 막대가 선명한지 확인해 주세요.</p>
-    </section>`;
+    </section>
+    <p class="empty">선택한 포켓몬의 기본 능력치를 불러와 레벨별 CP · HP를 계산하고 있습니다…</p>`;
+  if (!pokemon) {
+    result.insertAdjacentHTML("beforeend", '<p class="empty">레벨별 CP · HP를 보려면 포켓몬을 선택해 주세요.</p>');
+    return;
+  }
+  try {
+    const stats = await getIvPokemonGoStats(pokemon);
+    if (!stats || ![stats.attack, stats.defense, stats.stamina].every(value => Number.isFinite(Number(value)))) {
+      result.insertAdjacentHTML("beforeend", '<p class="empty">이 포켓몬의 Pokémon GO 기본 능력치가 없어 레벨별 CP · HP를 계산할 수 없습니다.</p>');
+      return;
+    }
+    result.querySelector(".empty")?.remove();
+    result.insertAdjacentHTML("beforeend", renderIvPowerUpTable(stats, attack, defense, stamina));
+  } catch (error) {
+    result.insertAdjacentHTML("beforeend", `<p class="empty">레벨별 CP · HP 계산 자료를 불러오지 못했습니다: ${esc(error.message)}</p>`);
+  }
 }
 function findIvMatches() {
   if (ivAppraisalIV) applyIvAppraisalInputs();
