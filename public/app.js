@@ -1374,12 +1374,20 @@ $("ivAppraisalInput").addEventListener("change", async event => {
 });
 
 function parseIvOcrText(raw) {
+  // Keep OCR fields line-aware: Pokémon GO's weight/height rows can be mistaken
+  // for HP when OCR merges nearby labels. Never infer HP from an unlabeled number
+  // or a generic fraction; accept only a value explicitly adjacent to HP/체력.
   const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
-  const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
-    || text.match(/(?:전투력|CP)[^\d]{0,12}(\d{2,5})/i);
-  const hpMatch = text.match(/\bHP\b\s*[:：]?\s*(\d{1,4})/i)
-    || text.match(/(?:체력|HP)[^\d]{0,12}(\d{1,4})/i)
-    || text.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const isMeasurementLine = line => /몸무게|무게|키\s*[:：]|height|weight|\bkg\b|\bcm\b/i.test(line);
+  const cpLine = lines.find(line => !isMeasurementLine(line) && /\bCP\b|전투력/i.test(line));
+  const hpLine = lines.find(line => !isMeasurementLine(line) && /\bHP\b|체력/i.test(line));
+  const cpMatch = cpLine?.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
+    || cpLine?.match(/전투력[^\d]{0,12}(\d{2,5})/i)
+    || text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
+    || text.match(/전투력[^\d]{0,12}(\d{2,5})/i);
+  const hpMatch = hpLine?.match(/\bHP\b\s*[:：]?\s*(\d{1,3})\b/i)
+    || hpLine?.match(/체력[^\d]{0,12}(\d{1,3})\b/i);
   const levelMatch = text.match(/(?:레벨|LEVEL|LV\.?)\s*[^\d]{0,8}(\d{1,2}(?:[.,]\d)?)/i);
   const parsedLevel = levelMatch ? Number(levelMatch[1].replace(",", ".")) : null;
   return { cp: cpMatch?.[1] || "", hp: hpMatch?.[1] || "", level: Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 51 ? parsedLevel : null, text };
