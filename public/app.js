@@ -11,17 +11,29 @@ function adminPokemonIdentityKey(item) {
   };
   const number = Number(item.national_number) || 0;
   let form = normalize(item.form_name || "기본폼");
+  let slug = normalize(item.slug || "");
   // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
-  // Keep these aliases scoped to their species; Origin and other type forms remain distinct.
-  if (number === 483 && ["어나더", "어나더폼", "altered", "alteredforme"].includes(form)) form = "기본폼";
-  if (number === 493 && ["노말타입", "노말타입폼", "normal", "normaltype"].includes(form)) form = "기본폼";
+  // Canonicalize only these base aliases; Origin and other type forms stay separate.
+  if (number === 483 && ["어나더", "어나더폼", "altered", "alteredforme"].includes(form)) {
+    form = "기본폼";
+    slug = "dialga";
+  }
+  if (number === 493 && ["노말타입", "노말타입폼", "normal", "normaltype"].includes(form)) {
+    form = "기본폼";
+    slug = "arceus";
+  }
   // Zacian and Zamazenta: Hero is the base form; crowned forms stay separate.
   if (number === 888 || number === 889) {
     if (form.includes("검왕")) form = "검왕";
     else if (form.includes("방패왕")) form = "방패왕";
-    else if (form.includes("역전의용사") || form === "기본폼") form = "기본폼";
+    else if (form.includes("역전의용사") || form === "기본폼") {
+      form = "기본폼";
+      slug = number === 888 ? "zacian" : "zamazenta";
+    }
   }
-  return [number, form, normalize(item.gender_form || "")].join(":");
+  // Slugs distinguish separate variants that share a display label (e.g. Mega Charizard X/Y).
+  // Keep the normalized form as a fallback for legacy records without slugs.
+  return [number, form, slug || "폼미지정", normalize(item.gender_form || "")].join(":");
 }
 function findDuplicateAdminPokemon(items) {
   const seen = new Map();
