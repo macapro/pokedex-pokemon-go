@@ -1070,7 +1070,9 @@ async function getIvPokemonGoStats(pokemon) {
     || rows.find(row => Number(row.pokemon_id) === Number(basePokemon?.id))
     || null;
 }
+let ivResultRequestId = 0;
 async function showIvIvResult() {
+  const requestId = ++ivResultRequestId;
   const rawValues = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
   const values = rawValues.map(Number);
   if (rawValues.some(value => value === "") || !values.every(value => Number.isInteger(value) && value >= 0 && value <= 15)) {
@@ -1102,6 +1104,7 @@ async function showIvIvResult() {
   }
   try {
     const stats = await getIvPokemonGoStats(pokemon);
+    if (requestId !== ivResultRequestId) return;
     if (!stats || ![stats.attack, stats.defense, stats.stamina].every(value => value != null && Number.isFinite(Number(value)))) {
       result.insertAdjacentHTML("beforeend", '<p class="empty">이 포켓몬의 Pokémon GO 기본 능력치가 없어 레벨별 CP · HP를 계산할 수 없습니다.</p>');
       return;
@@ -1109,6 +1112,7 @@ async function showIvIvResult() {
     result.querySelector(".empty")?.remove();
     result.insertAdjacentHTML("beforeend", renderIvPowerUpTable(stats, attack, defense, stamina));
   } catch (error) {
+    if (requestId !== ivResultRequestId) return;
     result.insertAdjacentHTML("beforeend", `<p class="empty">레벨별 CP · HP 계산 자료를 불러오지 못했습니다: ${esc(error.message)}</p>`);
   }
 }
@@ -1432,7 +1436,9 @@ function analyzeIvAppraisalImage(file) {
     image.src = url;
   });
 }
+let ivPhotoAnalysisRequestId = 0;
 $("ivPhotoInput").addEventListener("change", async event => {
+  const requestId = ++ivPhotoAnalysisRequestId;
   const file = event.target.files?.[0];
   if (!file) return;
   const status = $("ivPhotoStatus");
@@ -1449,12 +1455,14 @@ $("ivPhotoInput").addEventListener("change", async event => {
   $("ivPokemonCandidates").innerHTML = "";
   try {
     await ensureIvPokemonItems();
+    if (requestId !== ivPhotoAnalysisRequestId) return;
     if (!window.Tesseract?.createWorker) throw new Error("사진 인식 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
     const worker = await Tesseract.createWorker("kor+eng");
     try {
       const processed = await makeIvOcrImage(file);
       const originalResult = await worker.recognize(file);
       const processedResult = await worker.recognize(processed);
+      if (requestId !== ivPhotoAnalysisRequestId) return;
       const rawText = originalResult.data.text + " " + processedResult.data.text;
       $("ivPhotoStatus").dataset.ocrText = rawText;
       const detection = detectIvPokemonFromOcr(rawText);
@@ -1468,6 +1476,7 @@ $("ivPhotoInput").addEventListener("change", async event => {
       }
       try {
         ivAppraisalIV = await analyzeIvAppraisalImage(file);
+        if (requestId !== ivPhotoAnalysisRequestId) return;
         applyIvAppraisalInputs();
         $("ivPhotoStatus").textContent = `같은 사진에서 평가 막대 인식 완료: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15`;
       } catch (barError) {
@@ -1478,6 +1487,7 @@ $("ivPhotoInput").addEventListener("change", async event => {
       else $("ivCalculatorResults").innerHTML = '<p class="empty">평가 화면 사진을 추가하거나 IV를 직접 입력하면 결과를 계산합니다.</p>';
     } finally { await worker.terminate(); }
   } catch (error) {
+    if (requestId !== ivPhotoAnalysisRequestId) return;
     status.textContent = `사진 분석 중 오류: ${error.message}`;
     $("ivCalculatorResults").innerHTML = '<p class="empty">평가 막대가 보이는 사진을 첨부하거나 IV를 직접 입력해 주세요.</p>';
   }
