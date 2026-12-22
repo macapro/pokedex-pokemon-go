@@ -1052,6 +1052,8 @@ $("ivCalculatorForm").addEventListener("submit", async event => {
 });
 $("ivPokemonSelect").addEventListener("change", () => { if (ivPhotoReady) findIvMatches({automatic:true}); });
 $("ivLevelSelect").addEventListener("change", () => { if (ivPhotoReady) findIvMatches({automatic:true}); });
+$("ivCpInput").addEventListener("input", () => { if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) findIvMatches({automatic:true}); });
+$("ivHpInput").addEventListener("input", () => { if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) findIvMatches({automatic:true}); });
 let ivPhotoObjectUrl = "";
 $("ivPhotoInput").addEventListener("change", async event => {
   const file = event.target.files?.[0];
