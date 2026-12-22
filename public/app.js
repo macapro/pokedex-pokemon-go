@@ -1514,6 +1514,29 @@ $("publicMainMoveLearners").addEventListener("click", event => {
   const button = event.target.closest("[data-pokemon-id]");
   if (button) openPokemonDetail(button.dataset.pokemonId);
 });
+function normalizeLegendaryFormKey(value, nationalNumber) {
+  const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s_()（）-]+/g, "");
+  if (!form || ["기본폼", "기본", "normal", "standard", "hero"].includes(form)) return "hero";
+  if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) return "crowned_sword";
+  if (["방패왕", "방패왕폼", "왕의방패", "crownedshield", "shield"].includes(form)) return "crowned_shield";
+  if (Number(nationalNumber) === 888 && form === "crowned") return "crowned_sword";
+  if (Number(nationalNumber) === 889 && form === "crowned") return "crowned_shield";
+  return form;
+}
+function getLegendaryLearnsetForm(pokemon) {
+  const dex = Number(pokemon?.national_number);
+  if (![888, 889].includes(dex)) return "";
+  const raw = pokemon?.form_name_en || pokemon?.form_key || pokemon?.form_name || pokemon?.pokemon_form || "기본폼";
+  const key = normalizeLegendaryFormKey(raw, dex);
+  return ["crowned_sword", "crowned_shield"].includes(key) ? key : "hero";
+}
+function learnsetMatchesPokemonForm(pokemon, learnset) {
+  const dex = Number(pokemon?.national_number);
+  if (![888, 889].includes(dex)) return true;
+  const expected = getLegendaryLearnsetForm(pokemon);
+  const actual = normalizeLegendaryFormKey(learnset?.form_name_en || learnset?.form_key || learnset?.form_name || "기본폼", dex);
+  return expected === actual;
+}
 async function getStaticPokemonDetail(id) {
   const pokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
   if (!pokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
@@ -1545,9 +1568,9 @@ async function getStaticPokemonDetail(id) {
     const matchesForm = rowForm === String(pokemon.form_name || "") || arceusTypedFormMatches;
     return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === arceusType;
   });
-  const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) &&
-    !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
-  ).concat(multiAttackRows);
+  const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) && learnsetMatchesPokemonForm(pokemon, row) &&
+     !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
+   ).concat(multiAttackRows);
   const goMoveMap = new Map();
   for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));
