@@ -1,6 +1,6 @@
 // 배포 후 본인의 Cloudflare Worker 주소로 바꾸세요.
 const API_BASE = location.origin;
-const WORKER_BASE = "https://pokedex-pokemon-go.gaiogaang16.workers.dev";
+const WORKER_BASE = "https://pokedex-pokemon-go-private.gaiogaang16.workers.dev";
 const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
