@@ -1103,7 +1103,7 @@ async function showIvIvResult() {
   }
   try {
     const stats = await getIvPokemonGoStats(pokemon);
-    if (!stats || ![stats.attack, stats.defense, stats.stamina].every(value => Number.isFinite(Number(value)))) {
+    if (!stats || ![stats.attack, stats.defense, stats.stamina].every(value => value != null && Number.isFinite(Number(value)))) {
       result.insertAdjacentHTML("beforeend", '<p class="empty">이 포켓몬의 Pokémon GO 기본 능력치가 없어 레벨별 CP · HP를 계산할 수 없습니다.</p>');
       return;
     }
