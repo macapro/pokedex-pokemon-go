@@ -840,7 +840,7 @@ function mergePokemonIndexes(staticItems, databaseItems) {
     const existing = uniqueRows.get(key);
     if (!existing) { uniqueRows.set(key, item); continue; }
     const isBase = value => Number(value?.is_base_form) === 1 ||
-      ["", "normal", "standard", "기본", "기본폼"].includes(String(value?.form_name || "기본폼").normalize("NFKC").trim().toLowerCase().replace(/[\\s_-]+/g, ""));
+      ["", "normal", "standard", "기본", "기본폼"].includes(String(value?.form_name || "기본폼").normalize("NFKC").trim().toLowerCase().replaceAll(" ", "").replaceAll("_", "").replaceAll("-", ""));
     if (!isBase(existing) && isBase(item)) uniqueRows.set(key, item);
   }
   return [...uniqueRows.values()];
