@@ -1103,21 +1103,26 @@ async function findIvMatches({ automatic = false } = {}) {
         if (value?.cp === targetCp && value.hp === targetHp) matches.push({ level: candidateLevel, attack, defense, stamina, percent: ((attack + defense + stamina) / 45 * 100).toFixed(1) });
       }
     }
-    matches.sort((a, b) => Number(b.percent) - Number(a.percent) || a.level - b.level);
+    // Sort by level and IV values only; never rank or preselect by IV percentage.
+    matches.sort((a, b) => a.level - b.level || a.attack - b.attack || a.defense - b.defense || a.stamina - b.stamina);
     ivCurrentMatches = matches;
     if (matches.length) {
       const ivKeys = [...new Set(matches.map(row => `${row.attack}-${row.defense}-${row.stamina}`))];
       const levelValues = [...new Set(matches.map(row => row.level))].sort((a,b)=>a-b);
-      const best = matches[0];
       if (ivKeys.length === 1) {
-        setIvInputs(best.attack, best.defense, best.stamina, best.level);
-        showIvProjection(stats, best.level, best.attack, best.defense, best.stamina);
+        const exactIv = matches[0];
+        setIvInputs(exactIv.attack, exactIv.defense, exactIv.stamina, exactIv.level);
+        showIvProjection(stats, exactIv.level, exactIv.attack, exactIv.defense, exactIv.stamina);
       } else {
+        // Several IV combinations fit this Pokémon's CP/HP: clear stale values and require an explicit choice.
+        $("ivAttackInput").value = "";
+        $("ivDefenseInput").value = "";
+        $("ivStaminaInput").value = "";
         $("ivPowerUpResults").innerHTML = "";
       }
       const levelText = levelValues.length === 1 ? `레벨 ${formatGoLevel(levelValues[0])}` : `추정 레벨 ${formatGoLevel(levelValues[0])}~${formatGoLevel(levelValues[levelValues.length-1])} (${levelValues.length}개 후보)`;
-      const cards = matches.map((row, index) => `<button type="button" class="iv-result-card iv-match-choice ${index === 0 ? "is-selected" : ""}" data-iv-match-index="${index}"><strong>${row.percent}% IV</strong><span>레벨 ${formatGoLevel(row.level)} · 공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></button>`).join("");
-      results.innerHTML = `<h3>CP·HP 일치 · ${levelText}</h3><p class="muted">가능한 조합 ${matches.length}개${ivKeys.length > 1 ? " · 평가 화면 확인 전에는 IV를 자동 확정하지 않습니다." : " · IV 조합이 하나로 확인됐습니다."}</p><div class="iv-result-grid">${cards}</div>`;
+      const cards = matches.map((row, index) => `<button type="button" class="iv-result-card iv-match-choice" data-iv-match-index="${index}"><strong>${row.percent}% IV</strong><span>레벨 ${formatGoLevel(row.level)} · 공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></button>`).join("");
+      results.innerHTML = `<h3>CP·HP 일치 · ${levelText}</h3><p class="muted">${ivKeys.length > 1 ? "여러 IV 조합이 해당 포켓몬의 CP·HP와 일치합니다. 실제 조합을 눌러 선택하세요." : "해당 포켓몬의 CP·HP에 맞는 IV 조합이 하나로 확인됐습니다."} (후보 ${matches.length}개)</p><div class="iv-result-grid">${cards}</div>`;
     } else {
       $("ivPowerUpResults").innerHTML = "";
       results.innerHTML = '<p class="empty">일치하는 조합이 없습니다. 포켓몬·레벨·CP·HP를 확인해 주세요. 레벨 자동 추정도 사용해 보세요.</p>';
