@@ -1177,6 +1177,21 @@ function makeIvOcrImage(file) {
     image.src = sourceUrl;
   });
 }
+function detectIvPokemonFromOcr(raw) {
+  const text = String(raw || "").toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, "");
+  if (!text || !ivPokemonItems.length) return null;
+  const matches = ivPokemonItems.map(p => ({
+    p,
+    names: [p.korean_name, p.english_name].filter(Boolean).map(v => String(v).toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, ""))
+  })).filter(row => row.names.some(name => name.length >= 2 && text.includes(name)));
+  if (!matches.length) return null;
+  const score = row => Math.max(0, ...row.names.filter(name => text.includes(name)).map(name => name.length));
+  matches.sort((a,b) => score(b)-score(a));
+  const top = matches.filter(row => score(row) === score(matches[0]));
+  if (top.length === 1) return top[0].p;
+  const base = top.filter(row => Number(row.p.is_base_form) === 1 || !row.p.form_name || row.p.form_name === "기본폼");
+  return base.length === 1 ? base[0].p : null;
+}
 function parseIvOcrText(raw) {
   const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
   const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
@@ -1202,8 +1217,13 @@ $("ivPhotoInput").addEventListener("change", async event => {
   status.textContent = "사진을 선명하게 보정한 뒤 CP·HP를 읽고 있습니다…";
   $("ivCalculatorResults").innerHTML = '<p class="muted">사진 속 CP·HP 숫자를 분석하고 있습니다…</p>';
   try {
+    if (!ivPokemonItems.length) {
+      const items = await getPublishedPokemonIndex();
+      ivPokemonItems = [...items].sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"));
+      renderIvPokemonOptions($("ivPokemonSearch").value);
+    }
     if (!window.Tesseract?.createWorker) throw new Error("사진 인식 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
-    const worker = await Tesseract.createWorker("eng");
+    const worker = await Tesseract.createWorker("kor+eng");
     try {
       const processed = await makeIvOcrImage(file);
       const originalResult = await worker.recognize(file);
@@ -1211,13 +1231,19 @@ $("ivPhotoInput").addEventListener("change", async event => {
       const original = parseIvOcrText(originalResult.data.text);
       const enhanced = parseIvOcrText(processedResult.data.text);
       const cp = enhanced.cp || original.cp;
-      const hp = enhanced.hp || original.hp;\n      const detectedLevel = enhanced.level || original.level;\n      if (detectedLevel) $("ivLevelSelect").value = String(detectedLevel);
+      const hp = enhanced.hp || original.hp;\n      const detectedLevel = enhanced.level || original.level;
+      const detectedPokemon = detectIvPokemonFromOcr(original.text + " " + enhanced.text);
+      if (detectedPokemon) {
+        $("ivPokemonSearch").value = detectedPokemon.korean_name || detectedPokemon.english_name || "";
+        renderIvPokemonOptions($("ivPokemonSearch").value);
+        $("ivPokemonSelect").value = String(detectedPokemon.id);
+      }\n      if (detectedLevel) $("ivLevelSelect").value = String(detectedLevel);
       if (cp) $("ivCpInput").value = cp;
       if (hp) $("ivHpInput").value = hp;
-      const found = [cp && `CP ${cp}`, hp && `HP ${hp}`, detectedLevel && `레벨 ${formatGoLevel(detectedLevel)}`].filter(Boolean);
+      const found = [detectedPokemon && `포켓몬 ${detectedPokemon.korean_name}`, cp && `CP ${cp}`, hp && `HP ${hp}`, detectedLevel && `레벨 ${formatGoLevel(detectedLevel)}`].filter(Boolean);
       ivPhotoReady = found.length === 2;
       if (ivPhotoReady) {
-        status.textContent = `${found.join(" · ")} 인식 완료. 선택한 포켓몬의 능력치와 대조해 IV와 레벨을 계산합니다.`;
+        status.textContent = `${found.join(" · ")} 인식 완료.${detectedPokemon ? " 포켓몬을 자동 선택했습니다." : " 포켓몬 이름은 읽지 못해 직접 선택이 필요합니다."}`;
         if ($("ivPokemonSelect").value) await findIvMatches({automatic:true});
         else $("ivCalculatorResults").innerHTML = '<p class="empty">포켓몬을 위 검색칸에서 선택하면 사진의 CP·HP로 IV와 레벨을 자동 추정합니다.</p>';
       } else {
