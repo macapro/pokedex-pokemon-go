@@ -6,33 +6,34 @@ const dialog = $("adminDialog");
 let adminItems = [];
 function adminPokemonIdentityKey(item) {
   const normalize = value => {
-    const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]+/g, "");
+    const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\\s_-]+/g, "");
     return ["", "normal", "standard", "기본", "기본폼"].includes(text) ? "기본폼" : text;
   };
   const number = Number(item.national_number) || 0;
   let form = normalize(item.form_name || "기본폼");
   let slug = normalize(item.slug || "");
+  const name = normalize(item.korean_name || item.english_name || "");
+  // Mega records share a single form label in the source data. Use only a real X/Y
+  // variant suffix to distinguish those variants, not arbitrary slug spelling.
+  if (form.includes("메가진화") || slug.startsWith("mega") || slug.includes("mega")) {
+    const variant = /(?:x|엑스)$/.test(name) || /(?:mega)?(?:charizard|raichu|mewtwo)x$/.test(slug) ? "x"
+      : /(?:y|와이)$/.test(name) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y" : "mega";
+    return [number, "메가진화", variant, normalize(item.gender_form || "")].join(":");
+  }
   // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
-  // Canonicalize only these base aliases; Origin and other type forms stay separate.
   if (number === 483 && ["어나더", "어나더폼", "altered", "alteredforme"].includes(form)) {
-    form = "기본폼";
-    slug = "dialga";
+    form = "기본폼"; slug = "dialga";
   }
   if (number === 493 && ["노말타입", "노말타입폼", "normal", "normaltype"].includes(form)) {
-    form = "기본폼";
-    slug = "arceus";
+    form = "기본폼"; slug = "arceus";
   }
-  // Zacian and Zamazenta: Hero is the base form; crowned forms stay separate.
   if (number === 888 || number === 889) {
     if (form.includes("검왕")) form = "검왕";
     else if (form.includes("방패왕")) form = "방패왕";
     else if (form.includes("역전의용사") || form === "기본폼") {
-      form = "기본폼";
-      slug = number === 888 ? "zacian" : "zamazenta";
+      form = "기본폼"; slug = number === 888 ? "zacian" : "zamazenta";
     }
   }
-  // Slugs distinguish separate variants that share a display label (e.g. Mega Charizard X/Y).
-  // Keep the normalized form as a fallback for legacy records without slugs.
   return [number, form, slug || "폼미지정", normalize(item.gender_form || "")].join(":");
 }
 function findDuplicateAdminPokemon(items) {
