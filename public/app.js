@@ -5,6 +5,20 @@ const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
 let adminPokemonPickerItems = [];
+function adminPokemonIdentityKey(item) {
+  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s_\\-·ㆍ()[\\]{}]/g, "");
+  return [Number(item.national_number) || 0, normalize(item.form_name || "기본폼"), normalize(item.gender_form || "")].join(":");
+}
+function findDuplicateAdminPokemon(items) {
+  const seen = new Map();
+  const duplicates = [];
+  for (const item of items) {
+    const key = adminPokemonIdentityKey(item);
+    if (seen.has(key)) duplicates.push({ item, original: seen.get(key) });
+    else seen.set(key, item);
+  }
+  return duplicates;
+}
 let adminGoStats = [];
 let publishedPokemonIndexPromise;
 let publicSnapshotPromise;
@@ -2374,11 +2388,15 @@ async function loadAdmin(force = false) {
       try {
         const publicItems = await getPublishedPokemonIndex();
         const knownSlugs = new Set(adminItems.map(item => String(item.slug || "").toLowerCase()));
+        const knownIdentities = new Set(adminItems.map(adminPokemonIdentityKey));
         const missingItems = [];
         for (const item of publicItems) {
           const slug = String(item.slug || "").toLowerCase();
-          if (!slug || knownSlugs.has(slug) || Number(item.is_published) === 0) continue;
+          if (!slug || Number(item.is_published) === 0) continue;
+          const identity = adminPokemonIdentityKey(item);
+          if (knownSlugs.has(slug) || knownIdentities.has(identity)) continue;
           knownSlugs.add(slug);
+          knownIdentities.add(identity);
           missingItems.push(item);
         }
         let syncedCount = 0;
@@ -2415,7 +2433,14 @@ async function loadAdmin(force = false) {
       }
     }
 
-    // 수정 선택기는 동기화 완료된 D1 관리자 목록을 사용한다.
+    const duplicateAdminPokemon = findDuplicateAdminPokemon(adminItems);
+    if (duplicateAdminPokemon.length) {
+      const previous = $("adminMessage").textContent || "";
+      const duplicateSummary = duplicateAdminPokemon.slice(0, 3).map(({item}) => `No.${item.national_number} ${item.korean_name} · ${item.form_name || "기본폼"}`).join(", ");
+      $("adminMessage").textContent = `기본 데이터 중복 ${duplicateAdminPokemon.length}건 발견: ${duplicateSummary}. 기존 항목을 확인해 주세요.${previous ? " / " + previous : ""}`;
+    }
+
+    // 수정 선택기는 동기화 완료된 관리자 목록을 사용한다.
     const pickerItems = adminItems;
     adminPokemonPickerItems = pickerItems;
     $("pokemonEditPicker").innerHTML = `<option value="">새 포켓몬 등록</option>` + pickerItems.map(p =>
