@@ -1281,7 +1281,7 @@ function analyzeIvAppraisalImage(file) {
         const isFill = (r,g,b) => {
           const max = Math.max(r,g,b), min = Math.min(r,g,b);
           return max > 105 && max - min > 38 && max > b * 1.18 &&
-            ((r > g * 1.06 && g > b * 1.08) || (g > r * 1.06 && r > b * 1.08) || (r > 150 && g < 125 && r > b * 1.35));
+            ((r > g * 1.06 && g > b * 1.08) || (g > r * 1.06 && r > b * 1.08) || (r > 150 && g < 125 && r > b * 1.35) || (r > 105 && g > 105 && b < 105 && Math.min(r,g) > b * 1.3));
         };
         const isTrack = (r,g,b) => {
           const max = Math.max(r,g,b), min = Math.min(r,g,b);
