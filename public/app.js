@@ -1305,10 +1305,10 @@ function analyzeIvAppraisalImage(file) {
         // in the lower-middle area. Restrict detection to that card's left-side
         // bar column so Ho-Oh feathers, the green HP bar and leader UI cannot
         // become false candidates. Coordinates are proportional for scaled images.
-        const scanLeft = Math.round(width * 0.06);
-        const scanRight = Math.round(width * 0.72);
-        const scanTop = Math.round(height * 0.64);
-        const scanBottom = Math.round(height * 0.91);
+        const scanLeft = Math.round(width * 0.10);
+        const scanRight = Math.round(width * 0.52);
+        const scanTop = Math.round(height * 0.69);
+        const scanBottom = Math.round(height * 0.90);
         // A colored label or icon can share the same scanline as a stat bar.
         // Keep the longest horizontal color run instead of spanning every colored
         // pixel on that row. Small gaps are joined to tolerate segmented/antialiased bars.
