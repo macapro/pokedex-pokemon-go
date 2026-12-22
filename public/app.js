@@ -766,7 +766,7 @@ $("ownedFilter").addEventListener("click", () => {
   loadPublic();
 });
 
-function card(p) {
+function card(p, options = {}) {
   const imageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
   const fallbackImageUrl = [p.image_url, defaultPokemonArtwork(p)].find(url => url && url !== imageUrl) || "";
   const image = imageUrl
@@ -779,6 +779,7 @@ function card(p) {
   const zygardeFormLabel = zygardeMatch
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
+  const arceusNormalTypeLabel = options.showArceusNormalTypeForm && Number(p.national_number) === 493 ? "노말타입폼" : "";
   const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
 
   const types = [p.type1,p.type2]
@@ -801,6 +802,7 @@ function card(p) {
       <h3>
         ${esc(displayName)}
         ${zygardeFormLabel ? `<small>${esc(zygardeFormLabel)}</small>` : ""}
+        ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
       <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
@@ -2173,11 +2175,27 @@ async function loadPublic() {
       String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko") ||
       Number(a.id) - Number(b.id)
     );
-    $("count").textContent = `${items.length}개 항목 · 저장 데이터${$("ownedFilter").dataset.active === "true" ? " · 내 보유 포켓몬" : ""}`;
+    // 모든 폼 보기와 각 분류 결과에서 동일한 종·폼 레코드는 한 번만 표시합니다.
+    const uniqueItems = [];
+    const visibleKeys = new Set();
+    for (const item of items) {
+      const key = adminPokemonIdentityKey(item);
+      if (visibleKeys.has(key)) continue;
+      visibleKeys.add(key);
+      uniqueItems.push(item);
+    }
+    $("count").textContent = `${uniqueItems.length}개 항목 · 저장 데이터${$("ownedFilter").dataset.active === "true" ? " · 내 보유 포켓몬" : ""}`;
     const emptyMessage = formCategory === "costume"
       ? "등록된 공개 이벤트·코스튬 데이터가 없습니다."
       : "검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.";
-    $("grid").innerHTML = items.length ? items.map(card).join("") : `<div class="empty">${emptyMessage}</div>`;
+    $("grid").innerHTML = uniqueItems.length
+      ? uniqueItems.map(item => card(item, {
+          showArceusNormalTypeForm: formCategory === "type_forms" &&
+            Number(item.national_number) === 493 &&
+            Number(item.is_base_form) === 1 &&
+            String(item.type1 || "") === "노말"
+        })).join("")
+      : `<div class="empty">${emptyMessage}</div>`;
     document.querySelectorAll(".pokemon-art img").forEach(img => img.addEventListener("error", () => {
       const fallback = img.dataset.fallbackSrc;
       if (fallback && !img.dataset.fallbackTried) {
