@@ -1101,7 +1101,7 @@ async function findIvMatches({ automatic = false } = {}) {
     for (const candidateLevel of levels) {
       for (let attack = 0; attack <= 15; attack++) for (let defense = 0; defense <= 15; defense++) for (let stamina = 0; stamina <= 15; stamina++) {
         const value = goCpAtLevel(stats, candidateLevel, attack, defense, stamina);
-        if (value?.cp === targetCp && value.hp === targetHp && (!ivAppraisalIV || (attack === ivAppraisalIV.attack && defense === ivAppraisalIV.defense && stamina === ivAppraisalIV.stamina))) matches.push({ level: candidateLevel, attack, defense, stamina, percent: ((attack + defense + stamina) / 45 * 100).toFixed(1) });
+        if (value?.cp === targetCp && value.hp === targetHp && (!ivAppraisalIV || (attack === ivAppraisalIV.attack && defense === ivAppraisalIV.defense && stamina === ivAppraisalIV.stamina))) matches.push({ level: candidateLevel, attack, defense, stamina, percent: Math.floor((attack + defense + stamina) / 45 * 100) });
       }
     }
     // Sort by level and IV values only; never rank or preselect by IV percentage.
