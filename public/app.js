@@ -1297,15 +1297,30 @@ function analyzeIvAppraisalImage(file) {
         // visible grey remainder, its own colored endpoint is also the track end.
         const isFullRed = (r,g,b) => r > 145 && r > g * 1.22 && r > b * 1.22 && g < 150;
         const rows = [];
+        // A colored label or icon can share the same scanline as a stat bar.
+        // Keep the longest horizontal color run instead of spanning every colored
+        // pixel on that row. Small gaps are joined to tolerate segmented/antialiased bars.
+        const maxFillGap = Math.max(2, Math.round(width * 0.004));
         for (let y = 0; y < height; y++) {
-          let count = 0, left = width, right = -1;
+          let count = 0, runStart = -1, runEnd = -1;
+          const runs = [];
           for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;
             if (isFill(data[i], data[i+1], data[i+2])) {
-              count++; left = Math.min(left,x); right = Math.max(right,x);
+              count++;
+              if (runStart < 0) runStart = x;
+              runEnd = x;
+            } else if (runStart >= 0 && x - runEnd > maxFillGap) {
+              runs.push({ left: runStart, right: runEnd });
+              runStart = -1;
+              runEnd = -1;
             }
           }
-          if (count >= Math.max(7, width * 0.012)) rows.push({ y, count, left, right });
+          if (runStart >= 0) runs.push({ left: runStart, right: runEnd });
+          const bestRun = runs.sort((a, b) => (b.right - b.left) - (a.right - a.left))[0];
+          if (count >= Math.max(7, width * 0.012) && bestRun && bestRun.right - bestRun.left + 1 > width * 0.025) {
+            rows.push({ y, count, left: bestRun.left, right: bestRun.right });
+          }
         }
         const groups = [];
         for (const row of rows) {
@@ -1314,14 +1329,28 @@ function analyzeIvAppraisalImage(file) {
             last.end = row.y; last.rows.push(row);
           } else groups.push({ start: row.y, end: row.y, rows: [row] });
         }
+        const median = values => {
+          const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+          if (!sorted.length) return null;
+          const middle = Math.floor(sorted.length / 2);
+          return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+        };
         const bands = groups.filter(g => g.rows.length >= Math.max(2, height * 0.002))
-          .map(g => ({
-            y: (g.start + g.end) / 2, top: g.start, bottom: g.end,
-            left: Math.min(...g.rows.map(r => r.left)),
-            right: Math.max(...g.rows.map(r => r.right)),
-            width: Math.max(...g.rows.map(r => r.right - r.left + 1)),
-            density: Math.max(...g.rows.map(r => r.count))
-          })).filter(b => b.width > width * 0.045 && b.density > width * 0.012);
+          .map(g => {
+            const rowWidths = g.rows.map(r => r.right - r.left + 1);
+            const widest = Math.max(...rowWidths);
+            // Ignore occasional scanlines widened by nearby colored text/icons.
+            const stableRows = g.rows.filter((row, index) => rowWidths[index] >= Math.max(width * 0.025, widest * 0.55));
+            const edgeRows = stableRows.length >= Math.max(2, Math.ceil(g.rows.length * 0.35)) ? stableRows : g.rows;
+            return {
+              y: (g.start + g.end) / 2, top: g.start, bottom: g.end,
+              left: median(edgeRows.map(r => r.left)),
+              right: median(edgeRows.map(r => r.right)),
+              width: median(edgeRows.map(r => r.right - r.left + 1)),
+              density: median(edgeRows.map(r => r.count)),
+              rows: edgeRows
+            };
+          }).filter(b => b.width > width * 0.025 && b.density > width * 0.012);
         const merged = [];
         for (const band of bands) {
           const previous = merged[merged.length - 1];
@@ -1333,28 +1362,31 @@ function analyzeIvAppraisalImage(file) {
         // Evaluate every plausible colored band before choosing the three appraisal bars.
         // Picking the three strongest bands first can accidentally include unrelated UI.
         const measureTrack = band => {
-          let bestRun = 0, bestEnd = null;
-          const y0 = Math.max(0, Math.floor(band.top - 1));
-          const y1 = Math.min(height - 1, Math.ceil(band.bottom + 1));
-          for (let y = y0; y <= y1; y++) {
-            let run = 0, runEnd = band.right;
-            for (let x = band.right + 1; x < Math.min(width, band.right + Math.round(width * 0.55)); x++) {
-              const i = (y * width + x) * 4;
+          const trackEnds = [];
+          // Measure the grey remainder on the same scanlines used to locate the
+          // colored fill. This avoids taking a stray icon's outer edge as the bar end.
+          for (const row of band.rows || []) {
+            let run = 0, runEnd = row.right;
+            for (let x = row.right + 1; x < Math.min(width, row.right + Math.round(width * 0.55)); x++) {
+              const i = (row.y * width + x) * 4;
               if (isTrack(data[i], data[i+1], data[i+2])) { run++; runEnd = x; }
               else if (run) break;
             }
-            if (run > bestRun) { bestRun = run; bestEnd = runEnd; }
+            if (run >= Math.max(3, (row.right - row.left + 1) * 0.045)) trackEnds.push(runEnd);
           }
           let fullRed = false;
+          const y0 = Math.max(0, Math.floor(band.top - 1));
+          const y1 = Math.min(height - 1, Math.ceil(band.bottom + 1));
           for (let y = y0; y <= y1 && !fullRed; y++) {
-            for (let x = band.left; x <= band.right; x++) {
+            for (let x = Math.round(band.left); x <= Math.round(band.right); x++) {
               const i = (y * width + x) * 4;
               if (isFullRed(data[i], data[i+1], data[i+2])) { fullRed = true; break; }
             }
           }
+          const requiredTrackRows = Math.max(2, Math.ceil((band.rows || []).length * 0.3));
+          const trackEnd = trackEnds.length >= requiredTrackRows ? median(trackEnds) : (fullRed ? band.right : null);
           return {
-            start: band.left, fillEnd: band.right,
-            trackEnd: bestRun >= Math.max(3, band.width * 0.045) ? bestEnd : (fullRed ? band.right : null),
+            start: band.left, fillEnd: band.right, trackEnd,
             y: band.y
           };
         };
