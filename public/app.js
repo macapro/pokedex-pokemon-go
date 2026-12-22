@@ -1293,6 +1293,9 @@ function analyzeIvAppraisalImage(file) {
           // The appraisal track is neutral grey and can be very dark on some displays.
           return max > 22 && max < 220 && max - min < 42;
         };
+        // A red appraisal bar represents a full 15/15 stat. Because it has no
+        // visible grey remainder, its own colored endpoint is also the track end.
+        const isFullRed = (r,g,b) => r > 145 && r > g * 1.22 && r > b * 1.22 && g < 150;
         const rows = [];
         for (let y = 0; y < height; y++) {
           let count = 0, left = width, right = -1;
@@ -1342,7 +1345,18 @@ function analyzeIvAppraisalImage(file) {
             }
             if (run > bestRun) { bestRun = run; bestEnd = runEnd; }
           }
-          return { start: band.left, fillEnd: band.right, trackEnd: bestRun >= Math.max(3, band.width * 0.045) ? bestEnd : null };
+          let fullRed = false;
+          for (let y = y0; y <= y1 && !fullRed; y++) {
+            for (let x = band.left; x <= band.right; x++) {
+              const i = (y * width + x) * 4;
+              if (isFullRed(data[i], data[i+1], data[i+2])) { fullRed = true; break; }
+            }
+          }
+          return {
+            start: band.left,
+            fillEnd: band.right,
+            trackEnd: bestRun >= Math.max(3, band.width * 0.045) ? bestEnd : (fullRed ? band.right : null)
+          };
         });
         // Three real appraisal bars must share a common left edge and a common
         // empty-track end. If the screenshot contains unrelated colored UI elements,
