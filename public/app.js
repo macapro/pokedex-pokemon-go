@@ -3390,8 +3390,12 @@ $("pokemonForm").onsubmit = async e => {
     $("editModeStatus").hidden = false;
     if (!queued && navigator.onLine) await loadAdmin(true);
     invalidatePublicData();
-    // 저장이 완료되면 관리자 창을 닫아 수정 중 상태가 계속 남지 않게 한다.
-    if (dialog?.open) dialog.close();
+    // 저장 후 관리자 창은 유지하고 입력 폼만 초기화해 다음 포켓몬을 바로 추가하거나
+    // 목록에서 다른 포켓몬을 선택해 수정할 수 있게 한다.
+    clearForm();
+    $("adminMessage").textContent = queued
+      ? "저장 완료 · 서버 동기화 대기 중입니다. 다음 포켓몬을 추가하거나 목록에서 다른 포켓몬을 선택하세요."
+      : "저장 완료 · 다음 포켓몬을 추가하거나 목록에서 다른 포켓몬을 선택하세요.";
   } catch(err) {
     $("adminMessage").textContent = pokemonSaved
       ? `포켓몬 기본 정보는 저장됐지만 후속 저장이 완료되지 않았습니다: ${err.message} 포켓몬을 다시 선택하지 말고 현재 항목에서 저장을 다시 눌러 주세요.`
