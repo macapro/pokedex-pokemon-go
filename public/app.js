@@ -581,8 +581,20 @@ function learnsetFormLabel(name) {
 }
 
 function pokemonDisplayName(pokemon) {
-  const name = String(pokemon?.korean_name || "").trim();
+  let name = String(pokemon?.korean_name || "").trim();
   const form = String(pokemon?.form_name || pokemon?.pokemon_form || "").trim();
+  // Some imported rows already contain the form label in korean_name.
+  // Strip that exact trailing label before callers append the form once.
+  const translatedForm = form ? formNameKo(form) : "";
+  const suffixes = [...new Set([form, translatedForm].filter(value => value && value !== "기타 폼").flatMap(value => [value, value.replace(/폼$/u, "")]).filter(Boolean))];
+  const normalizedName = name.normalize("NFKC");
+  for (const suffix of suffixes) {
+    const normalizedSuffix = suffix.normalize("NFKC");
+    if (normalizedName.toLocaleLowerCase().endsWith(normalizedSuffix.toLocaleLowerCase())) {
+      name = normalizedName.slice(0, normalizedName.length - normalizedSuffix.length).replace(/[\s(（]+$/u, "").trim();
+      break;
+    }
+  }
   const speciesName = name
     .replace(/^메가\s*/i, "")
     .replace(/^거다이맥스\s*/i, "")
@@ -1538,7 +1550,7 @@ $("publicMainMoveLearners").addEventListener("click", event => {
   if (button) openPokemonDetail(button.dataset.pokemonId);
 });
 function normalizeLegendaryFormKey(value, nationalNumber) {
-  const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s_()（）-]+/g, "");
+  const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
   if (!form || ["기본폼", "기본", "normal", "standard", "hero"].includes(form)) return "hero";
   if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) return "crowned_sword";
   if (["방패왕", "방패왕폼", "왕의방패", "crownedshield", "shield"].includes(form)) return "crowned_shield";
