@@ -13,8 +13,8 @@ function adminPokemonIdentityKey(item) {
   let form = normalize(item.form_name || "기본폼");
   // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
   // Keep these aliases scoped to their species; Origin and other type forms remain distinct.
-  if (number === 483 && ["어나더폼", "altered", "alteredforme"].includes(form)) form = "기본폼";
-  if (number === 493 && ["노말타입폼", "normal", "normaltype"].includes(form)) form = "기본폼";
+  if (number === 483 && ["어나더", "어나더폼", "altered", "alteredforme"].includes(form)) form = "기본폼";
+  if (number === 493 && ["노말타입", "노말타입폼", "normal", "normaltype"].includes(form)) form = "기본폼";
   // Zacian and Zamazenta: Hero is the base form; crowned forms stay separate.
   if (number === 888 || number === 889) {
     if (form.includes("검왕")) form = "검왕";
