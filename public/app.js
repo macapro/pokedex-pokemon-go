@@ -1293,7 +1293,7 @@ function analyzeIvAppraisalImage(file) {
           // The appraisal track is neutral grey and can be very dark on some displays.
           // The grey remainder is rendered around RGB 226 on modern GO screenshots.
           // The old <220 ceiling rejected the actual track and caused false candidates.
-          return max > 150 && max < 250 && max - min < 28;
+          return max > 150 && max < 250 && max - min < 40;
         };
         // A red appraisal bar represents a full 15/15 stat. Because it has no
         // visible grey remainder, its own colored endpoint is also the track end.
@@ -1398,7 +1398,10 @@ function analyzeIvAppraisalImage(file) {
               if (isFullRed(data[i], data[i+1], data[i+2])) { fullRed = true; break; }
             }
           }
-          const requiredTrackRows = Math.max(2, Math.ceil((band.rows || []).length * 0.3));
+          // Compression, antialiasing and the rounded ends can hide the grey
+          // track on some scanlines. One clean continuous grey run is sufficient;
+          // use the median when multiple rows are available.
+          const requiredTrackRows = 1;
           const trackEnd = trackEnds.length >= requiredTrackRows ? median(trackEnds) : (fullRed ? band.right : null);
           return {
             start: band.left, fillEnd: band.right, trackEnd,
