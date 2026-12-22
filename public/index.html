@@ -98,8 +98,9 @@
     <div id="ivPhotoStatus" class="muted iv-photo-status" aria-live="polite"></div>
     <img id="ivPhotoPreview" class="iv-photo-preview" alt="첨부한 포켓몬 사진 미리보기" hidden>
     <form id="ivCalculatorForm" class="iv-calculator-form">
+      <label class="iv-wide">포켓몬 검색<input id="ivPokemonSearch" type="search" placeholder="이름 또는 도감번호 검색" autocomplete="off"></label>
       <label class="iv-wide">포켓몬<select id="ivPokemonSelect" required><option value="">포켓몬 선택</option></select></label>
-      <label>레벨<select id="ivLevelSelect" required></select></label>
+      <label>레벨<select id="ivLevelSelect" required><option value="0">자동 추정 (CP·HP로 찾기)</option></select></label>
       <label>현재 CP<input id="ivCpInput" type="number" min="10" max="10000" inputmode="numeric" required placeholder="예: 1500"></label>
       <label>현재 HP<input id="ivHpInput" type="number" min="10" max="1000" inputmode="numeric" required placeholder="예: 120"></label>
       <button class="primary iv-wide" type="submit">CP·HP로 IV 찾기</button>
