@@ -1197,10 +1197,8 @@ $("ivPhotoInput").addEventListener("change", async event => {
     const worker = await Tesseract.createWorker("eng");
     try {
       const processed = await makeIvOcrImage(file);
-      const [originalResult, processedResult] = await Promise.all([
-        worker.recognize(file),
-        worker.recognize(processed)
-      ]);
+      const originalResult = await worker.recognize(file);
+      const processedResult = await worker.recognize(processed);
       const original = parseIvOcrText(originalResult.data.text);
       const enhanced = parseIvOcrText(processedResult.data.text);
       const cp = enhanced.cp || original.cp;
