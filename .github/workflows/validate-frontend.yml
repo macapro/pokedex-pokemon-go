@@ -1,0 +1,57 @@
+name: Validate Pokedex frontend
+
+on:
+  pull_request:
+    paths:
+      - "public/**"
+      - ".github/workflows/validate-frontend.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "public/**"
+      - ".github/workflows/validate-frontend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate JavaScript syntax
+        run: node --check public/app.js
+
+      - name: Validate HTML identifiers and calculator inputs
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Validator(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+                  self.file_inputs = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if attrs.get("id"):
+                      self.ids.append(attrs["id"])
+                  if tag == "input" and attrs.get("type") == "file":
+                      self.file_inputs.append(attrs.get("id", ""))
+
+          parser = Validator()
+          parser.feed(Path("public/index.html").read_text(encoding="utf-8"))
+          duplicates = [key for key, count in Counter(parser.ids).items() if count > 1]
+          if duplicates:
+              raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
+          if parser.file_inputs != ["ivPhotoInput"]:
+              raise SystemExit("IV calculator must have exactly one photo input.")
+          if "goMoveCooldown" not in parser.ids:
+              raise SystemExit("Missing goMoveCooldown admin input.")
+          print("Frontend HTML identifiers, single photo input, and cooldown field are valid.")
+          PY
