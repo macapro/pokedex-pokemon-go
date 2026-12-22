@@ -1271,48 +1271,57 @@ function analyzeIvAppraisalImage(file) {
     image.onload = () => {
       try {
         const canvas = document.createElement("canvas");
-        const maxSide = 1400;
-        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+        const scale = Math.min(1.5, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
         canvas.width = Math.round(image.naturalWidth * scale);
         canvas.height = Math.round(image.naturalHeight * scale);
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        // Scan the entire screenshot. Saturated red/orange/yellow/green bar pixels
+        // are grouped by horizontal row so the three appraisal bars can be found
+        // even when the user has not cropped the image.
         const rows = [];
         for (let y = 0; y < height; y++) {
-          let warm = 0, left = width, right = -1;
+          let count = 0, left = width, right = -1;
           for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4, r = data[i], g = data[i+1], b = data[i+2];
-            if (r > 145 && g > 65 && r > g * 1.12 && g > b * 1.12 && r - b > 45) {
-              warm++; left = Math.min(left, x); right = Math.max(right, x);
-            }
+            const max = Math.max(r,g,b), min = Math.min(r,g,b);
+            const vividBar = max > 105 && max - min > 38 && max > b * 1.18 &&
+              ((r > g * 1.06 && g > b * 1.08) || (g > r * 1.06 && r > b * 1.08) || (r > 150 && g < 125 && r > b * 1.35));
+            if (vividBar) { count++; left = Math.min(left,x); right = Math.max(right,x); }
           }
-          if (warm >= Math.max(5, width * 0.015)) rows.push({ y, warm, left, right });
+          if (count >= Math.max(7, width * 0.012)) rows.push({ y, count, left, right });
         }
-        const bands = [];
+        const groups = [];
         for (const row of rows) {
-          const last = bands[bands.length - 1];
-          if (last && row.y - last.end <= Math.max(3, height * 0.012)) {
+          const last = groups[groups.length - 1];
+          if (last && row.y - last.end <= Math.max(4, height * 0.009)) {
             last.end = row.y; last.rows.push(row);
-          } else bands.push({ start: row.y, end: row.y, rows: [row] });
+          } else groups.push({ start: row.y, end: row.y, rows: [row] });
         }
-        const candidates = bands.filter(b => b.rows.length >= Math.max(2, height * 0.004))
-          .map(b => {
-            const left = Math.min(...b.rows.map(r => r.left));
-            const right = Math.max(...b.rows.map(r => r.right));
-            const fill = Math.max(...b.rows.map(r => r.right - r.left + 1));
-            return { y: (b.start + b.end) / 2, left, right, fill };
-          }).filter(b => b.fill > width * 0.06);
-        const selected = [];
-        for (const band of candidates) {
-          const prev = selected[selected.length - 1];
-          if (prev && band.y - prev.y < height * 0.035) {
-            if (band.fill > prev.fill) selected[selected.length - 1] = band;
-          } else selected.push(band);
+        const bands = groups.filter(g => g.rows.length >= Math.max(2, height * 0.002))
+          .map(g => ({
+            y: (g.start + g.end) / 2,
+            left: Math.min(...g.rows.map(r => r.left)),
+            right: Math.max(...g.rows.map(r => r.right)),
+            width: Math.max(...g.rows.map(r => r.right - r.left + 1)),
+            density: Math.max(...g.rows.map(r => r.count))
+          })).filter(b => b.width > width * 0.045 && b.density > width * 0.012);
+        // Remove nearby fragments belonging to the same bar.
+        const merged = [];
+        for (const band of bands) {
+          const previous = merged[merged.length - 1];
+          if (previous && band.y - previous.y < height * 0.028) {
+            if (band.width * band.density > previous.width * previous.density) merged[merged.length - 1] = band;
+          } else merged.push(band);
         }
         URL.revokeObjectURL(url);
-        if (selected.length !== 3) return reject(new Error("공격·방어·HP 막대 3개를 확실히 찾지 못했습니다. 평가 막대 3개만 보이도록 잘라 다시 첨부해 주세요."));
-        const values = selected.map(b => Math.max(0, Math.min(15, Math.round((b.fill / width) * 15))));
+        if (merged.length < 3) return reject(new Error("사진 전체에서 평가 막대 3개를 찾지 못했어요. 포켓몬 GO 평가 화면이 선명하게 보이는 사진인지 확인해 주세요."));
+        // The three most plausible bar rows are the three strongest separated
+        // horizontal colored bands; use their common detected track width as scale.
+        const strongest = [...merged].sort((a,b) => b.width * b.density - a.width * a.density).slice(0,3).sort((a,b) => a.y-b.y);
+        const trackWidth = Math.max(...strongest.map(b => b.width));
+        const values = strongest.map(b => Math.max(0, Math.min(15, Math.round((b.width / trackWidth) * 15))));
         resolve({ attack: values[0], defense: values[1], stamina: values[2] });
       } catch (error) { URL.revokeObjectURL(url); reject(error); }
     };
