@@ -1533,6 +1533,8 @@ function getLegendaryLearnsetForm(pokemon) {
 function learnsetMatchesPokemonForm(pokemon, learnset) {
   const dex = Number(pokemon?.national_number);
   if (![888, 889].includes(dex)) return true;
+  // 관리자에서 해당 포켓몬 ID로 직접 등록·수정한 기술은 폼 표시명보다 우선한다.
+  if (Number(learnset?.pokemon_id) === Number(pokemon?.id)) return true;
   const expected = getLegendaryLearnsetForm(pokemon);
   const actual = normalizeLegendaryFormKey(learnset?.form_name_en || learnset?.form_key || learnset?.form_name || "기본폼", dex);
   return expected === actual;
@@ -1619,7 +1621,7 @@ async function getStaticPokemonDetail(id) {
   }
   const latestMoves = (latest.go_moves || []).filter(move => {
     if (!/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move.name_ko || move.name_en || ""))) return true;
-    const matchesForm = String(move.form_name || "") === String(pokemon.form_name || "") || (move.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
+    const matchesForm = Number(move.pokemon_id) === Number(pokemon.id) || String(move.form_name || "") === String(pokemon.form_name || "") || (move.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
     return matchesForm && String(move.move_type || "") === String(pokemon.type1 || "");
   });
   return {
