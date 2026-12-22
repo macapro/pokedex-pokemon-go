@@ -1302,7 +1302,9 @@ function analyzeIvAppraisalImage(file) {
         // pixel on that row. Small gaps are joined to tolerate segmented/antialiased bars.
         // The appraisal bars contain two narrow white divider gaps between the three 5-point segments.
         // Join those separators so each stat is measured as one continuous filled bar.
-        const maxFillGap = Math.max(8, Math.round(width * 0.012));
+        // The three appraisal ticks are separated by narrow dark seams; bridge them
+        // to measure the complete orange fill instead of a single segment.
+        const maxFillGap = Math.max(12, Math.round(width * 0.025));
         for (let y = 0; y < height; y++) {
           let count = 0, runStart = -1, runEnd = -1;
           const runs = [];
