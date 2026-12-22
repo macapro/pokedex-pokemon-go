@@ -1347,17 +1347,22 @@ function analyzeIvAppraisalImage(file) {
         // Three real appraisal bars must share a common left edge and a common
         // empty-track end. If the screenshot contains unrelated colored UI elements,
         // reject it instead of publishing fabricated IV values.
-        const knownEnds = tracks.map(t => t.trackEnd).filter(Number.isFinite).sort((a,b)=>a-b);
-        if (knownEnds.length < 2) throw new Error("평가 막대의 빈 트랙을 2개 이상 확인하지 못했습니다. IV를 추측하지 않았습니다.");
-        const trackEnd = knownEnds[Math.floor(knownEnds.length / 2)];
-        const startSpread = Math.max(...tracks.map(t=>t.start)) - Math.min(...tracks.map(t=>t.start));
-        const endSpread = Math.max(...knownEnds) - Math.min(...knownEnds);
-        if (startSpread > width * 0.025 || endSpread > width * 0.035)
-          throw new Error("평가 막대 3개의 위치가 서로 일치하지 않아 IV를 확정하지 않았습니다.");
-        if (tracks.some(t => t.fillEnd <= t.start || trackEnd <= t.start))
+        // Each appraisal bar is measured against its own detected empty-track end.
+        // Rounded corners, antialiasing and screenshot scaling can shift endpoints
+        // slightly, so do not require identical absolute pixel coordinates.
+        if (tracks.some(t => !Number.isFinite(t.trackEnd)))
+          throw new Error("평가 막대 3개 중 회색 빈 영역을 찾지 못한 막대가 있습니다. 막대가 모두 보이도록 다시 첨부해 주세요.");
+        const starts = tracks.map(t => t.start);
+        const totals = tracks.map(t => t.trackEnd - t.start + 1);
+        const startSpread = Math.max(...starts) - Math.min(...starts);
+        const totalSpread = Math.max(...totals) - Math.min(...totals);
+        const medianTotal = [...totals].sort((a,b)=>a-b)[1];
+        if (startSpread > medianTotal * 0.08 || totalSpread > medianTotal * 0.12)
+          throw new Error("평가 막대의 전체 길이가 서로 달라 막대 3개를 확실히 구분하지 못했습니다. 평가 화면 전체를 다시 첨부해 주세요.");
+        if (tracks.some(t => t.fillEnd <= t.start || t.trackEnd <= t.start || t.fillEnd > t.trackEnd + medianTotal * 0.03))
           throw new Error("평가 막대의 채움 영역을 정확히 찾지 못해 IV를 확정하지 않았습니다.");
         const values = tracks.map(t => {
-          const total = trackEnd - t.start + 1;
+          const total = t.trackEnd - t.start + 1;
           const filled = Math.max(0, Math.min(total, t.fillEnd - t.start + 1));
           return Math.max(0, Math.min(15, Math.round(filled / total * 15)));
         });
@@ -1418,6 +1423,12 @@ $("ivPhotoInput").addEventListener("change", async event => {
   if (!file) return;
   const status = $("ivPhotoStatus");
   ivPhotoReady = false;
+  // Do not let values from a previous upload masquerade as OCR results for this photo.
+  $("ivCpInput").value = "";
+  $("ivHpInput").value = "";
+  ivAppraisalIV = null;
+  $("ivAppraisalStatus").textContent = "새 사진의 평가 막대를 확인하고 있습니다…";
+  $("ivCalculatorResults").innerHTML = '<p class="empty">새 사진의 CP·HP를 읽은 뒤 계산합니다.</p>';
   if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
   if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
   if (ivPhotoObjectUrl) URL.revokeObjectURL(ivPhotoObjectUrl);
@@ -1450,7 +1461,7 @@ $("ivPhotoInput").addEventListener("change", async event => {
         $("ivAppraisalStatus").textContent = `전체 사진 평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · 체력 ${ivAppraisalIV.stamina}/15`;
       } catch (barError) {
         ivAppraisalIV = null;
-        $("ivAppraisalStatus").textContent = "CP·HP는 읽었지만 평가 막대는 자동 확인하지 못했습니다. 평가 화면이 함께 보이는 전체 사진인지 확인해 주세요.";
+        $("ivAppraisalStatus").textContent = `평가 막대 자동 인식 실패: ${barError.message}`;
       }
       const detectedPokemon = detection.pokemon;
       $("ivPhotoStatus").dataset.ocrText = original.text + " " + enhanced.text;
