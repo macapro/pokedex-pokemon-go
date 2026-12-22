@@ -1023,7 +1023,6 @@ let ivPokemonItems = [];
 let ivPhotoReady = false;
 let ivAppraisalIV = null;
 let ivPhotoObjectUrl = "";
-let ivAppraisalObjectUrl = "";
 
 function renderIvPokemonOptions(query = "") {
   const select = $("ivPokemonSelect");
