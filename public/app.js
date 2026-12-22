@@ -38,8 +38,7 @@ function goCpAtLevel(stats, level, attackIV = 15, defenseIV = 15, staminaIV = 15
 function formatGoLevel(level) { return Number.isInteger(Number(level)) ? String(level) : Number(level).toFixed(1); }
 function renderIvPowerUpTable(stats, attackIV, defenseIV, staminaIV) {
   const levels = [];
-  for (let level = 1; level <= 50; level += 0.5) levels.push(Number(level.toFixed(1)));
-  levels.push(51);
+  for (let level = 1; level <= 51; level += 0.5) levels.push(Number(level.toFixed(1)));
   return `<section class="iv-powerup-section"><h3>레벨별 강화 예상 CP · HP</h3><p class="level-cp-basis"><strong>IV ${attackIV}/${defenseIV}/${staminaIV}</strong><span>레벨 1부터 0.5레벨 단위 · 51은 베스트 버디 적용</span></p><div class="level-cp-grid"><table><thead><tr><th>포켓몬 레벨</th><th>예상 CP</th><th>예상 HP</th></tr></thead><tbody>${levels.map(level => {
     const value = goCpAtLevel(stats, level, attackIV, defenseIV, staminaIV);
     return `<tr class="${level === 1 ? "is-current-level" : ""}"><th>${formatGoLevel(level)}${level === 51 ? "*" : ""}</th><td>${value?.cp ?? "-"}</td><td>${value?.hp ?? "-"}</td></tr>`;
