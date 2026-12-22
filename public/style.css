@@ -303,6 +303,7 @@
 .iv-calculator-dialog { width: min(680px, calc(100% - 24px)); }
 .iv-calculator-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
 .iv-calculator-form .iv-wide { grid-column: 1 / -1; }
+.iv-section-title { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 900; }
 #ivPokemonSearch { margin-bottom: 2px; }
 .iv-calculator-form label { display: flex; flex-direction: column; gap: 6px; color: #69717d; font-size: 12px; font-weight: 800; }
 .iv-entry-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
