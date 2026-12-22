@@ -1103,29 +1103,6 @@ $("ivCalculatorForm").addEventListener("submit", event => {
 $("ivPokemonSelect").addEventListener("change", () => {
   if (ivAppraisalIV) showIvIvResult();
 });
-$("ivAppraisalInput").addEventListener("change", async event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const status = $("ivAppraisalStatus");
-  ivAppraisalIV = null;
-  $("ivAttackInput").value = $("ivDefenseInput").value = $("ivStaminaInput").value = "";
-  if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
-  if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
-  if (ivAppraisalObjectUrl) URL.revokeObjectURL(ivAppraisalObjectUrl);
-  ivAppraisalObjectUrl = URL.createObjectURL(file);
-  $("ivAppraisalPreview").src = ivAppraisalObjectUrl;
-  $("ivAppraisalPreview").hidden = false;
-  status.textContent = "평가 막대 3개를 분석하고 있습니다…";
-  try {
-    ivAppraisalIV = await analyzeIvAppraisalImage(file);
-    applyIvAppraisalInputs();
-    status.textContent = `평가 막대 인식 완료: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15`;
-    showIvIvResult();
-  } catch (error) {
-    ivAppraisalIV = null;
-    status.textContent = error.message;
-  }
-});
 function makeIvOcrImage(file) {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -1472,9 +1449,9 @@ $("ivPhotoInput").addEventListener("change", async event => {
       try {
         ivAppraisalIV = await analyzeIvAppraisalImage(file);
         applyIvAppraisalInputs();
-        $("ivAppraisalStatus").textContent = `같은 사진에서 평가 막대 인식 완료: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15`;
+        $("ivPhotoStatus").textContent = `같은 사진에서 평가 막대 인식 완료: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15`;
       } catch (barError) {
-        $("ivAppraisalStatus").textContent = `이 사진에서 평가 막대를 찾지 못했습니다. 평가 화면을 별도 첨부해 주세요. (${barError.message})`;
+        $("ivPhotoStatus").textContent = `이 사진에서 평가 막대를 찾지 못했습니다. 포켓몬 이름과 평가 막대가 함께 보이는 사진을 첨부해 주세요. (${barError.message})`;
       }
       status.textContent = detection.pokemon ? "포켓몬 이름을 인식했습니다. 평가 막대 결과를 확인해 주세요." : "포켓몬 이름을 자동으로 찾지 못했습니다. 아래 검색칸에서 직접 선택해 주세요.";
       if (ivAppraisalIV) showIvIvResult();
@@ -1482,7 +1459,7 @@ $("ivPhotoInput").addEventListener("change", async event => {
     } finally { await worker.terminate(); }
   } catch (error) {
     status.textContent = `사진 분석 중 오류: ${error.message}`;
-    $("ivCalculatorResults").innerHTML = '<p class="empty">평가 사진을 별도로 첨부하거나 IV를 직접 입력해 주세요.</p>';
+    $("ivCalculatorResults").innerHTML = '<p class="empty">평가 막대가 보이는 사진을 첨부하거나 IV를 직접 입력해 주세요.</p>';
   }
 });
 $("publicMainMoveResults").addEventListener("click", event => {
