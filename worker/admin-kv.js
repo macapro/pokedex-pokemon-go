@@ -1,3 +1,4 @@
+import { shouldImportGoLearnsetForm, uniqueMoveNames, VIVILLON_GO_MOVES } from "./go-import-utils.js";
 const COLLECTIONS = {
   "go-stats": "admin:go-stats",
   "go-moves": "admin:go-moves",
@@ -12,32 +13,7 @@ const COLLECTIONS = {
 const MAIN_SHARDS = 24;
 const pad = value => String(value).padStart(2, "0");
 const nextId = rows => Math.max(Date.now() * 1000 + Math.floor(Math.random() * 1000), rows.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1);
-function shouldImportGoLearnsetForm(pokemon, sourceForm) {
-  const source = String(sourceForm || "").trim().toLowerCase();
-  const defaultSource = !source || ["normal", "standard", "기본폼"].includes(source);
-  const isMegaSource = /mega|primal|메가|원시/.test(source);
-  const isGigantamaxSource = /gigantamax|거다이맥스/.test(source);
-  const isDynamaxSource = /dynamax|다이맥스/.test(source) && !isGigantamaxSource;
-  const pokemonForm = String(pokemon.form_name || "기본폼");
-  const isMegaPokemon = /메가|원시/.test(pokemonForm);
-  const isGigantamaxPokemon = /거다이맥스/.test(pokemonForm);
-  const isDynamaxPokemon = /다이맥스/.test(pokemonForm) && !isGigantamaxPokemon;
-  if (defaultSource) return pokemonForm === "기본폼" || Number(pokemon.national_number) === 666;
-  if (isMegaSource) return isMegaPokemon;
-  if (isGigantamaxSource) return isGigantamaxPokemon;
-  if (isDynamaxSource) return isDynamaxPokemon;
-  if (isMegaPokemon || isGigantamaxPokemon || isDynamaxPokemon) return false;
-  return true;
-}
-function uniqueMoveNames(names) {
-  const unique = new Map();
-  for (const name of names) {
-    const key = String(name || "").trim().toLowerCase();
-    if (key && !unique.has(key)) unique.set(key, String(name).trim());
-  }
-  return [...unique.values()];
-}
-const VIVILLON_GO_MOVES = new Set(["struggle bug", "gust", "bug buzz", "aerial ace", "energy ball", "hurricane"]);
+
 const lastKvWrite = new Map();
 async function read(env, key) {
   const value = await env.POKEDEX_ADMIN.get(key);
