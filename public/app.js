@@ -4,6 +4,23 @@ const WORKER_BASE = "https://pokedex-pokemon-go.gaiogaang16.workers.dev";
 const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
+function adminPokemonIdentityKey(item) {
+  const normalize = value => {
+    const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]+/g, "");
+    return ["", "normal", "standard", "기본", "기본폼"].includes(text) ? "기본폼" : text;
+  };
+  return [Number(item.national_number) || 0, normalize(item.form_name || "기본폼"), normalize(item.gender_form || "")].join(":");
+}
+function findDuplicateAdminPokemon(items) {
+  const seen = new Map();
+  const duplicates = [];
+  for (const item of items) {
+    const key = adminPokemonIdentityKey(item);
+    if (seen.has(key)) duplicates.push({item, original: seen.get(key)});
+    else seen.set(key, item);
+  }
+  return duplicates;
+}
 let adminPokemonPickerItems = [];
 let adminGoStats = [];
 let publishedPokemonIndexPromise;
@@ -767,16 +784,11 @@ function card(p) {
   `;
 }
 function mergePokemonIndexes(staticItems, databaseItems) {
-  // Static JSON and D1 may assign different numeric IDs to the same form.
-  // Slug is the stable cross-source identity; using ID first duplicated forms.
-  const keyFor = item => item.slug
-    ? `slug:${String(item.slug).trim().toLowerCase()}`
-    : item.id != null
-      ? `id:${item.id}`
-      : `${item.national_number || ""}:${item.form_name || "기본폼"}:${item.korean_name || ""}`;
+  // National number + normalized form + gender is the cross-source identity.
+  // Static/base rows are loaded first; administrator/D1 rows replace them.
   const rows = new Map();
-  for (const item of staticItems || []) rows.set(keyFor(item), item);
-  for (const item of databaseItems || []) rows.set(keyFor(item), item);
+  for (const item of staticItems || []) rows.set(adminPokemonIdentityKey(item), item);
+  for (const item of databaseItems || []) rows.set(adminPokemonIdentityKey(item), item);
   return [...rows.values()];
 }
 async function getPublishedPokemonIndex() {
@@ -2374,11 +2386,15 @@ async function loadAdmin(force = false) {
       try {
         const publicItems = await getPublishedPokemonIndex();
         const knownSlugs = new Set(adminItems.map(item => String(item.slug || "").toLowerCase()));
+        const knownIdentities = new Set(adminItems.map(adminPokemonIdentityKey));
         const missingItems = [];
         for (const item of publicItems) {
           const slug = String(item.slug || "").toLowerCase();
-          if (!slug || knownSlugs.has(slug) || Number(item.is_published) === 0) continue;
+          if (!slug || Number(item.is_published) === 0) continue;
+          const identity = adminPokemonIdentityKey(item);
+          if (knownSlugs.has(slug) || knownIdentities.has(identity)) continue;
           knownSlugs.add(slug);
+          knownIdentities.add(identity);
           missingItems.push(item);
         }
         let syncedCount = 0;
@@ -2413,6 +2429,13 @@ async function loadAdmin(force = false) {
       } catch (syncError) {
         $("adminMessage").textContent = `일반 도감 동기화 실패: ${syncError.message}`;
       }
+    }
+
+    const duplicateAdminPokemon = findDuplicateAdminPokemon(adminItems);
+    if (duplicateAdminPokemon.length) {
+      const previous = $("adminMessage").textContent || "";
+      const duplicateSummary = duplicateAdminPokemon.slice(0, 3).map(({item}) => `No.${item.national_number} ${item.korean_name} · ${item.form_name || "기본폼"}`).join(", ");
+      $("adminMessage").textContent = `기본 데이터 중복 ${duplicateAdminPokemon.length}건 발견: ${duplicateSummary}. 기존 항목을 확인해 주세요.${previous ? " / " + previous : ""}`;
     }
 
     // 수정 선택기는 동기화 완료된 D1 관리자 목록을 사용한다.
@@ -3365,8 +3388,12 @@ $("pokemonForm").onsubmit = async e => {
     $("editModeStatus").hidden = false;
     if (!queued && navigator.onLine) await loadAdmin(true);
     invalidatePublicData();
-    // 저장이 완료되면 관리자 창을 닫아 수정 중 상태가 계속 남지 않게 한다.
-    if (dialog?.open) dialog.close();
+    // 저장 후 관리자 창은 유지하고 입력 폼만 초기화해 다음 포켓몬을 바로 추가하거나
+    // 목록에서 다른 포켓몬을 선택해 수정할 수 있게 한다.
+    clearForm();
+    $("adminMessage").textContent = queued
+      ? "저장 완료 · 서버 동기화 대기 중입니다. 다음 포켓몬을 추가하거나 목록에서 다른 포켓몬을 선택하세요."
+      : "저장 완료 · 다음 포켓몬을 추가하거나 목록에서 다른 포켓몬을 선택하세요.";
   } catch(err) {
     $("adminMessage").textContent = pokemonSaved
       ? `포켓몬 기본 정보는 저장됐지만 후속 저장이 완료되지 않았습니다: ${err.message} 포켓몬을 다시 선택하지 말고 현재 항목에서 저장을 다시 눌러 주세요.`
