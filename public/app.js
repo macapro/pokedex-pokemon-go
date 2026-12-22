@@ -1296,7 +1296,8 @@ $("ivPhotoInput").addEventListener("change", async event => {
       const original = parseIvOcrText(originalResult.data.text);
       const enhanced = parseIvOcrText(processedResult.data.text);
       const cp = enhanced.cp || original.cp;
-      const hp = enhanced.hp || original.hp;\n      const detectedLevel = enhanced.level || original.level;
+      const hp = enhanced.hp || original.hp;
+      const detectedLevel = enhanced.level || original.level;
       const detection = detectIvPokemonFromOcr(original.text + " " + enhanced.text);
       const detectedPokemon = detection.pokemon;
       $("ivPhotoStatus").dataset.ocrText = original.text + " " + enhanced.text;
@@ -1308,7 +1309,8 @@ $("ivPhotoInput").addEventListener("change", async event => {
       } else {
         renderIvPokemonCandidates(detection.candidates, detection.shiny);
         if (detection.candidates.length) $("ivPhotoStatus").textContent = "포켓몬 이름을 정확히 찾지 못해 비슷한 포켓몬을 표시했습니다. 맞는 폼을 선택해 주세요.";
-      }\n      if (detectedLevel) $("ivLevelSelect").value = String(detectedLevel);
+      }
+      if (detectedLevel) $("ivLevelSelect").value = String(detectedLevel);
       if (cp) $("ivCpInput").value = cp;
       if (hp) $("ivHpInput").value = hp;
       const found = [detectedPokemon && `포켓몬 ${detectedPokemon.korean_name}`, cp && `CP ${cp}`, hp && `HP ${hp}`, detectedLevel && `레벨 ${formatGoLevel(detectedLevel)}`].filter(Boolean);
