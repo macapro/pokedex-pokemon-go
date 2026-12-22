@@ -17,12 +17,39 @@ let currentAccount = null;
 let ownedPokemonIds = new Set();
 let ownedSaveQueue = Promise.resolve();
 const GO_LEVEL_CPM = [0,.094,.16639787,.21573247,.25572005,.29024988,.3210876,.34921268,.3752356,.39956728,.4225,.44310755,.4627984,.48168495,.49985844,.51739395,.5343543,.5507927,.5667545,.5822789,.5974,.6121573,.6265671,.64065295,.65443563,.667934,.6811649,.69414365,.7068842,.7193991,.7317,.7377695,.74378943,.74976104,.7556855,.76156384,.76739717,.7731865,.77893275,.784637,.7903,.79530001,.8003,.8053,.81029999,.81529999,.82029999,.82529999,.83029999,.83529999,.84029999,.84529999];
+function goCpmAtLevel(level) {
+  const numericLevel = Number(level);
+  if (!Number.isFinite(numericLevel) || numericLevel < 1 || numericLevel > 51) return null;
+  if (Number.isInteger(numericLevel)) return GO_LEVEL_CPM[numericLevel] || null;
+  const lower = Math.floor(numericLevel);
+  const upper = Math.ceil(numericLevel);
+  const lowCpm = GO_LEVEL_CPM[lower];
+  const highCpm = GO_LEVEL_CPM[upper];
+  if (!lowCpm || !highCpm) return null;
+  return Math.sqrt((lowCpm * lowCpm + highCpm * highCpm) / 2);
+}
 function goCpAtLevel(stats, level, attackIV = 15, defenseIV = 15, staminaIV = 15) {
-  const cpm = GO_LEVEL_CPM[level];
-  if (!cpm || !stats?.attack || !stats?.defense || !stats?.stamina) return null;
+  const cpm = goCpmAtLevel(level);
+  if (!cpm || stats?.attack == null || stats?.defense == null || stats?.stamina == null) return null;
   const cp = Math.floor((Number(stats.attack) + attackIV) * Math.sqrt(Number(stats.defense) + defenseIV) * Math.sqrt(Number(stats.stamina) + staminaIV) * cpm * cpm / 10);
   const hp = Math.floor((Number(stats.stamina) + staminaIV) * cpm);
   return { cp: Math.max(10, cp), hp: Math.max(10, hp) };
+}
+function formatGoLevel(level) { return Number.isInteger(Number(level)) ? String(level) : Number(level).toFixed(1); }
+function renderIvPowerUpTable(stats, startLevel, attackIV, defenseIV, staminaIV) {
+  const start = Number(startLevel);
+  if (!Number.isFinite(start) || start < 1 || start > 51) return "";
+  const levels = [];
+  for (let level = Math.ceil(start * 2) / 2; level <= 50; level += 0.5) {
+    if (level >= start - 0.001) levels.push(Number(level.toFixed(1)));
+  }
+  if (start <= 51 && !levels.includes(51)) levels.push(51);
+  return `<section class="iv-powerup-section"><h3>이 포켓몬 강화 시 CP · HP 예상</h3><p class="level-cp-basis"><strong>IV ${attackIV}/${defenseIV}/${staminaIV}</strong><span>현재 레벨 ${formatGoLevel(start)}부터 0.5레벨 단위 · 51은 베스트 버디</span></p><div class="level-cp-grid"><table><thead><tr><th>강화 후 레벨</th><th>예상 CP</th><th>예상 HP</th><th>변화 CP</th></tr></thead><tbody>${levels.map((level, index) => {
+    const value = goCpAtLevel(stats, level, attackIV, defenseIV, staminaIV);
+    const previous = index ? goCpAtLevel(stats, levels[index - 1], attackIV, defenseIV, staminaIV) : null;
+    const delta = previous && value ? value.cp - previous.cp : 0;
+    return `<tr class="${Math.abs(level - start) < 0.001 ? "is-current-level" : ""}"><th>${formatGoLevel(level)}${level === 51 ? "*" : ""}</th><td>${value?.cp ?? "-"}</td><td>${value?.hp ?? "-"}</td><td>${index ? (delta >= 0 ? "+" : "") + delta : "현재"}</td></tr>`;
+  }).join("")}</tbody></table></div></section>`;
 }
 let adminDataLoaded = false;
 let adminLoadPromise = null;
@@ -1018,7 +1045,34 @@ $("openIvCalculator").addEventListener("click", async () => {
     $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`;
   } finally { select.disabled = false; }
 });
-for (let level = 1; level <= 51; level++) $("ivLevelSelect").insertAdjacentHTML("beforeend", `<option value="${level}">${level === 51 ? "레벨 51 · 베스트 버디" : `레벨 ${level}`}</option>`);
+for (let level = 1; level <= 50; level += 0.5) {
+  const value = Number(level.toFixed(1));
+  $("ivLevelSelect").insertAdjacentHTML("beforeend", `<option value="${value}">레벨 ${formatGoLevel(value)}</option>`);
+  $("ivCalcLevelSelect").insertAdjacentHTML("beforeend", `<option value="${value}">레벨 ${formatGoLevel(value)}</option>`);
+}
+$("ivLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51 · 베스트 버디</option>');
+$("ivCalcLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51 · 베스트 버디</option>');
+let ivCurrentMatches = [];
+let ivCurrentStats = null;
+function setIvInputs(attack, defense, stamina, level) {
+  $("ivAttackInput").value = attack;
+  $("ivDefenseInput").value = defense;
+  $("ivStaminaInput").value = stamina;
+  $("ivCalcLevelSelect").value = String(level);
+}
+function showIvProjection(stats, level, attack, defense, stamina) {
+  const value = goCpAtLevel(stats, level, attack, defense, stamina);
+  $("ivPowerUpResults").innerHTML = value
+    ? `<div class="iv-cp-result"><strong>레벨 ${formatGoLevel(level)}</strong><span>CP ${value.cp}</span><span>HP ${value.hp}</span></div>${renderIvPowerUpTable(stats, level, attack, defense, stamina)}`
+    : '<p class="empty">선택한 레벨의 CP·HP를 계산할 수 없습니다.</p>';
+}
+async function loadIvPokemonStats(pokemonId) {
+  const data = await getStaticPokemonDetail(pokemonId);
+  const stats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(pokemonId)) || data.go_stats?.[0];
+  if (stats?.attack == null || stats?.defense == null || stats?.stamina == null) throw new Error("이 포켓몬의 GO 능력치가 등록되지 않았습니다.");
+  ivCurrentStats = stats;
+  return stats;
+}
 async function findIvMatches({ automatic = false } = {}) {
   const results = $("ivCalculatorResults");
   const pokemonId = $("ivPokemonSelect").value;
@@ -1029,12 +1083,10 @@ async function findIvMatches({ automatic = false } = {}) {
     if (!automatic) results.innerHTML = `<p class="empty">포켓몬과 현재 CP·HP를 입력해 주세요.</p>`;
     return;
   }
-  results.innerHTML = `<p class="muted">가능한 레벨과 IV 조합을 찾는 중…</p>`;
+  results.innerHTML = '<p class="muted">가능한 레벨과 IV 조합을 찾는 중…</p>';
   try {
-    const data = await getStaticPokemonDetail(pokemonId);
-    const stats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(pokemonId)) || data.go_stats?.[0];
-    if (!stats?.attack || !stats?.defense || !stats?.stamina) throw new Error("이 포켓몬의 GO 능력치가 등록되지 않았습니다.");
-    const levels = level === 0 ? Array.from({length: 51}, (_, i) => i + 1) : [level];
+    const stats = await loadIvPokemonStats(pokemonId);
+    const levels = level === 0 ? Array.from({length: 99}, (_, i) => Number((1 + i * 0.5).toFixed(1))).concat(51) : [level];
     const matches = [];
     for (const candidateLevel of levels) {
       for (let attack = 0; attack <= 15; attack++) for (let defense = 0; defense <= 15; defense++) for (let stamina = 0; stamina <= 15; stamina++) {
@@ -1043,9 +1095,28 @@ async function findIvMatches({ automatic = false } = {}) {
       }
     }
     matches.sort((a, b) => Number(b.percent) - Number(a.percent) || a.level - b.level);
-    results.innerHTML = matches.length ? `<h3>가능한 조합 ${matches.length}개</h3><div class="iv-result-grid">${matches.map(row => `<article class="iv-result-card"><strong>${row.percent}% IV</strong><span>레벨 ${row.level} · 공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></article>`).join("")}</div>` : `<p class="empty">일치하는 조합이 없습니다. 포켓몬·레벨·CP·HP를 확인해 주세요. 레벨 자동 추정도 사용해 보세요.</p>`;
+    ivCurrentMatches = matches;
+    if (matches.length) {
+      const best = matches[0];
+      setIvInputs(best.attack, best.defense, best.stamina, best.level);
+      const cards = matches.map((row, index) => `<button type="button" class="iv-result-card iv-match-choice ${index === 0 ? "is-selected" : ""}" data-iv-match-index="${index}"><strong>${row.percent}% IV</strong><span>레벨 ${formatGoLevel(row.level)} · 공격 ${row.attack} · 방어 ${row.defense} · 체력 ${row.stamina}</span></button>`).join("");
+      results.innerHTML = `<h3>가능한 IV 조합 ${matches.length}개 · 높은 IV부터 표시</h3><div class="iv-result-grid">${cards}</div><p class="muted">조합을 누르면 해당 IV로 강화 예상치가 바뀝니다.</p>`;
+      showIvProjection(stats, best.level, best.attack, best.defense, best.stamina);
+    } else {
+      $("ivPowerUpResults").innerHTML = "";
+      results.innerHTML = '<p class="empty">일치하는 조합이 없습니다. 포켓몬·레벨·CP·HP를 확인해 주세요. 레벨 자동 추정도 사용해 보세요.</p>';
+    }
   } catch (error) { results.innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
 }
+$("ivCalculatorResults").addEventListener("click", event => {
+  const button = event.target.closest("[data-iv-match-index]");
+  if (!button) return;
+  const match = ivCurrentMatches[Number(button.dataset.ivMatchIndex)];
+  if (!match || !ivCurrentStats) return;
+  $("ivCalculatorResults").querySelectorAll("[data-iv-match-index]").forEach(item => item.classList.toggle("is-selected", item === button));
+  setIvInputs(match.attack, match.defense, match.stamina, match.level);
+  showIvProjection(ivCurrentStats, match.level, match.attack, match.defense, match.stamina);
+});
 $("ivCalculatorForm").addEventListener("submit", async event => {
   event.preventDefault();
   await findIvMatches();
@@ -1054,6 +1125,26 @@ $("ivPokemonSelect").addEventListener("change", () => { if (ivPhotoReady) findIv
 $("ivLevelSelect").addEventListener("change", () => { if (ivPhotoReady) findIvMatches({automatic:true}); });
 $("ivCpInput").addEventListener("input", () => { if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) findIvMatches({automatic:true}); });
 $("ivHpInput").addEventListener("input", () => { if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) findIvMatches({automatic:true}); });
+$("calculateCpFromIv").addEventListener("click", async () => {
+  const pokemonId = $("ivPokemonSelect").value;
+  const level = Number($("ivCalcLevelSelect").value);
+  const attack = Number($("ivAttackInput").value);
+  const defense = Number($("ivDefenseInput").value);
+  const stamina = Number($("ivStaminaInput").value);
+  if (!pokemonId) { $("ivPowerUpResults").innerHTML = '<p class="empty">먼저 포켓몬을 선택해 주세요.</p>'; return; }
+  if (![attack, defense, stamina].every(value => Number.isInteger(value) && value >= 0 && value <= 15)) { $("ivPowerUpResults").innerHTML = '<p class="empty">IV는 각각 0~15 사이의 정수로 입력해 주세요.</p>'; return; }
+  try {
+    const stats = await loadIvPokemonStats(pokemonId);
+    showIvProjection(stats, level, attack, defense, stamina);
+  } catch (error) { $("ivPowerUpResults").innerHTML = `<p class="empty">${esc(error.message)}</p>`; }
+});
+for (const id of ["ivAttackInput", "ivDefenseInput", "ivStaminaInput", "ivCalcLevelSelect"]) {
+  $(id).addEventListener("change", () => {
+    if (!$("ivPokemonSelect").value || !ivCurrentStats) return;
+    const attack = Number($("ivAttackInput").value), defense = Number($("ivDefenseInput").value), stamina = Number($("ivStaminaInput").value), level = Number($("ivCalcLevelSelect").value);
+    if ([attack, defense, stamina].every(value => Number.isInteger(value) && value >= 0 && value <= 15)) showIvProjection(ivCurrentStats, level, attack, defense, stamina);
+  });
+}
 let ivPhotoObjectUrl = "";
 $("ivPhotoInput").addEventListener("change", async event => {
   const file = event.target.files?.[0];
