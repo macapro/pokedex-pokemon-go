@@ -1297,6 +1297,13 @@ function analyzeIvAppraisalImage(file) {
         // visible grey remainder, its own colored endpoint is also the track end.
         const isFullRed = (r,g,b) => r > 145 && r > g * 1.22 && r > b * 1.22 && g < 150;
         const rows = [];
+        // Standard appraisal screenshot: three orange bars are inside the lower-left
+        // portion of the leader appraisal card. Restrict both axes to avoid feathers,
+        // HP bar, badge and other colored UI outside that card.
+        const scanLeft = Math.round(width * 0.10);
+        const scanRight = Math.round(width * 0.52);
+        const scanTop = Math.round(height * 0.69);
+        const scanBottom = Math.round(height * 0.90);
         // A colored label or icon can share the same scanline as a stat bar.
         // Keep the longest horizontal color run instead of spanning every colored
         // pixel on that row. Small gaps are joined to tolerate segmented/antialiased bars.
@@ -1305,10 +1312,10 @@ function analyzeIvAppraisalImage(file) {
         // The three appraisal ticks are separated by narrow dark seams; bridge them
         // to measure the complete orange fill instead of a single segment.
         const maxFillGap = Math.max(12, Math.round(width * 0.025));
-        for (let y = 0; y < height; y++) {
+        for (let y = scanTop; y < scanBottom; y++) {
           let count = 0, runStart = -1, runEnd = -1;
           const runs = [];
-          for (let x = 0; x < width; x++) {
+          for (let x = scanLeft; x < scanRight; x++) {
             const i = (y * width + x) * 4;
             if (isFill(data[i], data[i+1], data[i+2])) {
               count++;
