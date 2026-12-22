@@ -485,3 +485,16 @@
   .iv-powerup-section .level-cp-grid table { min-width: 310px; }
   .iv-match-choice { min-height: 58px; }
 }
+
+/* OCR name matching candidate cards and alternate/shiny form artwork */
+.iv-pokemon-candidates { display:grid; gap:8px; margin-top:10px; }
+.iv-pokemon-candidates:empty { display:none; }
+.iv-pokemon-candidate { display:flex; align-items:center; gap:12px; padding:10px; border:1px solid var(--line); border-radius:11px; background:#fff; }
+.iv-pokemon-candidate > img { width:68px; height:68px; flex:0 0 68px; object-fit:contain; }
+.iv-pokemon-candidate > div { display:grid; gap:5px; min-width:0; }
+.iv-pokemon-candidate strong { font-size:13px; }
+.iv-pokemon-candidate small { color:var(--muted); font-size:11px; }
+.iv-candidate-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.iv-candidate-actions button { min-height:34px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); font:inherit; font-size:11px; font-weight:800; }
+.iv-candidate-actions button:first-child { border-color:#e9aaa5; color:var(--red); }
+@media(max-width:600px) { .iv-pokemon-candidate { align-items:flex-start; gap:8px; padding:8px; } .iv-pokemon-candidate>img { width:58px; height:58px; flex-basis:58px; } .iv-candidate-actions button { min-height:38px; } }
