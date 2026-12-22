@@ -262,20 +262,29 @@ if (navigator.onLine) window.setTimeout(syncOfflineWrites, 0);
 async function refreshD1Status() {
   const badges = [$("d1Status"), $("adminD1Status")].filter(Boolean);
   if (!badges.length) return;
-  const setStatus = online => badges.forEach(badge => {
+  const setStatus = (state, detail = "") => badges.forEach(badge => {
+    const online = state === "online";
     badge.classList.toggle("is-online", online);
     badge.classList.toggle("is-offline", !online);
     badge.classList.remove("is-checking");
-    badge.querySelector("span").textContent = online ? "온라인" : "오프라인";
-    badge.title = online ? "D1 연결됨" : "D1에 연결할 수 없습니다";
+    const label = badge.querySelector("span");
+    if (label) label.textContent = online ? "온라인" : state === "timeout" ? "연결 지연" : "오프라인";
+    badge.title = online ? "D1 연결됨" : detail || (state === "timeout" ? "D1 응답 시간 초과" : "D1에 연결할 수 없습니다");
   });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(`${WORKER_BASE}/api/health`, { cache: "no-store", credentials: "omit" });
+    const response = await fetch(`${WORKER_BASE}/api/health`, {
+      cache: "no-store", credentials: "omit", signal: controller.signal
+    });
     const health = await response.json();
-    const online = response.ok && health.d1 === "online";
-    setStatus(online);
-  } catch {
-    setStatus(false);
+    setStatus(response.ok && health.d1 === "online" ? "online" : "offline",
+      response.ok ? (health.d1 === "offline" ? "Worker 응답은 정상이지만 D1 연결에 실패했습니다." : "D1 상태 응답이 올바르지 않습니다.") : `Worker HTTP 오류: ${response.status}`);
+  } catch (error) {
+    setStatus(error?.name === "AbortError" ? "timeout" : "offline",
+      error?.name === "AbortError" ? "Worker 응답이 8초 안에 도착하지 않았습니다." : `Worker 연결 실패: ${error?.message || "네트워크 오류"}`);
+  } finally {
+    clearTimeout(timeout);
   }
 }
 function esc(s) {
