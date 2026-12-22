@@ -1035,9 +1035,9 @@ let ivAppraisalObjectUrl = "";
 function renderIvPokemonOptions(query = "") {
   const select = $("ivPokemonSelect");
   const selected = select.value;
-  const normalized = String(query || "").toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, "");
+  const normalized = String(query || "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
   const filtered = ivPokemonItems.filter(p => {
-    const haystack = [p.korean_name, p.english_name, p.form_name, p.national_number, `No.${p.national_number}`].join(" ").toLocaleLowerCase().normalize("NFKC").replace(/[\\s_-]+/g, "");
+    const haystack = [p.korean_name, p.english_name, p.form_name, p.national_number, `No.${p.national_number}`].join(" ").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
     return !normalized || haystack.includes(normalized);
   });
   select.innerHTML = `<option value="">포켓몬 선택 (${filtered.length}마리)</option>${filtered.map(p => `<option value="${esc(p.id)}">No.${String(p.national_number).padStart(4, "0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`).join("")}`;
