@@ -793,12 +793,14 @@ function card(p) {
   `;
 }
 function mergePokemonIndexes(staticItems, databaseItems) {
-  // National number + normalized form + gender is the cross-source identity.
-  // Static/base rows are loaded first; administrator/D1 rows replace them.
-  const rows = new Map();
-  for (const item of staticItems || []) rows.set(adminPokemonIdentityKey(item), item);
-  for (const item of databaseItems || []) rows.set(adminPokemonIdentityKey(item), item);
-  return [...rows.values()];
+  // Admin records are authoritative and must never be collapsed against one
+  // another: their stable IDs own their stats, moves, and related records.
+  // Only suppress a static mirror row when an admin record represents it.
+  const adminRows = Array.isArray(databaseItems) ? databaseItems : [];
+  const adminKeys = new Set(adminRows.map(adminPokemonIdentityKey));
+  const staticRows = (Array.isArray(staticItems) ? staticItems : [])
+    .filter(item => !adminKeys.has(adminPokemonIdentityKey(item)));
+  return [...staticRows, ...adminRows];
 }
 async function getPublishedPokemonIndex() {
   if (!publishedPokemonIndexPromise) {
