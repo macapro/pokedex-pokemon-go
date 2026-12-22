@@ -9,7 +9,16 @@ function adminPokemonIdentityKey(item) {
     const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]+/g, "");
     return ["", "normal", "standard", "기본", "기본폼"].includes(text) ? "기본폼" : text;
   };
-  return [Number(item.national_number) || 0, normalize(item.form_name || "기본폼"), normalize(item.gender_form || "")].join(":");
+  const number = Number(item.national_number) || 0;
+  let form = normalize(item.form_name || "기본폼");
+  // Zacian and Zamazenta each have exactly two Pokédex forms:
+  // Hero of Many Battles is the base form; their crowned forms stay separate.
+  if (number === 888 || number === 889) {
+    if (form.includes("검왕")) form = "검왕";
+    else if (form.includes("방패왕")) form = "방패왕";
+    else if (form.includes("역전의용사") || form === "기본폼") form = "기본폼";
+  }
+  return [number, form, normalize(item.gender_form || "")].join(":");
 }
 function findDuplicateAdminPokemon(items) {
   const seen = new Map();
