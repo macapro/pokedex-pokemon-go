@@ -5,7 +5,10 @@ const $ = (id) => document.getElementById(id);
 const dialog = $("adminDialog");
 let adminItems = [];
 function adminPokemonIdentityKey(item) {
-  const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\\s_-]/g, "");
+  const normalize = value => {
+    const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]+/g, "");
+    return ["", "normal", "standard", "기본", "기본폼"].includes(text) ? "기본폼" : text;
+  };
   return [Number(item.national_number) || 0, normalize(item.form_name || "기본폼"), normalize(item.gender_form || "")].join(":");
 }
 function findDuplicateAdminPokemon(items) {
@@ -781,16 +784,11 @@ function card(p) {
   `;
 }
 function mergePokemonIndexes(staticItems, databaseItems) {
-  // Static JSON and D1 may assign different numeric IDs to the same form.
-  // Slug is the stable cross-source identity; using ID first duplicated forms.
-  const keyFor = item => item.slug
-    ? `slug:${String(item.slug).trim().toLowerCase()}`
-    : item.id != null
-      ? `id:${item.id}`
-      : `${item.national_number || ""}:${item.form_name || "기본폼"}:${item.korean_name || ""}`;
+  // National number + normalized form + gender is the cross-source identity.
+  // Static/base rows are loaded first; administrator/D1 rows replace them.
   const rows = new Map();
-  for (const item of staticItems || []) rows.set(keyFor(item), item);
-  for (const item of databaseItems || []) rows.set(keyFor(item), item);
+  for (const item of staticItems || []) rows.set(adminPokemonIdentityKey(item), item);
+  for (const item of databaseItems || []) rows.set(adminPokemonIdentityKey(item), item);
   return [...rows.values()];
 }
 async function getPublishedPokemonIndex() {
