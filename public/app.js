@@ -1225,7 +1225,7 @@ function renderIvPokemonCandidates(candidates, shiny = false) {
     candidates.map(p => {
       const normal = getIvPokemonImage(p,false), shinyUrl = p.home_shiny_image_url || p.shiny_image_url || "";
       const chosen = shiny && shinyUrl ? shinyUrl : normal;
-      return `<article class="iv-pokemon-candidate"><img src="${esc(chosen)}" alt="${esc(p.korean_name)}"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong><small>${esc(formNameKo(p.form_name))} · ${esc(p.english_name || "")}</small><div class="iv-candidate-actions"><button type="button" data-iv-pokemon-pick="${esc(p.id)}">이 포켓몬 선택</button>${shinyUrl ? `<button type="button" data-iv-shiny-pick="${esc(p.id)}">색이 다른 모습</button>` : ""}<button type="button" data-iv-pokemon-remember="${esc(p.id)}">이 이름으로 기억</button></div></div></article>`;
+      return `<article class="iv-pokemon-candidate"><img src="${esc(chosen)}" alt="${esc(p.korean_name)}"><div><strong>No.${String(p.national_number).padStart(4,"0")} ${esc(p.korean_name)}</strong><small>${esc(formNameKo(p.form_name))} · ${esc(p.english_name || "")}</small><div class="iv-candidate-actions"><button type="button" data-iv-pokemon-pick="${esc(p.id)}">기본 모습 선택</button>${shinyUrl ? `<button type="button" data-iv-shiny-pick="${esc(p.id)}">색이 다른 모습 선택</button>` : ""}<button type="button" data-iv-pokemon-remember="${esc(p.id)}">이 이름으로 기억</button></div></div></article>`;
     }).join("");
   host._candidates = candidates;
   host.dataset.shiny = shiny ? "1" : "0";
@@ -1243,11 +1243,9 @@ $("ivPokemonCandidates").addEventListener("click", event => {
   $("ivPokemonSearch").value = p.korean_name || p.english_name || "";
   renderIvPokemonOptions($("ivPokemonSearch").value);
   $("ivPokemonSelect").value = String(p.id);
-  if (button.hasAttribute("data-iv-shiny-pick")) {
-    const url = p.home_shiny_image_url || p.shiny_image_url;
-    if (url) $("ivPhotoStatus").insertAdjacentHTML("beforeend", '<p class="muted">색이 다른 모습(이로치) 이미지를 선택했습니다.</p>');
-  }
-  $("ivPokemonCandidates").innerHTML = `<p class="muted">${esc(p.korean_name)} · ${esc(formNameKo(p.form_name))} 선택 완료${button.hasAttribute("data-iv-pokemon-remember") ? " · 다음부터 이 OCR 이름을 자동 연결합니다." : ""}</p>`;
+  const isShinyChoice = button.hasAttribute("data-iv-shiny-pick") || (button.hasAttribute("data-iv-pokemon-remember") && $("ivPokemonCandidates").dataset.shiny === "1");
+  const selectedImage = getIvPokemonImage(p,isShinyChoice);
+  $("ivPokemonCandidates").innerHTML = `<article class="iv-pokemon-candidate"><img src="${esc(selectedImage)}" alt="${esc(p.korean_name)} ${isShinyChoice ? "색이 다른 모습" : "기본 모습"}"><div><strong>${esc(p.korean_name)} · ${esc(formNameKo(p.form_name))}</strong><small>${isShinyChoice ? "색이 다른 모습(이로치)" : "기본 모습"} 선택 완료${button.hasAttribute("data-iv-pokemon-remember") ? " · 다음부터 이 OCR 이름을 자동 연결합니다." : ""}</small></div></article>`;
   if (ivPhotoReady) findIvMatches({automatic:true});
 });
 function parseIvOcrText(raw) {
