@@ -1285,7 +1285,8 @@ function analyzeIvAppraisalImage(file) {
         };
         const isTrack = (r,g,b) => {
           const max = Math.max(r,g,b), min = Math.min(r,g,b);
-          return max > 42 && max < 205 && max - min < 32;
+          // The appraisal track is neutral grey and can be very dark on some displays.
+          return max > 22 && max < 220 && max - min < 42;
         };
         const rows = [];
         for (let y = 0; y < height; y++) {
@@ -1336,7 +1337,7 @@ function analyzeIvAppraisalImage(file) {
             }
             if (run > bestRun) { bestRun = run; bestEnd = runEnd; }
           }
-          return { start: band.left, fillEnd: band.right, trackEnd: bestRun >= Math.max(4, band.width * 0.08) ? bestEnd : null };
+          return { start: band.left, fillEnd: band.right, trackEnd: bestRun >= Math.max(3, band.width * 0.045) ? bestEnd : null };
         });
         const knownEnds = tracks.map(t => t.trackEnd).filter(Number.isFinite).sort((a,b)=>a-b);
         if (!knownEnds.length) throw new Error("막대의 빈 트랙 끝을 확인하지 못해 IV를 확정하지 않았습니다. 평가 화면을 다시 첨부해 주세요.");
@@ -1374,23 +1375,30 @@ $("ivAppraisalInput").addEventListener("change", async event => {
 });
 
 function parseIvOcrText(raw) {
-  // Keep OCR fields line-aware: Pokémon GO's weight/height rows can be mistaken
-  // for HP when OCR merges nearby labels. Never infer HP from an unlabeled number
-  // or a generic fraction; accept only a value explicitly adjacent to HP/체력.
+  // Read labelled values even when OCR places the number on the next line.
+  // Never take weight/height measurements as HP.
   const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const isMeasurementLine = line => /몸무게|무게|키\s*[:：]|height|weight|\bkg\b|\bcm\b/i.test(line);
-  const cpLine = lines.find(line => !isMeasurementLine(line) && /\bCP\b|전투력/i.test(line));
-  const hpLine = lines.find(line => !isMeasurementLine(line) && /\bHP\b|체력/i.test(line));
-  const cpMatch = cpLine?.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
-    || cpLine?.match(/전투력[^\d]{0,12}(\d{2,5})/i)
-    || text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
-    || text.match(/전투력[^\d]{0,12}(\d{2,5})/i);
-  const hpMatch = hpLine?.match(/\bHP\b\s*[:：]?\s*(\d{1,3})\b/i)
-    || hpLine?.match(/체력[^\d]{0,12}(\d{1,3})\b/i);
-  const levelMatch = text.match(/(?:레벨|LEVEL|LV\.?)\s*[^\d]{0,8}(\d{1,2}(?:[.,]\d)?)/i);
+  const labelledValue = (labels, maxDigits) => {
+    const label = new RegExp(labels, "i");
+    for (let i = 0; i < lines.length; i++) {
+      if (isMeasurementLine(lines[i]) || !label.test(lines[i])) continue;
+      const sameLine = lines[i].match(new RegExp("(?:CP|HP|전투력|체력)\\s*[:：]?\\s*(\\d{1," + maxDigits + "})", "i"));
+      if (sameLine) return sameLine[1];
+      const afterLabel = lines[i].replace(label, "").replace(/[:：]/g, "").trim();
+      const candidate = afterLabel.match(new RegExp("^([0-9Il]{1," + maxDigits + "})$"));
+      if (candidate) return candidate[1].replace(/[Il]/g, "1");
+      const next = lines[i + 1] || "";
+      if (!isMeasurementLine(next) && new RegExp("^[0-9Il]{1," + maxDigits + "}$").test(next)) return next.replace(/[Il]/g, "1");
+    }
+    return "";
+  };
+  const cp = labelledValue("\\bCP\\b|전투력", 5);
+  const hp = labelledValue("\\bHP\\b|체력", 3);
+  const levelMatch = text.match(/(?:레벨|LEVEL|LV\\.?)\\s*[^\\d]{0,8}(\\d{1,2}(?:[.,]\\d)?)/i);
   const parsedLevel = levelMatch ? Number(levelMatch[1].replace(",", ".")) : null;
-  return { cp: cpMatch?.[1] || "", hp: hpMatch?.[1] || "", level: Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 51 ? parsedLevel : null, text };
+  return { cp, hp, level: Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 51 ? parsedLevel : null, text };
 }
 $("ivPhotoInput").addEventListener("change", async event => {
   const file = event.target.files?.[0];
