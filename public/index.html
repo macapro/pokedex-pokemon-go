@@ -93,13 +93,10 @@
   </dialog>
   <dialog id="ivCalculatorDialog" class="iv-calculator-dialog" aria-labelledby="ivCalculatorTitle">
     <div class="detail-header"><div><p class="eyebrow">POKÉMON GO IV</p><h2 id="ivCalculatorTitle">개체값 계산기</h2></div><button id="closeIvCalculator" class="icon-btn" type="button" aria-label="닫기">×</button></div>
-    <p class="muted">포켓몬 평가 사진의 공격·방어·HP 막대를 읽어 개체값을 계산합니다. 사진 인식이 어려우면 IV를 직접 입력할 수 있습니다.</p>
-    <label class="iv-photo-picker">포켓몬 정보 사진 첨부<input id="ivPhotoInput" type="file" accept="image/*"><small>포켓몬 이름 자동 인식용입니다. 평가 화면까지 한 장에 보이면 평가 막대도 함께 분석합니다.</small></label>
+    <p class="muted">사진 한 장으로 포켓몬 이름과 평가 막대를 함께 분석합니다. 포켓몬 이름 및 공격·방어·HP 막대 3개가 선명하게 보이는 사진을 첨부해 주세요.</p>
+    <label class="iv-photo-picker">사진 첨부<input id="ivPhotoInput" type="file" accept="image/*"><small>한 장만 첨부하면 됩니다. 평가 막대가 보이지 않으면 IV를 직접 입력할 수 있습니다.</small></label>
     <div id="ivPhotoStatus" class="muted iv-photo-status" aria-live="polite"></div>
     <img id="ivPhotoPreview" class="iv-photo-preview" alt="첨부한 포켓몬 사진 미리보기" hidden>
-    <label class="iv-photo-picker">포켓몬 평가 사진 첨부<input id="ivAppraisalInput" type="file" accept="image/*"><small>공격·방어·HP 막대 3개가 모두 보이도록 첨부해 주세요. 한 칸은 IV 5, 세 칸은 IV 15입니다.</small></label>
-    <div id="ivAppraisalStatus" class="muted iv-photo-status" aria-live="polite"></div>
-    <img id="ivAppraisalPreview" class="iv-photo-preview" alt="첨부한 평가 사진 미리보기" hidden>
     <div id="ivPokemonCandidates" class="iv-pokemon-candidates" aria-live="polite"></div>
     <form id="ivCalculatorForm" class="iv-calculator-form">
       <label class="iv-wide">포켓몬 검색<input id="ivPokemonSearch" type="search" placeholder="이름 또는 도감번호 검색" autocomplete="off"></label>
