@@ -1219,14 +1219,15 @@ function detectIvPokemonFromOcr(raw) {
       if (text === variant) score = Math.max(score, 120 + variant.length);
       else if (text.includes(variant) || variant.includes(text)) score = Math.max(score, 85 + Math.min(text.length,variant.length));
     }
-    const tokens = [p.korean_name,p.english_name,p.form_name,formNameKo(p.form_name)].flatMap(v => String(v || "").normalize("NFKC").toLocaleLowerCase().split(/[^\\p{L}\\p{N}]+/u)).filter(v => v.length >= 2);
-    const tokenHits = tokens.filter(token => normalizeIvPokemonName(source).includes(normalizeIvPokemonName(token)));
-    if (tokens.length && tokenHits.length) score = Math.max(score, 55 + Math.round(tokenHits.length / tokens.length * 35));
+    // Base species name is sufficient; form words are optional and only refine the match.
+    const baseTokens = [p.korean_name,p.english_name].flatMap(v => String(v || "").normalize("NFKC").toLocaleLowerCase().split(/[^\\p{L}\\p{N}]+/u)).filter(v => v.length >= 2);
+    const tokenHits = baseTokens.filter(token => normalizeIvPokemonName(source).includes(normalizeIvPokemonName(token)));
+    if (baseTokens.length && tokenHits.length) score = Math.max(score, 78 + Math.round(tokenHits.length / baseTokens.length * 20));
     return {p,score};
   }).filter(row => row.score > 0).sort((a,b) => b.score-a.score || Number(a.p.national_number)-Number(b.p.national_number));
   const candidates = rows.slice(0,8).map(row => row.p);
   const top = rows.filter(row => row.score === rows[0]?.score);
-  const pokemon = top.length === 1 && rows[0].score >= 85 ? top[0].p : null;
+  const pokemon = top.length === 1 && rows[0].score >= 78 ? top[0].p : null;
   return {pokemon,candidates,shiny};
 }
 function renderIvPokemonCandidates(candidates, shiny = false) {
