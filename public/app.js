@@ -1063,6 +1063,7 @@ $("ivLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51
 $("ivCalcLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51 · 베스트 버디</option>');
 let ivCurrentMatches = [];
 let ivCurrentStats = null;
+let ivAppraisalIV = null;
 function setIvInputs(attack, defense, stamina, level) {
   $("ivAttackInput").value = attack;
   $("ivDefenseInput").value = defense;
@@ -1100,7 +1101,7 @@ async function findIvMatches({ automatic = false } = {}) {
     for (const candidateLevel of levels) {
       for (let attack = 0; attack <= 15; attack++) for (let defense = 0; defense <= 15; defense++) for (let stamina = 0; stamina <= 15; stamina++) {
         const value = goCpAtLevel(stats, candidateLevel, attack, defense, stamina);
-        if (value?.cp === targetCp && value.hp === targetHp) matches.push({ level: candidateLevel, attack, defense, stamina, percent: ((attack + defense + stamina) / 45 * 100).toFixed(1) });
+        if (value?.cp === targetCp && value.hp === targetHp && (!ivAppraisalIV || (attack === ivAppraisalIV.attack && defense === ivAppraisalIV.defense && stamina === ivAppraisalIV.stamina))) matches.push({ level: candidateLevel, attack, defense, stamina, percent: ((attack + defense + stamina) / 45 * 100).toFixed(1) });
       }
     }
     // Sort by level and IV values only; never rank or preselect by IV percentage.
@@ -1262,6 +1263,78 @@ $("ivPokemonCandidates").addEventListener("click", event => {
   $("ivPokemonCandidates").innerHTML = `<article class="iv-pokemon-candidate"><img src="${esc(selectedImage)}" alt="${esc(p.korean_name)} ${isShinyChoice ? "색이 다른 모습" : "기본 모습"}"><div><strong>${esc(p.korean_name)} · ${esc(formNameKo(p.form_name))}</strong><small>${isShinyChoice ? "색이 다른 모습(이로치)" : "기본 모습"} 선택 완료${button.hasAttribute("data-iv-pokemon-remember") ? " · 다음부터 이 OCR 이름을 자동 연결합니다." : ""}</small></div></article>`;
   if (ivPhotoReady) findIvMatches({automatic:true});
 });
+
+function analyzeIvAppraisalImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const maxSide = 1400;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.round(image.naturalWidth * scale);
+        canvas.height = Math.round(image.naturalHeight * scale);
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const rows = [];
+        for (let y = 0; y < height; y++) {
+          let warm = 0, left = width, right = -1;
+          for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * 4, r = data[i], g = data[i+1], b = data[i+2];
+            if (r > 145 && g > 65 && r > g * 1.12 && g > b * 1.12 && r - b > 45) {
+              warm++; left = Math.min(left, x); right = Math.max(right, x);
+            }
+          }
+          if (warm >= Math.max(5, width * 0.015)) rows.push({ y, warm, left, right });
+        }
+        const bands = [];
+        for (const row of rows) {
+          const last = bands[bands.length - 1];
+          if (last && row.y - last.end <= Math.max(3, height * 0.012)) {
+            last.end = row.y; last.rows.push(row);
+          } else bands.push({ start: row.y, end: row.y, rows: [row] });
+        }
+        const candidates = bands.filter(b => b.rows.length >= Math.max(2, height * 0.004))
+          .map(b => {
+            const left = Math.min(...b.rows.map(r => r.left));
+            const right = Math.max(...b.rows.map(r => r.right));
+            const fill = Math.max(...b.rows.map(r => r.right - r.left + 1));
+            return { y: (b.start + b.end) / 2, left, right, fill };
+          }).filter(b => b.fill > width * 0.06);
+        const selected = [];
+        for (const band of candidates) {
+          const prev = selected[selected.length - 1];
+          if (prev && band.y - prev.y < height * 0.035) {
+            if (band.fill > prev.fill) selected[selected.length - 1] = band;
+          } else selected.push(band);
+        }
+        URL.revokeObjectURL(url);
+        if (selected.length !== 3) return reject(new Error("공격·방어·HP 막대 3개를 확실히 찾지 못했습니다. 평가 막대 3개만 보이도록 잘라 다시 첨부해 주세요."));
+        const values = selected.map(b => Math.max(0, Math.min(15, Math.round((b.fill / width) * 15))));
+        resolve({ attack: values[0], defense: values[1], stamina: values[2] });
+      } catch (error) { URL.revokeObjectURL(url); reject(error); }
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("평가 사진을 읽을 수 없습니다.")); };
+    image.src = url;
+  });
+}
+$("ivAppraisalInput").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const status = $("ivAppraisalStatus");
+  status.textContent = "평가 막대 3개를 분석하고 있습니다…";
+  try {
+    ivAppraisalIV = await analyzeIvAppraisalImage(file);
+    $("ivAppraisalStatus").textContent = `평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15. CP·HP 후보와 대조합니다.`;
+    if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) await findIvMatches({automatic:true});
+  } catch (error) {
+    ivAppraisalIV = null;
+    status.textContent = error.message;
+  }
+});
+
 function parseIvOcrText(raw) {
   const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
   const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
@@ -1269,7 +1342,7 @@ function parseIvOcrText(raw) {
   const hpMatch = text.match(/\bHP\b\s*[:：]?\s*(\d{1,4})/i)
     || text.match(/(?:체력|HP)[^\d]{0,12}(\d{1,4})/i)
     || text.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/);
-  const levelMatch = text.match(/(?:레벨|LEVEL|LV\\.?)[^\\d]{0,8}(\\d{1,2}(?:[.,]\\d)?)/i);
+  const levelMatch = text.match(/(?:레벨|LEVEL|LV\.?)\s*[^\d]{0,8}(\d{1,2}(?:[.,]\d)?)/i);
   const parsedLevel = levelMatch ? Number(levelMatch[1].replace(",", ".")) : null;
   return { cp: cpMatch?.[1] || "", hp: hpMatch?.[1] || "", level: Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 51 ? parsedLevel : null, text };
 }
