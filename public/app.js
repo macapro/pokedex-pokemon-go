@@ -766,7 +766,7 @@ $("ownedFilter").addEventListener("click", () => {
   loadPublic();
 });
 
-function card(p) {
+function card(p, formCategory = "") {
   const imageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
   const fallbackImageUrl = [p.image_url, defaultPokemonArtwork(p)].find(url => url && url !== imageUrl) || "";
   const image = imageUrl
@@ -779,7 +779,11 @@ function card(p) {
   const zygardeFormLabel = zygardeMatch
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
-  const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
+  let displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
+  if (formCategory === "type_forms" && Number(p.national_number) === 493 &&
+      (Number(p.is_base_form) === 1 || ["기본폼", "노말타입", "노말타입폼"].includes(String(p.form_name || "")))) {
+    displayName = "아르세우스 노말타입폼";
+  }
 
   const types = [p.type1,p.type2]
     .filter(Boolean)
@@ -828,7 +832,18 @@ function mergePokemonIndexes(staticItems, databaseItems) {
   const adminKeys = new Set(adminRows.map(adminPokemonIdentityKey));
   const staticRows = (Array.isArray(staticItems) ? staticItems : [])
     .filter(item => !adminKeys.has(adminPokemonIdentityKey(item)));
-  return [...staticRows, ...adminRows];
+  // Deduplicate the final public index too, including static-only duplicates.
+  // Prefer an explicit base record for aliases so the ordinary base list remains intact.
+  const uniqueRows = new Map();
+  for (const item of [...staticRows, ...adminRows]) {
+    const key = adminPokemonIdentityKey(item);
+    const existing = uniqueRows.get(key);
+    if (!existing) { uniqueRows.set(key, item); continue; }
+    const isBase = value => Number(value?.is_base_form) === 1 ||
+      ["", "normal", "standard", "기본", "기본폼"].includes(String(value?.form_name || "기본폼").normalize("NFKC").trim().toLowerCase().replace(/[\\s_-]+/g, ""));
+    if (!isBase(existing) && isBase(item)) uniqueRows.set(key, item);
+  }
+  return [...uniqueRows.values()];
 }
 async function getPublishedPokemonIndex() {
   if (!publishedPokemonIndexPromise) {
@@ -2144,7 +2159,8 @@ async function loadPublic() {
     const items = allItems.filter(p => {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
-      const isTypeForm = [493, 773].includes(Number(p.national_number)) && (/타입$/u.test(String(p.form_name || "")) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말") || (Number(p.national_number) === 773 && Number(p.is_base_form) === 1));
+      const normalizedFormName = normalizeSearch(p.form_name || "");
+      const isTypeForm = [493, 773].includes(Number(p.national_number)) && (/(?:타입|type)(?:폼|form)?$/iu.test(normalizedFormName) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말") || (Number(p.national_number) === 773 && Number(p.is_base_form) === 1));
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
@@ -2177,7 +2193,7 @@ async function loadPublic() {
     const emptyMessage = formCategory === "costume"
       ? "등록된 공개 이벤트·코스튬 데이터가 없습니다."
       : "검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.";
-    $("grid").innerHTML = items.length ? items.map(card).join("") : `<div class="empty">${emptyMessage}</div>`;
+    $("grid").innerHTML = items.length ? items.map(item => card(item, formCategory)).join("") : `<div class="empty">${emptyMessage}</div>`;
     document.querySelectorAll(".pokemon-art img").forEach(img => img.addEventListener("error", () => {
       const fallback = img.dataset.fallbackSrc;
       if (fallback && !img.dataset.fallbackTried) {
