@@ -1371,8 +1371,12 @@ function analyzeIvAppraisalImage(file) {
         const startSpread = Math.max(...starts) - Math.min(...starts);
         const totalSpread = Math.max(...totals) - Math.min(...totals);
         const medianTotal = [...totals].sort((a,b)=>a-b)[1];
-        if (startSpread > medianTotal * 0.08 || totalSpread > medianTotal * 0.12)
-          throw new Error("평가 막대의 전체 길이가 서로 달라 막대 3개를 확실히 구분하지 못했습니다. 평가 화면 전체를 다시 첨부해 주세요.");
+        // Screenshot scaling, rounded ends and per-row antialiasing can make
+        // the measured grey track lengths differ. Keep the shared-origin check
+        // strict, but tolerate moderate endpoint variation and normalize each
+        // bar by its own detected track length.
+        if (startSpread > medianTotal * 0.10 || totalSpread > medianTotal * 0.28)
+          throw new Error("평가 막대의 시작 위치나 전체 길이를 안정적으로 찾지 못했습니다. 막대 3개가 모두 보이도록 다시 첨부해 주세요.");
         if (tracks.some(t => t.fillEnd <= t.start || t.trackEnd <= t.start || t.fillEnd > t.trackEnd + medianTotal * 0.03))
           throw new Error("평가 막대의 채움 영역을 정확히 찾지 못해 IV를 확정하지 않았습니다.");
         const values = tracks.map(t => {
