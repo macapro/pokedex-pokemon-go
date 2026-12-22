@@ -1107,6 +1107,8 @@ $("ivAppraisalInput").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   const status = $("ivAppraisalStatus");
+  ivAppraisalIV = null;
+  $("ivAttackInput").value = $("ivDefenseInput").value = $("ivStaminaInput").value = "";
   if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
   if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
   if (ivAppraisalObjectUrl) URL.revokeObjectURL(ivAppraisalObjectUrl);
@@ -1438,6 +1440,8 @@ $("ivPhotoInput").addEventListener("change", async event => {
   if (!file) return;
   const status = $("ivPhotoStatus");
   ivPhotoReady = true;
+  ivAppraisalIV = null;
+  $("ivAttackInput").value = $("ivDefenseInput").value = $("ivStaminaInput").value = "";
   if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
   if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
   if (ivPhotoObjectUrl) URL.revokeObjectURL(ivPhotoObjectUrl);
