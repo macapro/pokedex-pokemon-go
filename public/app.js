@@ -1146,33 +1146,82 @@ for (const id of ["ivAttackInput", "ivDefenseInput", "ivStaminaInput", "ivCalcLe
   });
 }
 let ivPhotoObjectUrl = "";
+function makeIvOcrImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const sourceUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      const scale = Math.min(3, Math.max(2, 1800 / Math.max(image.naturalWidth, image.naturalHeight)));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.naturalWidth * scale);
+      canvas.height = Math.round(image.naturalHeight * scale);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const gray = Math.min(255, Math.max(0, (pixels.data[i] * 0.299 + pixels.data[i + 1] * 0.587 + pixels.data[i + 2] * 0.114 - 110) * 1.65 + 128));
+        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gray;
+      }
+      context.putImageData(pixels, 0, 0);
+      URL.revokeObjectURL(sourceUrl);
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("사진 전처리에 실패했습니다.")), "image/png");
+    };
+    image.onerror = () => { URL.revokeObjectURL(sourceUrl); reject(new Error("사진을 열 수 없습니다.")); };
+    image.src = sourceUrl;
+  });
+}
+function parseIvOcrText(raw) {
+  const text = String(raw || "").replace(/,/g, "").replace(/[|]/g, "1");
+  const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i)
+    || text.match(/(?:전투력|CP)[^\d]{0,12}(\d{2,5})/i);
+  const hpMatch = text.match(/\bHP\b\s*[:：]?\s*(\d{1,4})/i)
+    || text.match(/(?:체력|HP)[^\d]{0,12}(\d{1,4})/i)
+    || text.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/);
+  return { cp: cpMatch?.[1] || "", hp: hpMatch?.[1] || "", text };
+}
 $("ivPhotoInput").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   const status = $("ivPhotoStatus");
+  ivPhotoReady = false;
   if (!file.type.startsWith("image/")) { status.textContent = "이미지 파일을 선택해 주세요."; return; }
   if (file.size > 15 * 1024 * 1024) { status.textContent = "사진은 15MB 이하로 선택해 주세요."; return; }
   if (ivPhotoObjectUrl) URL.revokeObjectURL(ivPhotoObjectUrl);
   ivPhotoObjectUrl = URL.createObjectURL(file);
   $("ivPhotoPreview").src = ivPhotoObjectUrl;
   $("ivPhotoPreview").hidden = false;
-  status.textContent = "사진에서 CP와 HP 숫자를 읽는 중입니다…";
+  status.textContent = "사진을 선명하게 보정한 뒤 CP·HP를 읽고 있습니다…";
+  $("ivCalculatorResults").innerHTML = '<p class="muted">사진 속 CP·HP 숫자를 분석하고 있습니다…</p>';
   try {
     if (!window.Tesseract?.createWorker) throw new Error("사진 인식 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
     const worker = await Tesseract.createWorker("eng");
     try {
-      const { data } = await worker.recognize(file);
-      const text = String(data.text || "").replace(/,/g, "");
-      const cpMatch = text.match(/\bCP\b\s*[:：]?\s*(\d{2,5})/i);
-      const hpMatch = text.match(/\bHP\b\s*[:：]?\s*(\d{1,4})/i) || text.match(/\b(\d{1,4})\s*\/\s*\d{1,4}\b/);
-      if (cpMatch) $("ivCpInput").value = cpMatch[1];
-      if (hpMatch) $("ivHpInput").value = hpMatch[1];
-      const found = [cpMatch && `CP ${cpMatch[1]}`, hpMatch && `HP ${hpMatch[1]}`].filter(Boolean);
-      status.textContent = found.length ? `${found.join(" · ")}를 읽었습니다. ${$("ivPokemonSelect").value ? "가능한 레벨과 IV를 자동으로 찾습니다." : "포켓몬을 검색해 선택하면 IV를 자동으로 찾습니다."}${found.length < 2 ? " 나머지 값은 직접 입력해 주세요." : ""}` : "CP·HP 숫자를 찾지 못했습니다. 사진을 확인한 뒤 아래 칸에 직접 입력해 주세요.";
+      const processed = await makeIvOcrImage(file);
+      const [originalResult, processedResult] = await Promise.all([
+        worker.recognize(file),
+        worker.recognize(processed)
+      ]);
+      const original = parseIvOcrText(originalResult.data.text);
+      const enhanced = parseIvOcrText(processedResult.data.text);
+      const cp = enhanced.cp || original.cp;
+      const hp = enhanced.hp || original.hp;
+      if (cp) $("ivCpInput").value = cp;
+      if (hp) $("ivHpInput").value = hp;
+      const found = [cp && `CP ${cp}`, hp && `HP ${hp}`].filter(Boolean);
       ivPhotoReady = found.length === 2;
-      if (ivPhotoReady && $("ivPokemonSelect").value) await findIvMatches({automatic:true});
+      if (ivPhotoReady) {
+        status.textContent = `${found.join(" · ")} 인식 완료. 선택한 포켓몬의 능력치와 대조해 IV와 레벨을 계산합니다.`;
+        if ($("ivPokemonSelect").value) await findIvMatches({automatic:true});
+        else $("ivCalculatorResults").innerHTML = '<p class="empty">포켓몬을 위 검색칸에서 선택하면 사진의 CP·HP로 IV와 레벨을 자동 추정합니다.</p>';
+      } else {
+        status.textContent = `${found.join(" · ") || "CP·HP를 읽지 못했습니다."} 사진을 확인하고 인식되지 않은 값을 직접 입력한 뒤 포켓몬을 선택해 주세요.`;
+        $("ivCalculatorResults").innerHTML = '<p class="empty">CP와 HP가 모두 입력되면 IV·레벨 추정이 가능합니다. 숫자가 잘 보이도록 포켓몬 정보 화면을 크게 캡처해 주세요.</p>';
+      }
     } finally { await worker.terminate(); }
-  } catch (error) { status.textContent = `사진 인식에 실패했습니다: ${error.message}`; }
+  } catch (error) {
+    status.textContent = `사진 인식에 실패했습니다: ${error.message}`;
+    $("ivCalculatorResults").innerHTML = '<p class="empty">사진 인식에 실패했습니다. CP와 HP를 직접 입력해도 IV·레벨을 계산할 수 있습니다.</p>';
+  }
 });
 $("publicMainMoveResults").addEventListener("click", event => {
   const button = event.target.closest("[data-main-move-index]");
