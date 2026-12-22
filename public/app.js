@@ -1048,7 +1048,7 @@ $("openIvCalculator").addEventListener("click", async () => {
 for (let level = 1; level <= 50; level += 0.5) {
   const value = Number(level.toFixed(1));
   $("ivLevelSelect").insertAdjacentHTML("beforeend", `<option value="${value}">레벨 ${formatGoLevel(value)}</option>`);
-  $("ivCalcLevelSelect").insertAdjacentHTML("beforeend", `<option value="${value}">레벨 ${formatGoLevel(value)}</option>`);
+  if (value !== 1) $("ivCalcLevelSelect").insertAdjacentHTML("beforeend", `<option value="${value}">레벨 ${formatGoLevel(value)}</option>`);
 }
 $("ivLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51 · 베스트 버디</option>');
 $("ivCalcLevelSelect").insertAdjacentHTML("beforeend", '<option value="51">레벨 51 · 베스트 버디</option>');
