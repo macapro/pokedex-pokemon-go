@@ -822,7 +822,7 @@ function mergePokemonIndexes(staticItems, databaseItems) {
       continue;
     }
     const existing = adminRows[existingIndex];
-    const isDefault = value => normalizePokemonIdentityText(value?.form_name || "기본폼") === "기본폼";
+    const isDefault = value => ["", "normal", "standard", "기본", "기본폼"].includes(String(value?.form_name || "기본폼").normalize("NFKC").trim().toLowerCase().replace(/[\\s_-]+/g, ""));
     if (!isDefault(existing) && isDefault(item)) adminRows[existingIndex] = item;
   }
   const adminKeys = new Set(adminRows.map(adminPokemonIdentityKey));
