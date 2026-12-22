@@ -1386,6 +1386,14 @@ $("ivPhotoInput").addEventListener("change", async event => {
       const hp = enhanced.hp || original.hp;
       const detectedLevel = enhanced.level || original.level;
       const detection = detectIvPokemonFromOcr(original.text + " " + enhanced.text);
+      // A single full-screen appraisal screenshot can provide both CP/HP OCR and the three IV bars.
+      try {
+        ivAppraisalIV = await analyzeIvAppraisalImage(file);
+        $("ivAppraisalStatus").textContent = `전체 사진 평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · 체력 ${ivAppraisalIV.stamina}/15`;
+      } catch (barError) {
+        ivAppraisalIV = null;
+        $("ivAppraisalStatus").textContent = "CP·HP는 읽었지만 평가 막대는 자동 확인하지 못했습니다. 평가 화면이 함께 보이는 전체 사진인지 확인해 주세요.";
+      }
       const detectedPokemon = detection.pokemon;
       $("ivPhotoStatus").dataset.ocrText = original.text + " " + enhanced.text;
       if (detectedPokemon) {
@@ -1401,9 +1409,9 @@ $("ivPhotoInput").addEventListener("change", async event => {
       if (cp) $("ivCpInput").value = cp;
       if (hp) $("ivHpInput").value = hp;
       const found = [detectedPokemon && `포켓몬 ${detectedPokemon.korean_name}`, cp && `CP ${cp}`, hp && `HP ${hp}`, detectedLevel && `레벨 ${formatGoLevel(detectedLevel)}`].filter(Boolean);
-      ivPhotoReady = found.length === 2;
+      ivPhotoReady = Boolean(cp && hp);
       if (ivPhotoReady) {
-        status.textContent = `${found.join(" · ")} 인식 완료.${detectedPokemon ? " 포켓몬을 자동 선택했습니다." : " 포켓몬 이름은 읽지 못해 직접 선택이 필요합니다."}`;
+        status.textContent = `${found.join(" · ")} 인식 완료. ${ivAppraisalIV ? "평가 막대까지 인식했습니다." : "평가 막대는 사진에서 확인되지 않았습니다."} ${detectedPokemon ? "포켓몬을 자동 선택했습니다." : "포켓몬 이름 일부만으로 후보를 찾거나 검색해 선택할 수 있습니다."}`;
         if ($("ivPokemonSelect").value) await findIvMatches({automatic:true});
         else $("ivCalculatorResults").innerHTML = '<p class="empty">포켓몬을 위 검색칸에서 선택하면 사진의 CP·HP로 IV와 레벨을 자동 추정합니다.</p>';
       } else {
