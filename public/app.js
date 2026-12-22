@@ -1301,6 +1301,14 @@ function analyzeIvAppraisalImage(file) {
         // visible grey remainder, its own colored endpoint is also the track end.
         const isFullRed = (r,g,b) => r > 145 && r > g * 1.22 && r > b * 1.22 && g < 150;
         const rows = [];
+        // In the standard Pokémon GO detail screenshot, the appraisal card sits
+        // in the lower-middle area. Restrict detection to that card's left-side
+        // bar column so Ho-Oh feathers, the green HP bar and leader UI cannot
+        // become false candidates. Coordinates are proportional for scaled images.
+        const scanLeft = Math.round(width * 0.06);
+        const scanRight = Math.round(width * 0.72);
+        const scanTop = Math.round(height * 0.64);
+        const scanBottom = Math.round(height * 0.91);
         // A colored label or icon can share the same scanline as a stat bar.
         // Keep the longest horizontal color run instead of spanning every colored
         // pixel on that row. Small gaps are joined to tolerate segmented/antialiased bars.
@@ -1309,10 +1317,10 @@ function analyzeIvAppraisalImage(file) {
         // The three appraisal ticks are separated by narrow dark seams; bridge them
         // to measure the complete orange fill instead of a single segment.
         const maxFillGap = Math.max(12, Math.round(width * 0.025));
-        for (let y = 0; y < height; y++) {
+        for (let y = scanTop; y < scanBottom; y++) {
           let count = 0, runStart = -1, runEnd = -1;
           const runs = [];
-          for (let x = 0; x < width; x++) {
+          for (let x = scanLeft; x < scanRight; x++) {
             const i = (y * width + x) * 4;
             if (isFill(data[i], data[i+1], data[i+2])) {
               count++;
@@ -1375,7 +1383,7 @@ function analyzeIvAppraisalImage(file) {
           // colored fill. This avoids taking a stray icon's outer edge as the bar end.
           for (const row of band.rows || []) {
             let run = 0, runEnd = row.right;
-            for (let x = row.right + 1; x < Math.min(width, row.right + Math.round(width * 0.55)); x++) {
+            for (let x = row.right + 1; x < Math.min(scanRight, row.right + Math.round(width * 0.55)); x++) {
               const i = (row.y * width + x) * 4;
               if (isTrack(data[i], data[i+1], data[i+2])) { run++; runEnd = x; }
               else if (run) break;
