@@ -1216,13 +1216,15 @@ function detectIvPokemonFromOcr(raw) {
     const variants = [name,english,name+formKo,formKo+name,name+form,form+name].filter(v => v.length >= 2);
     let score = 0;
     for (const variant of variants) {
-      if (text === variant) score = Math.max(score, 120 + variant.length);
-      else if (text.includes(variant) || variant.includes(text)) score = Math.max(score, 85 + Math.min(text.length,variant.length));
+      // Only accept a Pokémon name actually present in OCR text.
+      // A short/noisy OCR fragment must never match arbitrary species names.
+      if (text.includes(variant)) score = Math.max(score, 120 + variant.length);
     }
     // Base species name is sufficient; form words are optional and only refine the match.
-    const baseTokens = [p.korean_name,p.english_name].flatMap(v => String(v || "").normalize("NFKC").toLocaleLowerCase().split(/[^\\p{L}\\p{N}]+/u)).filter(v => v.length >= 2);
-    const tokenHits = baseTokens.filter(token => normalizeIvPokemonName(source).includes(normalizeIvPokemonName(token)));
-    if (baseTokens.length && tokenHits.length) score = Math.max(score, 78 + Math.round(tokenHits.length / baseTokens.length * 20));
+    // Do not create candidates from generic OCR fragments or substrings.
+    // Candidate suggestions require the full Korean or English base name.
+    const exactBase = [name, english].filter(v => v.length >= 2 && text.includes(v));
+    if (exactBase.length) score = Math.max(score, 120 + Math.max(...exactBase.map(v => v.length)));
     return {p,score};
   }).filter(row => row.score > 0).sort((a,b) => b.score-a.score || Number(a.p.national_number)-Number(b.p.national_number));
   const candidates = rows.slice(0,8).map(row => row.p);
@@ -1339,15 +1341,23 @@ function analyzeIvAppraisalImage(file) {
           }
           return { start: band.left, fillEnd: band.right, trackEnd: bestRun >= Math.max(3, band.width * 0.045) ? bestEnd : null };
         });
+        // Three real appraisal bars must share a common left edge and a common
+        // empty-track end. If the screenshot contains unrelated colored UI elements,
+        // reject it instead of publishing fabricated IV values.
         const knownEnds = tracks.map(t => t.trackEnd).filter(Number.isFinite).sort((a,b)=>a-b);
-        if (!knownEnds.length) throw new Error("막대의 빈 트랙 끝을 확인하지 못해 IV를 확정하지 않았습니다. 평가 화면을 다시 첨부해 주세요.");
+        if (knownEnds.length < 2) throw new Error("평가 막대의 빈 트랙을 2개 이상 확인하지 못했습니다. IV를 추측하지 않았습니다.");
         const trackEnd = knownEnds[Math.floor(knownEnds.length / 2)];
+        const startSpread = Math.max(...tracks.map(t=>t.start)) - Math.min(...tracks.map(t=>t.start));
+        const endSpread = Math.max(...knownEnds) - Math.min(...knownEnds);
+        if (startSpread > width * 0.025 || endSpread > width * 0.035)
+          throw new Error("평가 막대 3개의 위치가 서로 일치하지 않아 IV를 확정하지 않았습니다.");
+        if (tracks.some(t => t.fillEnd <= t.start || trackEnd <= t.start))
+          throw new Error("평가 막대의 채움 영역을 정확히 찾지 못해 IV를 확정하지 않았습니다.");
         const values = tracks.map(t => {
           const total = trackEnd - t.start + 1;
           const filled = Math.max(0, Math.min(total, t.fillEnd - t.start + 1));
           return Math.max(0, Math.min(15, Math.round(filled / total * 15)));
         });
-        if (trackEnd <= Math.max(...tracks.map(t=>t.start))) throw new Error("막대 비율을 안정적으로 측정하지 못했습니다.");
         URL.revokeObjectURL(url);
         resolve({ attack: values[0], defense: values[1], stamina: values[2] });
       } catch (error) {
