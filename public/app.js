@@ -16,11 +16,11 @@ function adminPokemonIdentityKey(item) {
   // Canonicalize only these base aliases; Origin and other type forms stay separate.
   if (number === 483 && ["어나더", "어나더폼", "altered", "alteredforme"].includes(form)) {
     form = "기본폼";
-    slug = "디아루가";
+    slug = "dialga";
   }
   if (number === 493 && ["노말타입", "노말타입폼", "normal", "normaltype"].includes(form)) {
     form = "기본폼";
-    slug = "아르세우스";
+    slug = "arceus";
   }
   // Zacian and Zamazenta: Hero is the base form; crowned forms stay separate.
   if (number === 888 || number === 889) {
@@ -28,7 +28,7 @@ function adminPokemonIdentityKey(item) {
     else if (form.includes("방패왕")) form = "방패왕";
     else if (form.includes("역전의용사") || form === "기본폼") {
       form = "기본폼";
-      slug = number === 888 ? "자시안" : "자마젠타";
+      slug = number === 888 ? "zacian" : "zamazenta";
     }
   }
   // Slugs distinguish separate variants that share a display label (e.g. Mega Charizard X/Y).
