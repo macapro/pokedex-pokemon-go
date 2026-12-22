@@ -1599,10 +1599,12 @@ function getLegendaryLearnsetForm(pokemon) {
 function learnsetMatchesPokemonForm(pokemon, learnset) {
   const dex = Number(pokemon?.national_number);
   if (![888, 889].includes(dex)) return true;
-  // 관리자에서 해당 포켓몬 ID로 직접 등록·수정한 기술은 폼 표시명보다 우선한다.
-  if (Number(learnset?.pokemon_id) === Number(pokemon?.id)) return true;
+  const rawForm = learnset?.form_name_en || learnset?.form_key || learnset?.form_name;
+  // A single source ID can contain multiple Crowned/Hero learnsets.
+  // Always honor an explicit learnset form, even when its pokemon_id matches.
+  if (!rawForm) return Number(learnset?.pokemon_id) === Number(pokemon?.id) || getLegendaryLearnsetForm(pokemon) === "hero";
   const expected = getLegendaryLearnsetForm(pokemon);
-  const actual = normalizeLegendaryFormKey(learnset?.form_name_en || learnset?.form_key || learnset?.form_name || "기본폼", dex);
+  const actual = normalizeLegendaryFormKey(rawForm, dex);
   return expected === actual;
 }
 async function getStaticPokemonDetail(id) {
