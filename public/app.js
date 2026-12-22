@@ -581,13 +581,25 @@ function learnsetFormLabel(name) {
 }
 
 function pokemonDisplayName(pokemon) {
-  const name = String(pokemon?.korean_name || "").trim();
+  let name = String(pokemon?.korean_name || "").trim();
   const form = String(pokemon?.form_name || pokemon?.pokemon_form || "").trim();
+  // Some imported rows already contain the form label in korean_name.
+  // Strip that exact trailing label before callers append the form once.
+  const translatedForm = form ? formNameKo(form) : "";
+  const suffixes = [...new Set([form, translatedForm].filter(value => value && value !== "기타 폼").flatMap(value => [value, value.replace(/폼$/u, "")]).filter(Boolean))];
+  const normalizedName = name.normalize("NFKC");
+  for (const suffix of suffixes) {
+    const normalizedSuffix = suffix.normalize("NFKC");
+    if (normalizedName.toLocaleLowerCase().endsWith(normalizedSuffix.toLocaleLowerCase())) {
+      name = normalizedName.slice(0, normalizedName.length - normalizedSuffix.length).replace(/[\\s(（]+$/u, "").trim();
+      break;
+    }
+  }
   const speciesName = name
-    .replace(/^메가\s*/i, "")
-    .replace(/^거다이맥스\s*/i, "")
-    .replace(/^원시\s*/u, "")
-    .replace(/\s*(?:메가진화|메가|거다이맥스)$/u, "");
+    .replace(/^메가\\s*/i, "")
+    .replace(/^거다이맥스\\s*/i, "")
+    .replace(/^원시\\s*/u, "")
+    .replace(/\\s*(?:메가진화|메가|거다이맥스)$/u, "");
   if (/primal|원시회귀/i.test(form) || /^원시/u.test(name)) return `원시${speciesName}`;
   if (/mega|primal|메가|원시회귀/i.test(form)) return `메가${speciesName}`;
   if (/gigantamax|gmax|거다이맥스/i.test(form)) return `거다이맥스 ${speciesName}`;
