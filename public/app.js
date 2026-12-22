@@ -1330,9 +1330,9 @@ function analyzeIvAppraisalImage(file) {
           } else merged.push(band);
         }
         if (merged.length < 3) throw new Error("평가 막대 3개를 찾지 못했습니다. 평가 화면 전체가 선명하게 보이도록 첨부해 주세요.");
-        const strongest = [...merged].sort((a,b) => b.width * b.density - a.width * a.density).slice(0,3).sort((a,b) => a.y-b.y);
-        // Use the empty grey track to estimate the full bar width. The longest fill is NOT assumed to be 15.
-        const tracks = strongest.map(band => {
+        // Evaluate every plausible colored band before choosing the three appraisal bars.
+        // Picking the three strongest bands first can accidentally include unrelated UI.
+        const measureTrack = band => {
           let bestRun = 0, bestEnd = null;
           const y0 = Math.max(0, Math.floor(band.top - 1));
           const y1 = Math.min(height - 1, Math.ceil(band.bottom + 1));
@@ -1353,11 +1353,41 @@ function analyzeIvAppraisalImage(file) {
             }
           }
           return {
-            start: band.left,
-            fillEnd: band.right,
-            trackEnd: bestRun >= Math.max(3, band.width * 0.045) ? bestEnd : (fullRed ? band.right : null)
+            start: band.left, fillEnd: band.right,
+            trackEnd: bestRun >= Math.max(3, band.width * 0.045) ? bestEnd : (fullRed ? band.right : null),
+            y: band.y
           };
-        });
+        };
+        const measured = merged.map(measureTrack).filter(t => Number.isFinite(t.trackEnd));
+        if (measured.length < 3)
+          throw new Error("평가 막대 3개 중 회색 빈 영역을 찾지 못한 막대가 있습니다. 막대가 모두 보이도록 다시 첨부해 주세요.");
+        // Search all triples for a shared left edge and comparable full track length.
+        // This rejects unrelated colored controls even when they are among the strongest bands.
+        let tracks = null, bestScore = Infinity;
+        for (let a = 0; a < measured.length - 2; a++) {
+          for (let b = a + 1; b < measured.length - 1; b++) {
+            for (let c = b + 1; c < measured.length; c++) {
+              const candidate = [measured[a], measured[b], measured[c]].sort((x,y) => x.y-y.y);
+              const starts = candidate.map(t => t.start);
+              const totals = candidate.map(t => t.trackEnd - t.start + 1);
+              const startSpread = Math.max(...starts) - Math.min(...starts);
+              const totalSpread = Math.max(...totals) - Math.min(...totals);
+              const medianTotal = [...totals].sort((x,y)=>x-y)[1];
+              const score = startSpread / Math.max(1, medianTotal) + totalSpread / Math.max(1, medianTotal);
+              if (startSpread <= medianTotal * 0.10 && totalSpread <= medianTotal * 0.28 && score < bestScore) {
+                bestScore = score;
+                tracks = candidate;
+              }
+            }
+          }
+        }
+        if (!tracks) {
+          const diagnostic = measured.slice(0, 8).map((t,i) => {
+            const length = t.trackEnd - t.start + 1;
+            return `${i+1}번 시작 ${t.start}px·끝 ${t.trackEnd}px·길이 ${length}px`;
+          }).join(" / ");
+          throw new Error(`서로 정렬된 평가 막대 3개를 찾지 못했습니다. 검출 후보: ${diagnostic}`);
+        }
         // Three real appraisal bars must share a common left edge and a common
         // empty-track end. If the screenshot contains unrelated colored UI elements,
         // reject it instead of publishing fabricated IV values.
