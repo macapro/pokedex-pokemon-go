@@ -2659,6 +2659,28 @@ $("goMoveSave").addEventListener("click", async () => {
 
 // 입력 초기화
 $("goMoveCancel").addEventListener("click", clearGoMoveForm);
+
+// PoGoAPI의 최신 기술 정보와 쿨다운(ms)을 가져온다.
+// 기존 관리자가 직접 입력한 쿨다운은 서버에서 보존한다.
+$("goMoveImport").addEventListener("click", async () => {
+  const button = $("goMoveImport");
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = "기술 데이터 수집 중...";
+  $("goMoveMessage").textContent = "";
+  try {
+    const result = await api("/api/admin/import/go-moves", { method: "POST" });
+    await loadGoMoves();
+    invalidatePublicData();
+    $("goMoveMessage").textContent =
+      `기술 데이터 ${result.fetched ?? 0}개를 확인했습니다. 기존 수동 쿨다운은 유지하고 비어 있는 값만 채웠습니다.`;
+  } catch (error) {
+    $("goMoveMessage").textContent = error.message || "기술 데이터 수집에 실패했습니다.";
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+});
 // ==========================================
 // 포켓몬 GO 레이드 추천 기술 관리
 // ==========================================
