@@ -1283,10 +1283,14 @@ function analyzeIvAppraisalImage(file) {
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        // IV appraisal fills use warm orange/red hues. Do not treat the green
+        // HP bar, blue type icons, or other saturated UI elements as IV bars.
         const isFill = (r,g,b) => {
-          const max = Math.max(r,g,b), min = Math.min(r,g,b);
-          return max > 105 && max - min > 38 && max > b * 1.18 &&
-            ((r > g * 1.06 && g > b * 1.08) || (g > r * 1.06 && r > b * 1.08) || (r > 150 && g < 125 && r > b * 1.35) || (r > 105 && g > 105 && b < 105 && Math.min(r,g) > b * 1.3));
+          const orange = r > 145 && g > 65 && g < 205 && b < 150 &&
+            r > g * 1.08 && g > b * 1.18 && r - b > 55;
+          const red = r > 145 && g < 155 && b < 155 &&
+            r > g * 1.22 && r > b * 1.22;
+          return orange || red;
         };
         const isTrack = (r,g,b) => {
           const max = Math.max(r,g,b), min = Math.min(r,g,b);
