@@ -17,7 +17,8 @@ function adminPokemonIdentityKey(item) {
   // variant suffix to distinguish those variants, not arbitrary slug spelling.
   if (form.includes("메가진화") || slug.startsWith("mega") || slug.includes("mega")) {
     const variant = /(?:x|엑스)$/.test(name) || /(?:mega)?(?:charizard|raichu|mewtwo)x$/.test(slug) ? "x"
-      : /(?:y|와이)$/.test(name) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y" : "mega";
+      : /(?:y|와이)$/.test(name) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y"
+      : /z$/.test(name) || /z$/.test(slug) ? "z" : "mega";
     return [number, "메가진화", variant, normalize(item.gender_form || "")].join(":");
   }
   // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
