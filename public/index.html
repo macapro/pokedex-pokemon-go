@@ -105,11 +105,13 @@
       <label>현재 CP<input id="ivCpInput" type="number" min="10" max="10000" inputmode="numeric" required placeholder="예: 1500"></label>
       <label>현재 HP<input id="ivHpInput" type="number" min="10" max="1000" inputmode="numeric" required placeholder="예: 120"></label>
       <button class="primary iv-wide" type="submit">CP·HP로 IV 찾기</button>
-      <div class="iv-section-title iv-wide">IV를 직접 입력해 CP·최대 HP 계산</div>
+      <div class="iv-section-title iv-wide">해당 포켓몬의 IV로 강화 CP·HP 계산</div>
       <div class="iv-entry-grid iv-wide"><label>공격 IV<input id="ivAttackInput" type="number" min="0" max="15" value="15" inputmode="numeric"></label><label>방어 IV<input id="ivDefenseInput" type="number" min="0" max="15" value="15" inputmode="numeric"></label><label>체력 IV<input id="ivStaminaInput" type="number" min="0" max="15" value="15" inputmode="numeric"></label></div>
-      <button id="calculateCpFromIv" class="outline iv-wide" type="button">입력 IV로 CP·최대 HP 계산</button>
+      <label class="iv-wide">계산 시작 레벨<select id="ivCalcLevelSelect"><option value="1">레벨 1</option></select></label>
+      <button id="calculateCpFromIv" class="outline iv-wide" type="button">이 IV로 강화 CP·HP 계산</button>
     </form>
     <div id="ivCalculatorResults" class="iv-calculator-results" aria-live="polite"><p class="empty">포켓몬과 CP, HP를 입력해 주세요.</p></div>
+    <div id="ivPowerUpResults" class="iv-calculator-results" aria-live="polite"></div>
   </dialog>
   <!-- 포켓몬 상세 정보 창 -->
   <dialog id="pokemonDetailDialog" class="pokemon-detail-dialog">
