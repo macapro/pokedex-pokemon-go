@@ -39,10 +39,10 @@ function formatGoLevel(level) { return Number.isInteger(Number(level)) ? String(
 function renderIvPowerUpTable(stats, attackIV, defenseIV, staminaIV) {
   const levels = [];
   for (let level = 1; level <= 51; level += 0.5) levels.push(Number(level.toFixed(1)));
-  return `<section class="iv-powerup-section"><h3>레벨별 강화 예상 CP · HP</h3><p class="level-cp-basis"><strong>IV ${attackIV}/${defenseIV}/${staminaIV}</strong><span>레벨 1부터 0.5레벨 단위 · 51은 베스트 버디 적용</span></p><div class="level-cp-grid"><table><thead><tr><th>포켓몬 레벨</th><th>예상 CP</th><th>예상 HP</th></tr></thead><tbody>${levels.map(level => {
+  return `<section class="iv-powerup-section"><h3>레벨별 강화 예상 CP · HP</h3><p class="level-cp-basis"><strong>IV ${attackIV}/${defenseIV}/${staminaIV}</strong><span>레벨 1부터 0.5레벨 단위 · 51은 베스트 파트너 적용</span></p><div class="level-cp-grid"><table><thead><tr><th>포켓몬 레벨</th><th>예상 CP</th><th>예상 HP</th></tr></thead><tbody>${levels.map(level => {
     const value = goCpAtLevel(stats, level, attackIV, defenseIV, staminaIV);
     return `<tr class="${level === 1 ? "is-current-level" : ""}"><th>${formatGoLevel(level)}${level === 51 ? "*" : ""}</th><td>${value?.cp ?? "-"}</td><td>${value?.hp ?? "-"}</td></tr>`;
-  }).join("")}</tbody></table></div><p class="muted">* 레벨 51은 베스트 버디 상태에서만 적용됩니다. CP·HP는 게임 내 반올림 규칙에 따른 예상치입니다.</p></section>`;
+  }).join("")}</tbody></table></div><p class="muted">* 레벨 51은 베스트 파트너 상태에서만 적용됩니다. CP·HP는 게임 내 반올림 규칙에 따른 예상치입니다.</p></section>`;
 }
 let adminDataLoaded = false;
 let adminLoadPromise = null;
@@ -1838,7 +1838,7 @@ async function openPokemonDetail(id) {
       ${stats?.attack && stats?.defense && stats?.stamina ? `
         <section class="detail-section level-cp-section">
           <h3>레벨별 100% CP · 최대 HP</h3>
-          <p class="level-cp-basis"><strong>기준 IV 15 / 15 / 15 (100%)</strong><span>51레벨은 베스트 버디 부스트 적용 기준입니다.</span></p>
+          <p class="level-cp-basis"><strong>기준 IV 15 / 15 / 15 (100%)</strong><span>51레벨은 베스트 파트너 부스트 적용 기준입니다.</span></p>
           <div class="level-cp-grid"><table><thead><tr><th>레벨</th><th>CP</th><th>최대 HP</th><th>레벨</th><th>CP</th><th>최대 HP</th></tr></thead><tbody>${Array.from({ length: 26 }, (_, row) => {
             const firstLevel = row + 1;
             const secondLevel = row + 27;
