@@ -1493,6 +1493,8 @@ $("ivAppraisalInput").addEventListener("change", async event => {
     $("ivAppraisalStatus").textContent = `평가 막대 인식: 공격 ${ivAppraisalIV.attack}/15 · 방어 ${ivAppraisalIV.defense}/15 · HP ${ivAppraisalIV.stamina}/15. CP·HP 후보와 대조합니다.`;
     applyIvAppraisalInputs();
     if (ivPhotoReady && $("ivPokemonSelect").value && $("ivCpInput").value && $("ivHpInput").value) await findIvMatches({automatic:true});
+    // Keep the directly recognized appraisal IVs after CP/HP candidate calculation.
+    applyIvAppraisalInputs();
   } catch (error) {
     ivAppraisalIV = null;
     status.textContent = error.message;
@@ -1591,6 +1593,8 @@ $("ivPhotoInput").addEventListener("change", async event => {
         status.textContent = `${found.join(" · ")} 인식 완료. ${ivAppraisalIV ? "평가 막대까지 인식했습니다." : "평가 막대는 사진에서 확인되지 않았습니다."} ${detectedPokemon ? "포켓몬을 자동 선택했습니다." : "포켓몬 이름 일부만으로 후보를 찾거나 검색해 선택할 수 있습니다."}`;
         if ($("ivPokemonSelect").value) await findIvMatches({automatic:true});
         else $("ivCalculatorResults").innerHTML = '<p class="empty">포켓몬을 위 검색칸에서 선택하면 사진의 CP·HP로 IV와 레벨을 자동 추정합니다.</p>';
+        // CP/HP matching can update or clear IV fields; the appraisal bars are authoritative.
+        if (ivAppraisalIV) applyIvAppraisalInputs();
       } else {
         status.textContent = `${found.join(" · ") || "CP·HP를 읽지 못했습니다."} 사진을 확인하고 인식되지 않은 값을 직접 입력한 뒤 포켓몬을 선택해 주세요.`;
         $("ivCalculatorResults").innerHTML = '<p class="empty">CP와 HP가 모두 입력되면 IV·레벨 추정이 가능합니다. 숫자가 잘 보이도록 포켓몬 정보 화면을 크게 캡처해 주세요.</p>';
