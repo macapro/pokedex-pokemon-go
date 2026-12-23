@@ -706,6 +706,15 @@ async function refreshAccount() {
   else if ($("mySpecimensSection")) $("mySpecimensSection").hidden = true;
   if ($("grid").children.length) loadPublic();
 }
+let accountMode = "login";
+function setAccountMode(mode) {
+  accountMode = mode === "register" ? "register" : "login";
+  $("accountPrivacyConsentRow").hidden = accountMode !== "register";
+  $("accountSubmit").textContent = accountMode === "register" ? "계정 만들기" : "로그인";
+  $("accountRegister").textContent = accountMode === "register" ? "로그인으로" : "새 계정 만들기";
+  $("accountPassword").autocomplete = accountMode === "register" ? "new-password" : "current-password";
+  $("accountMessage").textContent = "";
+}
 async function submitAccount(mode) {
   const message = $("accountMessage");
   message.textContent = mode === "register" ? "계정을 만드는 중…" : "로그인 중…";
@@ -722,19 +731,16 @@ $("accountOpen").addEventListener("click", () => {
   $("accountMessage").textContent = "";
 });
 $("accountClose").addEventListener("click", () => $("accountDialog").close());
-$("accountForm").addEventListener("submit", event => { event.preventDefault(); void submitAccount("login"); });
-$("accountRegister").addEventListener("click", () => {
-  if (!$("accountUsername").checkValidity() || !$("accountPassword").checkValidity()) {
-    $("accountUsername").reportValidity();
-    if ($("accountUsername").checkValidity()) $("accountPassword").reportValidity();
-    return;
-  }
-  if (!$("accountPrivacyConsent").checked) {
+$("accountForm").addEventListener("submit", event => {
+  event.preventDefault();
+  if (accountMode === "register" && !$("accountPrivacyConsent").checked) {
     $("accountMessage").textContent = "계정 생성과 보유목록 저장을 위한 개인정보 처리에 동의해 주세요.";
     return;
   }
-  void submitAccount("register");
+  void submitAccount(accountMode);
 });
+$("accountRegister").addEventListener("click", () => setAccountMode(accountMode === "login" ? "register" : "login"));
+setAccountMode("login");
 $("accountLogout").addEventListener("click", async () => {
   try { await api("/api/account/logout", {method:"POST"}); } catch {}
   currentAccount = null;
