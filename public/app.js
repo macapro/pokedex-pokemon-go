@@ -918,7 +918,7 @@ async function getAllFormPokemonIndex() {
     const number = Number(item.national_number);
     const slug = String(item.slug || "").toLowerCase();
     const english = String(item.english_name || "").toLowerCase();
-    const form = String(item.form_name || "").normalize("NFKC").replace(/[\\s_-]+/g, "").toLowerCase();
+    const form = String(item.form_name || "").normalize("NFKC").replace(/[\s_-]+/g, "").toLowerCase();
     if (number === 493 && (
       ["기본폼", "노말", "노말폼", "노말타입", "노말타입폼", "normal", "normalform", "normaltype"].includes(form) ||
       /(?:^|-)normal(?:-type)?$/.test(slug) || /(?:^|-)normal(?:-type)?$/.test(english) ||
