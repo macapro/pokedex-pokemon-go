@@ -857,7 +857,7 @@ function card(p, options = {}) {
         ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
-      <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
+      <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" ${!currentAccount || currentAdmin ? "hidden" : ""} type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
     </article>
   `;
 }
@@ -2675,6 +2675,8 @@ async function loadPublic() {
             String(item.type1 || "") === "노말"
         })).join("")
       : `<div class="empty">${emptyMessage}</div>`;
+    // Apply the latest session state after asynchronous card rendering to prevent auth/render races.
+    updateAccountControls();
     document.querySelectorAll(".pokemon-art img").forEach(img => img.addEventListener("error", () => {
       const fallback = img.dataset.fallbackSrc;
       if (fallback && !img.dataset.fallbackTried) {
