@@ -1409,9 +1409,17 @@ async function getIvSpecimenPhotoData() {
     image.src = url;
   });
 }
+function resetIvCalculationInputs() {
+  ivAppraisalIV = null;
+  for (const id of ["ivAttackInput","ivDefenseInput","ivStaminaInput","ivCurrentCpInput","ivCurrentHpInput","ivCurrentLevelInput"]) {
+    $(id).value = "";
+  }
+  $("ivCalculatorResults").innerHTML = '<p class="empty">포켓몬을 선택하고 개체값을 입력하거나 평가 사진을 첨부해 주세요.</p>';
+}
 function resetIvSpecimenEditor() {
   ivSpecimenPhotoExisting = "";
   $("ivSpecimenId").value = "";
+  resetIvCalculationInputs();
   $("ivPhotoInput").value = "";
   $("ivPhotoPreview").hidden = true;
   $("ivPhotoPreview").removeAttribute("src");
@@ -1579,7 +1587,8 @@ $("ivCalculatorForm").addEventListener("submit", event => {
   showIvIvResult();
 });
 $("ivPokemonSelect").addEventListener("change", () => {
-  if (ivAppraisalIV) showIvIvResult();
+  // A newly selected Pokémon must not inherit the previous Pokémon's IV or CP/HP inputs.
+  resetIvCalculationInputs();
   const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
   void loadIvSpecimenMoves(pokemon || null);
   void loadIvSpecimens();
