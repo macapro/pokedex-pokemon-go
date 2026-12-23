@@ -1028,6 +1028,9 @@ function mergeGoData(staticData, databaseData) {
       ([... (base.pokemon_go_learnsets || []), ...(live.pokemon_go_learnsets || [])].some(row => Number(row.pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000002))
         ? []
         : [{ id: 9000002, pokemon_id: 890, move_id: 9000002, form_name: "Crowned_shield", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }],
+      ([... (base.pokemon_go_learnsets || []), ...(live.pokemon_go_learnsets || [])].some(row => Number(row.pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000002 && row.move_slot === "다이맥스기술"))
+        ? []
+        : [{ id: 9000005, pokemon_id: 890, move_id: 9000002, form_name: "Crowned_shield", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }],
       ([... (base.pokemon_go_learnsets || []), ...(live.pokemon_go_learnsets || [])].some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000003))
         ? []
         : [{ id: 9000003, pokemon_id: 889, move_id: 9000003, form_name: "Crowned_sword", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }],
