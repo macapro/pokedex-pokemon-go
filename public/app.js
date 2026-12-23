@@ -2442,8 +2442,8 @@ async function openPokemonDetail(id) {
       ${goMoveSection("스페셜기술", "스페셜")}
       ${goMoveSection("해방기술", "해방기술")}
       ${goMoveSection("+기술", "+기술")}
-      ${goMoveSection("거다이기술", "거다이기술")}
-      ${goMoveSection("다이기술", "다이기술")}
+      ${goMoveSection("거다이맥스 기술", "거다이기술")}
+      ${goMoveSection("다이맥스 기술", "다이기술")}
       ${goMoveSection("Z기술", "Z기술")}
       ${goMoveSection("테라스탈 기술", "테라스탈 기술")}
       ${isAdmin ? '<div class="detail-admin-actions"><button type="button" class="outline" id="detailOpenGoAdmin">관리자 기술 수정</button></div>' : ""}
