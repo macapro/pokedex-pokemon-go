@@ -511,3 +511,15 @@
 .iv-candidate-actions button { min-height:34px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); font:inherit; font-size:11px; font-weight:800; }
 .iv-candidate-actions button:first-child { border-color:#e9aaa5; color:var(--red); }
 @media(max-width:600px) { .iv-pokemon-candidate { align-items:flex-start; gap:8px; padding:8px; } .iv-pokemon-candidate>img { width:58px; height:58px; flex-basis:58px; } .iv-candidate-actions button { min-height:38px; } }
+
+
+/* Artwork layout for saved personal Pokémon records */
+.iv-specimen-card { display:flex; align-items:center; gap:14px; }
+.iv-specimen-artwork { width:76px; height:76px; flex:0 0 76px; object-fit:contain; }
+.iv-specimen-card-content { flex:1; min-width:0; }
+@media(max-width:480px) {
+  .iv-specimen-card { align-items:flex-start; gap:10px; padding:12px; }
+  .iv-specimen-artwork { width:62px; height:62px; flex-basis:62px; }
+  .iv-specimen-card .iv-summary-heading { align-items:flex-start; }
+  .iv-specimen-card .iv-summary-heading span { font-size:20px; }
+}
