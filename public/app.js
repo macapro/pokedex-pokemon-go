@@ -2210,11 +2210,14 @@ async function loadPublic() {
       String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko") ||
       Number(a.id) - Number(b.id)
     );
-    // 모든 폼 보기와 각 분류 결과에서 동일한 종·폼 레코드는 한 번만 표시합니다.
+    // 기본 포켓몬 보기에서는 전국도감 번호당 정확히 한 종만 표시합니다.
+    // 관리자 DB에 남아 있는 아르세우스 노말폼 별칭이나 중복 기본폼도 여기서 합칩니다.
     const uniqueItems = [];
     const visibleKeys = new Set();
     for (const item of items) {
-      const key = adminPokemonIdentityKey(item);
+      const key = formCategory === ""
+        ? `species:${Number(item.national_number) || adminPokemonIdentityKey(item)}`
+        : adminPokemonIdentityKey(item);
       if (visibleKeys.has(key)) continue;
       visibleKeys.add(key);
       uniqueItems.push(item);
