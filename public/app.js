@@ -19,8 +19,7 @@ function adminPokemonIdentityKey(item) {
   // Normalize the identity so stale D1 and corrected static rows cannot appear twice.
   if (number === 653 && (koreanName.includes("메가마폭시") || englishName.includes("megadelphox") || slug.includes("megadelphox"))) number = 655;
   const isMega = form.includes("메가진화") || form.includes("원시회귀") ||
-    /mega|primal/i.test(String(item.english_name || "") + " " + String(item.slug || "")) ||
-    String(item.korean_name || "").includes("메가");
+    /mega|primal/i.test(String(item.english_name || "") + " " + String(item.slug || ""));
   if (isMega) {
     const variant = /(?:x|엑스)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)x$/.test(slug) ? "x"
       : /(?:y|와이)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y"
@@ -2184,8 +2183,8 @@ async function loadPublic() {
           Number(item.national_number) >= 1 &&
           Number(item.national_number) <= 1025 &&
           !assignedNonBaseCategory &&
-          !/mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(
-            [item.form_name, item.korean_name, item.english_name, item.slug].filter(Boolean).join(" ")
+          !/mega|primal|gigantamax|gmax|원시회귀|거다이맥스/i.test(
+            [item.form_name, item.english_name, item.slug].filter(Boolean).join(" ")
           );
       });
       const speciesByNumber = new Map(staticBase.map(item => [Number(item.national_number), item]));
@@ -2205,7 +2204,9 @@ async function loadPublic() {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const hasAssignedFormCategories = formCategories.length > 0;
-      const inferredFormText = [p.form_name, p.korean_name, p.english_name, p.slug].filter(Boolean).join(" ");
+      // Korean species names such as 메가니움 and 메가자리는 not Mega forms.
+      // Infer Mega status from the form label, English name, or slug—not Korean species names.
+      const inferredFormText = [p.form_name, p.english_name, p.slug].filter(Boolean).join(" ");
       const hasInferredCategory = pattern => !hasAssignedFormCategories && pattern.test(inferredFormText);
       const normalizedFormName = normalizeSearch(p.form_name || "");
       const isTypeForm = [493, 773].includes(Number(p.national_number)) &&
@@ -2217,7 +2218,7 @@ async function loadPublic() {
       // 관리자 폼 분류가 지정되어 있으면 해당 분류를 이름 추정보다 우선한다.
       const specialMegaOrGmax = hasAssignedFormCategories
         ? formCategories.some(category => ["mega", "gigantamax"].includes(category))
-        : /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(inferredFormText);
+        : /mega|primal|gigantamax|gmax|원시회귀|거다이맥스/i.test(inferredFormText);
       const isMegaForm = formCategories.includes("mega") || hasInferredCategory(/mega|primal|메가|원시회귀/i);
       const isGigantamaxForm = formCategories.includes("gigantamax") || hasInferredCategory(/gigantamax|gmax|거다이맥스/i);
       // The all-forms view intentionally includes every published form; only the
