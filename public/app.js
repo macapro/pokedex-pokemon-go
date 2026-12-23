@@ -1412,6 +1412,10 @@ async function getIvSpecimenPhotoData() {
 function resetIvSpecimenEditor() {
   ivSpecimenPhotoExisting = "";
   $("ivSpecimenId").value = "";
+  $("ivPhotoInput").value = "";
+  $("ivPhotoPreview").hidden = true;
+  $("ivPhotoPreview").removeAttribute("src");
+  $("ivPhotoStatus").textContent = "";
   $("ivSpecimenNickname").value = "";
   for (const id of ["ivSpecimenCp","ivSpecimenHp"]) $(id).value = "";
   $("ivSpecimenObservedAt").value = localDateInputValue();
@@ -1519,6 +1523,18 @@ async function handleIvSpecimenActions(event) {
     await loadIvSpecimenMoves(pokemon);
     $("ivSpecimenId").value = row.id;
     ivSpecimenPhotoExisting = row.photo_data || "";
+    // The file input cannot be prefilled by the browser; show the saved private image as its preview.
+    $("ivPhotoInput").value = "";
+    if (ivPhotoObjectUrl) { URL.revokeObjectURL(ivPhotoObjectUrl); ivPhotoObjectUrl = ""; }
+    if (ivSpecimenPhotoExisting) {
+      $("ivPhotoPreview").src = ivSpecimenPhotoExisting;
+      $("ivPhotoPreview").hidden = false;
+      $("ivPhotoStatus").textContent = "기존에 저장된 사진입니다. 새 사진을 선택하지 않으면 이 사진이 유지됩니다.";
+    } else {
+      $("ivPhotoPreview").removeAttribute("src");
+      $("ivPhotoPreview").hidden = true;
+      $("ivPhotoStatus").textContent = "저장된 사진이 없습니다. 사진을 첨부하면 기록에 저장됩니다.";
+    }
     $("ivAttackInput").value = row.iv_attack ?? "";
     $("ivDefenseInput").value = row.iv_defense ?? "";
     $("ivStaminaInput").value = row.iv_stamina ?? "";
