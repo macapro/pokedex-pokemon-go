@@ -1507,7 +1507,7 @@ function renderIvSpecimenCards(rows, showActions = false) {
         <div class="iv-specimen-card-content">
           <div class="iv-summary-heading"><strong>${esc(displayName)}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
           <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 IV ${row.iv_attack ?? "—"}/15 · 방어 IV ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
-          <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")} / ${esc(row.charged_move_2_name || "해방기술 미설정")} / +기술 ${esc(row.plus_move_name || (String(row.charged_move_name || "").endsWith("+") ? row.charged_move_name : String(row.charged_move_2_name || "").endsWith("+") ? row.charged_move_2_name : "미설정"))}</p>
+          <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")} / ${esc(row.charged_move_2_name || "해방기술 미설정")} / +기술 ${esc(row.plus_move_name || (String(row.charged_move_name || "").endsWith("+") ? row.charged_move_name : String(row.charged_move_2_name || "").endsWith("+") ? row.charged_move_2_name : "미설정"))} / 거다이맥스 ${esc(row.gigantamax_move_name || "미설정")} / 다이맥스 ${esc(row.dynamax_move_name || "미설정")} / Z ${esc(row.z_move_name || "미설정")} / 테라스탈 ${esc(row.terastal_move_name || "미설정")}</p>
           ${showActions ? `<div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>` : ""}
         </div>
       </article>`;
@@ -2464,8 +2464,6 @@ async function openPokemonDetail(id) {
         m => item(m.name_ko || m.name_en,
           `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) : ""}
-      ${goMoveSection("거다이기술", "거다이기술")}
-      ${goMoveSection("Z기술", "Z기술")}
       ${stats?.attack != null && stats?.defense != null && stats?.stamina != null ? renderDetailGoLevelTable(stats, isAdmin) : ""}
 
     ${section("폼", data.forms,
