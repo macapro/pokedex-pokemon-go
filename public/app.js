@@ -2082,10 +2082,15 @@ async function getStaticPokemonDetail(id) {
   const base = speciesForms.find(item => Number(item.is_base_form) === 1) || speciesForms.find(item => item.form_name === "기본폼");
   const relatedIds = [...new Set([pokemon.id, base?.id].filter(Boolean).map(Number))];
   const extrasIds = new Set([pokemon.id, base?.id].filter(Boolean).map(Number));
-  const [{go, extras}, mainMoveSummaries] = await Promise.all([
-    getStaticDetailData(),
-    getMainMoveSummaries(relatedIds)
-  ]);
+  // Main-series move summaries are supplementary. A missing or stale shard
+  // must never prevent the core Pokémon detail (including GO moves) from opening.
+  const {go, extras} = await getStaticDetailData();
+  let mainMoveSummaries = {};
+  try {
+    mainMoveSummaries = await getMainMoveSummaries(relatedIds);
+  } catch {
+    mainMoveSummaries = {};
+  }
   // Learnset rows for Zacian/Zamazenta use National Dex numbers (888/889),
   // while the published Pokédex uses internal database IDs.
   const legendaryDexId = [888, 889].includes(Number(pokemon.national_number))
