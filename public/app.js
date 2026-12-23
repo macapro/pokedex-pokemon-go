@@ -2227,6 +2227,36 @@ async function loadPublic() {
       for (const item of databaseBase) speciesByNumber.set(Number(item.national_number), item);
       defaultSpeciesItems = [...speciesByNumber.values()];
     }
+    // Legendary/Mythical filters use the complete published base-species index,
+    // not only the API response (which may omit or carry stale rarity labels).
+    let raritySpeciesItems = null;
+    if (formCategory === "legendary" || formCategory === "mythical") {
+      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-rarity-species-fallback");
+      const staticBase = (snapshot.items || []).filter(item =>
+        Number(item.is_base_form) === 1 &&
+        Number(item.national_number) >= 1 &&
+        Number(item.national_number) <= 1025
+      );
+      const databaseBase = allItems.filter(item =>
+        Number(item.is_base_form) === 1 &&
+        Number(item.national_number) >= 1 &&
+        Number(item.national_number) <= 1025
+      );
+      const speciesByNumber = new Map(staticBase.map(item => [Number(item.national_number), item]));
+      for (const item of databaseBase) {
+        const number = Number(item.national_number);
+        const fallback = speciesByNumber.get(number) || {};
+        speciesByNumber.set(number, {...fallback, ...item,
+          rarity_category: item.rarity_category || fallback.rarity_category});
+      }
+      raritySpeciesItems = [...speciesByNumber.values()].map(item => {
+        const number = Number(item.national_number);
+        if (number === 493) return {...item, rarity_category: "환상", form_name: "노말타입", slug: "arceus"};
+        if (number === 888) return {...item, rarity_category: "전설", form_name: "역전의 용사", slug: "zacian"};
+        if (number === 889) return {...item, rarity_category: "전설", form_name: "역전의 용사", slug: "zamazenta"};
+        return item;
+      });
+    }
     const normalizeSearch = value => String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
     const query = normalizeSearch(q);
     const formNames = {
@@ -2236,7 +2266,7 @@ async function loadPublic() {
       alola: ["리전폼(알로라)"], galar: ["리전폼(가라르)"],
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
-    const items = (defaultSpeciesItems || allFormItems).filter(p => {
+    const items = (raritySpeciesItems || defaultSpeciesItems || allFormItems).filter(p => {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const hasAssignedFormCategories = formCategories.length > 0;
