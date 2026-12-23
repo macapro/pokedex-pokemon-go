@@ -1001,6 +1001,10 @@ function mergeGoData(staticData, databaseData) {
       (base.pokemon_go_moves || []).some(row => row.name_ko === "거수탄(맥스)") ? [] : [{
         id: 9000001, name_ko: "거수탄(맥스)", name_en: "Behemoth Bash (Max)",
         move_type: "강철", category: "다이맥스기술", power: 250, energy: 0
+      }],
+      (base.pokemon_go_moves || []).some(row => row.name_ko === "거수탄" || row.name_en === "Behemoth Bash") ? [] : [{
+        id: 9000002, name_ko: "거수탄", name_en: "Behemoth Bash",
+        move_type: "강철", category: "스페셜기술"
       }]
     ),
     // Zacian/Zamazenta learnsets use National Dex IDs 888/889 in the published snapshot.
@@ -1013,7 +1017,10 @@ function mergeGoData(staticData, databaseData) {
     ).concat(
       (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000001)
         ? []
-        : [{ id: 9000001, pokemon_id: 889, move_id: 9000001, form_name: "Crowned_sword", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }]
+        : [{ id: 9000001, pokemon_id: 889, move_id: 9000001, form_name: "Crowned_sword", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }],
+      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000002)
+        ? []
+        : [{ id: 9000002, pokemon_id: 889, move_id: 9000002, form_name: "Crowned_sword", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }]
     ),
     pokemon_go_recommendations: mergeDataRows(base.pokemon_go_recommendations, live.pokemon_go_recommendations, row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.battle_mode}`)
   };
@@ -1048,7 +1055,7 @@ async function getStaticDetailData() {
       }
     };
     detailDataPromise = Promise.all([
-      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261223-zamazenta-max-bash-slot", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
+      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261223-zamazenta-regular-and-max-bash-slots", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
       load("extrasData", "/api/public/extras?v=1", "./data/details-extras.json?v=20261217-admin-detail", {pokemon_forms: [], pokemon_costumes: [], pokemon_transformations: [], pokemon_descriptions: []}, mergeExtrasData)
     ]).then(async ([go, extras]) => {
       const localStats = (await offlineGet("goStatsOverrides")) || [];
