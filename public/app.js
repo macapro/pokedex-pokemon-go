@@ -2315,8 +2315,13 @@ async function loadPublic() {
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
       if (formCategory === "costume" && !formCategories.includes("costume") && (hasAssignedFormCategories || !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name))) return false;
-       // Zamazenta Hero and Crowned Shield are both shown once in other forms.
-      if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
+      // Zacian and Zamazenta each expose exactly their Hero and Crowned forms in other forms.
+      const swordShieldFormText = [p.form_name, p.english_name, p.slug, p.korean_name]
+        .map(value => String(value || "").toLocaleLowerCase().normalize("NFKC"))
+        .join(" ");
+      const isSwordShieldNamedForm = [888, 889].includes(Number(p.national_number)) &&
+        /(hero|역전의.?용사|기본폼|crowned|왕관|검왕|방패왕)/i.test(swordShieldFormText);
+      if (formCategory === "other_forms" && !formCategories.includes("other_forms") && !isSwordShieldNamedForm) return false;
       if (formCategory === "type_forms" && !isTypeForm) return false;
       if (formCategory === "mega" && !isMegaForm) return false;
       if (formCategory === "gigantamax" && !isGigantamaxForm) return false;
@@ -2355,25 +2360,24 @@ async function loadPublic() {
         key = "other:493:normal";
       }
 
-      // 자시안과 자마젠타 역전의 용사는 기타폼에 각각 한 번 표시합니다.
-      // 자마젠타 방패왕도 별도 항목으로 유지합니다.
-      if (formCategory === "other_forms" && number === 888 &&
-          !/(crowned|왕관|검왕)/i.test(formText)) {
-        key = "other:888:hero";
+      // 자시안/자마젠타는 역전의 용사와 왕관폼을 각각 한 개씩만 표시합니다.
+      if (formCategory === "other_forms" && number === 888) {
+        key = /(crowned|왕관|검왕)/i.test(formText) ? "other:888:crowned" : "other:888:hero";
       }
-      if (formCategory === "other_forms" && number === 889 &&
-          !/(crowned|왕관|방패왕)/i.test(formText)) {
-        key = "other:889:hero";
+      if (formCategory === "other_forms" && number === 889) {
+        key = /(crowned|왕관|방패왕)/i.test(formText) ? "other:889:crowned" : "other:889:hero";
       }
 
       if (visibleKeys.has(key)) continue;
       visibleKeys.add(key);
       if (formCategory === "other_forms" && number === 493 && key === "other:493:normal") {
         uniqueItems.push({...item, form_name: "노말타입"});
-      } else if (formCategory === "other_forms" && number === 888 && key === "other:888:hero") {
+      } else if (formCategory === "other_forms" && [888, 889].includes(number) && key.endsWith(":hero")) {
         uniqueItems.push({...item, form_name: "역전의 용사"});
-      } else if (formCategory === "other_forms" && number === 889 && key === "other:889:hero") {
-        uniqueItems.push({...item, form_name: "역전의 용사"});
+      } else if (formCategory === "other_forms" && number === 888 && key === "other:888:crowned") {
+        uniqueItems.push({...item, form_name: "검왕"});
+      } else if (formCategory === "other_forms" && number === 889 && key === "other:889:crowned") {
+        uniqueItems.push({...item, form_name: "방패왕"});
       } else {
         uniqueItems.push(item);
       }
