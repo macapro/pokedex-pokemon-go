@@ -2163,6 +2163,28 @@ async function loadPublic() {
     if (!publicSnapshotPromise) publicSnapshotPromise = getPublishedPokemonIndex();
     const allItems = await publicSnapshotPromise;
     publicPokemonSnapshot = allItems;
+    // Use the complete static 1–1025 species list as a baseline. Valid admin
+    // base-form records override matching species; missing species are restored.
+    let defaultSpeciesItems = null;
+    if (formCategory === "") {
+      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-default-species-1025");
+      const staticBase = (snapshot.items || []).filter(item =>
+        Number(item.is_base_form) === 1 &&
+        Number(item.national_number) >= 1 &&
+        Number(item.national_number) <= 1025
+      );
+      const databaseBase = allItems.filter(item =>
+        Number(item.is_base_form) === 1 &&
+        Number(item.national_number) >= 1 &&
+        Number(item.national_number) <= 1025 &&
+        !/mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(
+          [item.form_name, item.korean_name, item.english_name, item.slug].filter(Boolean).join(" ")
+        )
+      );
+      const speciesByNumber = new Map(staticBase.map(item => [Number(item.national_number), item]));
+      for (const item of databaseBase) speciesByNumber.set(Number(item.national_number), item);
+      defaultSpeciesItems = [...speciesByNumber.values()];
+    }
     const normalizeSearch = value => String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
     const query = normalizeSearch(q);
     const formNames = {
@@ -2172,7 +2194,7 @@ async function loadPublic() {
       alola: ["리전폼(알로라)"], galar: ["리전폼(가라르)"],
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
-    const items = allItems.filter(p => {
+    const items = (defaultSpeciesItems || allItems).filter(p => {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const normalizedFormName = normalizeSearch(p.form_name || "");
