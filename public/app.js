@@ -668,7 +668,7 @@ function updateAccountControls() {
   }
   document.querySelectorAll(".owned-toggle").forEach(button => {
     // 로그인하지 않은 일반 방문자에게는 개인 보유 UI 자체를 노출하지 않는다.
-    button.hidden = !currentAccount || currentAdmin;
+    button.hidden = !currentAccount;
     const isOwned = ownedPokemonIds.has(Number(button.dataset.ownedPokemonId));
     button.setAttribute("aria-pressed", String(isOwned));
     button.innerHTML = `<span aria-hidden="true">${isOwned ? "✓" : "☐"}</span> ${isOwned ? "보유 등록됨" : "내 포켓몬으로 등록"}`;
@@ -677,7 +677,7 @@ function updateAccountControls() {
   updateIvSpecimenPanel();
   const filter = $("ownedFilter");
   if (filter) {
-    filter.hidden = !currentAccount || currentAdmin;
+    filter.hidden = !currentAccount;
     filter.setAttribute("aria-pressed", String(filter.dataset.active === "true"));
     filter.textContent = `${filter.dataset.active === "true" ? "☑" : "☐"} 내 포켓몬만`;
   }
@@ -882,7 +882,7 @@ function card(p, options = {}) {
         ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
-      <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" ${!currentAccount || currentAdmin ? "hidden" : ""} type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
+      <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
     </article>
   `;
 }
