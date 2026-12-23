@@ -147,6 +147,10 @@
         <label class="iv-wide">스페셜기술<select id="ivSpecimenChargedMove"><option value="">선택 안 함</option></select></label>
         <label class="iv-wide">스페셜기술 2 (해방)<select id="ivSpecimenChargedMove2"><option value="">선택 안 함</option></select></label>
         <label class="iv-wide">+기술<select id="ivSpecimenPlusMove"><option value="">선택 안 함</option></select></label>
+        <label class="iv-wide">거다이맥스 기술<select id="ivSpecimenGigantamaxMove"><option value="">선택 안 함</option></select></label>
+        <label class="iv-wide">다이맥스 기술<select id="ivSpecimenDynamaxMove"><option value="">선택 안 함</option></select></label>
+        <label class="iv-wide">Z기술<select id="ivSpecimenZMove"><option value="">선택 안 함</option></select></label>
+        <label class="iv-wide">테라스탈 기술<select id="ivSpecimenTerastalMove"><option value="">선택 안 함</option></select></label>
         <div class="iv-wide"><button class="primary" type="submit" id="ivSpecimenSave">내 포켓몬에 저장</button> <button class="outline" type="button" id="ivSpecimenCancelEdit" hidden>수정 취소</button></div>
       </form>
       <p id="ivSpecimenMessage" class="message" role="status" aria-live="polite"></p>
@@ -347,8 +351,8 @@
               <option value="스페셜기술">스페셜 기술</option>
               <option value="해방기술">해방 기술</option>
               <option value="+기술">+ 기술</option>
-              <option value="거다이기술">거다이 기술</option>
-              <option value="다이기술">다이 기술</option>
+              <option value="거다이기술">거다이맥스 기술</option>
+              <option value="다이기술">다이맥스 기술</option>
               <option value="Z기술">Z 기술</option>
               <option value="테라스탈 기술">테라스탈 기술</option>
             </select>
@@ -386,8 +390,8 @@
         <option value="노말">노말 기술</option>
         <option value="스페셜">스페셜 기술</option>
         <option value="+기술">+ 기술</option>
-        <option value="거다이기술">거다이 기술</option>
-        <option value="다이기술">다이 기술</option>
+        <option value="거다이기술">거다이맥스 기술</option>
+        <option value="다이기술">다이맥스 기술</option>
         <option value="Z기술">Z 기술</option>
         <option value="테라스탈 기술">테라스탈 기술</option>
       </select>
@@ -480,14 +484,14 @@
 
   <div class="move-admin-group">
     <details class="move-category-dropdown">
-      <summary>거다이 기술 목록</summary>
+      <summary>거다이맥스 기술 목록</summary>
       <div id="goMaxMoveList" class="move-admin-list"></div>
     </details>
   </div>
 
   <div class="move-admin-group">
     <details class="move-category-dropdown">
-      <summary>다이 기술 목록</summary>
+      <summary>다이맥스 기술 목록</summary>
       <div id="goDynamaxMoveList" class="move-admin-list"></div>
     </details>
   </div>
