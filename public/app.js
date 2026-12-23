@@ -1894,6 +1894,23 @@ async function makePokemonShareImage(pokemon, imageUrl) {
   context.fillText("pokedex-pokemon-go.pages.dev", 548, 545);
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("이미지 파일로 저장하지 못했습니다.")), "image/png"));
 }
+function renderDetailGoLevelTable(stats, isAdmin) {
+  const levels = Array.from({length: 37}, (_, index) => index + 15);
+  const rows = levels.map(level => {
+    const value = goCpAtLevel(stats, level, 15, 15, 15);
+    return '<tr><th>' + level + (level === 51 ? '*' : '') + '</th><td>' + (value?.cp ?? '-') + '</td>' +
+      (isAdmin ? '<td>' + (value?.hp ?? '-') + '</td>' : '') + '</tr>';
+  }).join('');
+  return '<section class="detail-section level-cp-section">' +
+    '<h3>' + (isAdmin ? '레벨별 100% CP · 최대 HP' : '레벨별 100% CP') + '</h3>' +
+    '<p class="level-cp-basis"><strong>기준 IV 15 / 15 / 15 (100%)</strong><span>15~51레벨 · 51레벨은 베스트 파트너 부스트 적용 기준입니다.</span></p>' +
+    '<div class="level-cp-grid"><table><thead><tr><th>레벨</th><th>100% CP</th>' +
+    (isAdmin ? '<th>최대 HP</th>' : '') +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<p class="muted">CP와 HP는 게임 내 반올림 규칙에 따른 예상치입니다. 51레벨은 베스트 파트너 상태에서만 적용됩니다.</p>' +
+    '</section>';
+}
+
 // 포켓몬 상세 정보 불러오기
 async function openPokemonDetail(id) {
   const detailDialog = $("pokemonDetailDialog");
@@ -1907,6 +1924,9 @@ async function openPokemonDetail(id) {
   try {
     const data = await getStaticPokemonDetail(id);
     const p = data.pokemon;
+    const adminSession = await api("/api/admin/me").catch(() => ({authenticated:false}));
+    const isAdmin = Boolean(adminSession.authenticated);
+    const isLoggedInUser = Boolean(currentAccount);
      const items = await getPublishedPokemonIndex();
      const basePokemon = items.find(item => Number(item.national_number) === Number(p.national_number) && (Number(item.is_base_form) === 1 || item.form_name === "기본폼"));
      const baseStats = data.go_stats?.find(row => Number(row.pokemon_id) === Number(basePokemon?.id));
@@ -2016,53 +2036,30 @@ async function openPokemonDetail(id) {
         </section>
       ` : ""}
 
-      ${stats?.attack && stats?.defense && stats?.stamina ? `
-        <section class="detail-section level-cp-section">
-          <h3>레벨별 100% CP · 최대 HP</h3>
-          <p class="level-cp-basis"><strong>기준 IV 15 / 15 / 15 (100%)</strong><span>51레벨은 베스트 파트너 부스트 적용 기준입니다.</span></p>
-          <div class="level-cp-grid"><table><thead><tr><th>레벨</th><th>CP</th><th>최대 HP</th><th>레벨</th><th>CP</th><th>최대 HP</th></tr></thead><tbody>${Array.from({ length: 26 }, (_, row) => {
-            const firstLevel = row + 1;
-            const secondLevel = row + 27;
-            const first = goCpAtLevel(stats, firstLevel);
-            const second = secondLevel <= 51 ? goCpAtLevel(stats, secondLevel) : null;
-            return `<tr><th>${firstLevel}</th><td>${first?.cp ?? "-"}</td><td>${first?.hp ?? "-"}</td>${second ? `<th>${secondLevel}${secondLevel === 51 ? "*" : ""}</th><td>${second.cp}</td><td>${second.hp}</td>` : `<td colspan="3"></td>`}</tr>`;
-          }).join("")}</tbody></table></div>
-        </section>
-      ` : ""}
+      ${goMoveSection("노말기술", "노말")}
+      ${goMoveSection("스페셜기술", "스페셜")}
+      ${isAdmin ? '<div class="detail-admin-actions"><button type="button" class="outline" id="detailOpenGoAdmin">관리자 기술 수정</button></div>' : ""}
+      ${!isLoggedInUser || isAdmin ? section("레이드 추천 노말기술",
+        (data.go_recommendations || []).filter(m => m.move_slot === "FAST"),
+        m => item(m.name_ko || m.name_en,
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
+      ) + section("레이드 추천 스페셜기술",
+        (data.go_recommendations || []).filter(m => m.move_slot === "CHARGED"),
+        m => item(m.name_ko || m.name_en,
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
+      ) + section("레이드 추천 거다이기술",
+        (data.go_recommendations || []).filter(m => m.move_slot === "GMAX"),
+        m => item(m.name_ko || m.name_en,
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
+      ) + section("레이드 추천 Z기술",
+        (data.go_recommendations || []).filter(m => m.move_slot === "Z"),
+        m => item(m.name_ko || m.name_en,
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
+      ) : ""}
+      ${goMoveSection("거다이기술", "거다이기술")}
+      ${goMoveSection("Z기술", "Z기술")}
+      ${stats?.attack != null && stats?.defense != null && stats?.stamina != null ? renderDetailGoLevelTable(stats, isAdmin) : ""}
 
-${section("레이드 추천 노말기술",
-    (data.go_recommendations || []).filter(m =>
-    m.move_slot === "FAST"
-  ),
-  m => item(
-    m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`
-  )
-)}
-${section("레이드 추천 스페셜기술",
-  (data.go_recommendations || []).filter(m =>
-    m.move_slot === "CHARGED"
-  ),
-  m => item(
-    m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`
-  )
-)}
-${section("레이드 추천 거다이기술",
-  (data.go_recommendations || []).filter(m => m.move_slot === "GMAX"),
-  m => item(m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
-)}
-${section("레이드 추천 Z기술",
-  (data.go_recommendations || []).filter(m => m.move_slot === "Z"),
-  m => item(m.name_ko || m.name_en,
-    `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
-)}
-${goMoveSection("노말기술", "노말")}
-
-${goMoveSection("스페셜기술", "스페셜")}
-${goMoveSection("거다이기술", "거다이기술")}
-${goMoveSection("Z기술", "Z기술")}
     ${section("폼", data.forms,
   f => item(
     formNameKo(f.form_name || f.form_name_en),
@@ -2092,6 +2089,11 @@ ${goMoveSection("Z기술", "Z기술")}
         )
       )}
     `;
+    const detailGoAdminButton = $("detailOpenGoAdmin");
+    if (detailGoAdminButton) detailGoAdminButton.addEventListener("click", () => {
+      $("adminCategoryGo").open = true;
+      $("adminOpen").click();
+    });
     const detailImage = $("detailPokemonImage");
     if (detailImage) detailImage.addEventListener("error", () => {
       if (detailImage.src !== new URL(defaultPokemonArtwork(p), location.href).href && defaultPokemonArtwork(p)) {
