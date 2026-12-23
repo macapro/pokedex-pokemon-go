@@ -1303,7 +1303,6 @@ async function showIvIvResult() {
   const total = attack + defense + stamina;
   const percent = Math.floor(total / 45 * 100);
   const stars = total === 45 ? "별 3개 · 완벽한 개체" : total >= 37 ? "별 3개" : total >= 30 ? "별 2개" : total >= 23 ? "별 1개" : "별 0개";
-  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
   if (pokemon) { void loadIvSpecimenMoves(pokemon); void loadIvSpecimens(); }
   const result = $("ivCalculatorResults");
   result.innerHTML = `
