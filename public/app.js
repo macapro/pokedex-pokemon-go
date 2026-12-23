@@ -2412,8 +2412,8 @@ async function openPokemonDetail(id) {
       ${goMoveSection("스페셜기술", "스페셜")}
       ${goMoveSection("해방기술", "해방기술")}
       ${goMoveSection("+기술", "+기술")}
-      ${goMoveSection("거다이기술", "거다이기술")}
-      ${goMoveSection("다이기술", "다이기술")}
+      ${goMoveSection("거다이맥스기술", "거다이맥스기술")}
+      ${goMoveSection("다이맥스기술", "다이맥스기술")}
       ${goMoveSection("Z기술", "Z기술")}
       ${goMoveSection("테라스탈 기술", "테라스탈 기술")}
       ${isAdmin ? '<div class="detail-admin-actions"><button type="button" class="outline" id="detailOpenGoAdmin">관리자 기술 수정</button></div>' : ""}
@@ -2434,7 +2434,7 @@ async function openPokemonDetail(id) {
         m => item(m.name_ko || m.name_en,
           `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) : ""}
-      ${goMoveSection("거다이기술", "거다이기술")}
+      ${goMoveSection("거다이맥스기술", "거다이맥스기술")}
       ${goMoveSection("Z기술", "Z기술")}
       ${stats?.attack != null && stats?.defense != null && stats?.stamina != null ? renderDetailGoLevelTable(stats, isAdmin) : ""}
 
@@ -3147,8 +3147,8 @@ const goMoveTypes = [
 const GO_MOVE_CATEGORIES = {
   노말: ["노말", "노말기술", "GO_FAST", "FAST"],
   스페셜: ["스페셜", "스페셜기술", "GO_CHARGED", "CHARGED"],
-  거다이기술: ["거다이기술", "거다이맥스", "GMAX", "MAX"],
-  다이기술: ["다이기술", "다이맥스기술", "DYNAMAX", "MAX_MOVE"],
+  거다이맥스기술: ["거다이맥스기술", "거다이기술", "거다이맥스", "GMAX", "MAX"],
+  다이맥스기술: ["다이맥스기술", "다이기술", "다이맥스", "DYNAMAX", "MAX_MOVE"],
   Z기술: ["Z기술", "Z", "Z_MOVE", "Z-MOVE"],
   "+기술": ["+기술", "PLUS", "PLUS_MOVE"],
   "테라스탈 기술": ["테라스탈 기술", "테라스탈기술", "TERASTAL", "TERASTAL_MOVE"]
@@ -3160,7 +3160,9 @@ function normalizeGoMoveCategory(category) {
     .find(([, aliases]) => aliases.includes(value) || aliases.includes(value.toUpperCase()))?.[0] || value;
 }
 function goLearnsetSlotCategory(slot) {
-  return slot === "+기술" ? "+기술" : GO_CHARGED_SLOTS.has(slot) ? "스페셜" : normalizeGoMoveCategory(slot);
+  if (slot === "해방기술" || slot === "스페셜기술") return "스페셜";
+  if (slot === "+기술") return "+기술";
+  return normalizeGoMoveCategory(slot);
 }
 function goMoveListCategory(move) {
   if (/[+＋]\s*$/u.test(String(move.name_ko || move.name_en || "").trim())) return "+기술";
