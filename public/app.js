@@ -1091,7 +1091,7 @@ async function getMainMoveSummaries(pokemonIds) {
   const buckets = [...new Set(pokemonIds.filter(Boolean).map(id => Math.floor((Number(id) - 1) / 50)))].filter(bucket => bucket >= 0 && bucket < 24);
   const results = await Promise.all(buckets.map(bucket => {
     if (!mainMoveShardCache.has(bucket)) {
-      const filename = `./data/main-moves-${String(bucket).padStart(2, "0")}.json?v=20261223-behemoth-main-moves`;
+      const filename = `./data/main-moves-${String(bucket).padStart(2, "0")}.json?v=20261223-behemoth-form-only`;
       mainMoveShardCache.set(bucket, fetchStaticJson(filename).then(async data => {
         await offlineSet(`mainMoves:${bucket}`, data);
         return data;
@@ -1125,6 +1125,12 @@ function expandFormSpecificMainMoveLearners(moveMap, pokemonIndex) {
       : moveName === "거수탄"
         ? forms.filter(form => /방패왕|crowned.?shield/i.test(`${form.form_name || ""} ${form.slug || ""}`))
         : forms;
+    // Remove the base form and every other form of this species before adding
+    // only the explicitly eligible Crowned form for these two signature moves.
+    if (moveName === "거수참" || moveName === "거수탄") {
+      const speciesIds = new Set(forms.map(form => Number(form.id)));
+      move.pokemon = move.pokemon.filter(pokemon => !speciesIds.has(Number(pokemon.id)));
+    }
     for (const form of eligibleForms) {
       if (!move.pokemon.some(pokemon => Number(pokemon.id) === Number(form.id))) move.pokemon.push(form);
     }
