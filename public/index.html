@@ -110,6 +110,27 @@
       <button class="primary iv-wide" type="submit">개체값 계산</button>
     </form>
     <div id="ivCalculatorResults" class="iv-calculator-results" aria-live="polite"><p class="empty">사진을 첨부하거나 IV를 직접 입력해 주세요.</p></div>
+    <section id="ivSpecimenPanel" class="iv-specimen-panel" hidden>
+      <h3>내 포켓몬에 개체 기록 저장</h3>
+      <p class="muted">계산 결과와 선택한 포켓몬을 본인 계정의 비공개 기록으로 저장합니다. 같은 포켓몬도 여러 마리 따로 등록할 수 있습니다.</p>
+      <form id="ivSpecimenForm" class="iv-calculator-form">
+        <input id="ivSpecimenId" type="hidden">
+        <label class="iv-wide">별칭<input id="ivSpecimenNickname" maxlength="60" placeholder="예: 레이드용 칠색조"></label>
+        <div class="iv-entry-grid iv-wide">
+          <label>CP<input id="ivSpecimenCp" type="number" min="0" max="10000"></label>
+          <label>HP<input id="ivSpecimenHp" type="number" min="0" max="10000"></label>
+          <label>공격력<input id="ivSpecimenAttack" type="number" min="0" max="10000"></label>
+          <label>방어력<input id="ivSpecimenDefense" type="number" min="0" max="10000"></label>
+        </div>
+        <label class="iv-wide">관측 날짜<input id="ivSpecimenObservedAt" type="date"></label>
+        <label class="iv-wide">노말기술<select id="ivSpecimenFastMove"><option value="">선택 안 함</option></select></label>
+        <label class="iv-wide">스페셜기술<select id="ivSpecimenChargedMove"><option value="">선택 안 함</option></select></label>
+        <div class="iv-wide"><button class="primary" type="submit" id="ivSpecimenSave">내 포켓몬에 저장</button> <button class="outline" type="button" id="ivSpecimenCancelEdit" hidden>수정 취소</button></div>
+      </form>
+      <p id="ivSpecimenMessage" class="message" role="status" aria-live="polite"></p>
+      <h3>저장한 개체 기록</h3>
+      <div id="ivSpecimenList" class="iv-specimen-list" aria-live="polite"></div>
+    </section>
   </dialog>
   <!-- 포켓몬 상세 정보 창 -->
   <dialog id="pokemonDetailDialog" class="pokemon-detail-dialog">

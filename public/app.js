@@ -672,6 +672,7 @@ function updateAccountControls() {
     button.innerHTML = `<span aria-hidden="true">${isOwned ? "✓" : "☐"}</span> ${isOwned ? "보유 등록됨" : "내 포켓몬으로 등록"}`;
     button.classList.toggle("is-owned", isOwned);
   });
+  updateIvSpecimenPanel();
   const filter = $("ownedFilter");
   if (filter) {
     filter.hidden = !currentAccount || currentAdmin;
@@ -701,6 +702,7 @@ async function refreshAccount() {
     ownedPokemonIds = new Set();
   }
   updateAccountControls();
+  if (currentAccount && !currentAdmin) void loadIvSpecimens();
   if ($("grid").children.length) loadPublic();
 }
 async function submitAccount(mode) {
@@ -1157,6 +1159,7 @@ let ivPokemonItems = [];
 let ivPhotoReady = false;
 let ivAppraisalIV = null;
 let ivPhotoObjectUrl = "";
+let ivSpecimenPhotoExisting = "";
 
 function renderIvPokemonOptions(query = "") {
   const select = $("ivPokemonSelect");
@@ -1194,7 +1197,7 @@ async function ensureIvPokemonItems() {
 $("openIvCalculator").addEventListener("click", async () => {
   const modal = $("ivCalculatorDialog");
   if (!modal.open) modal.showModal();
-  try { await ensureIvPokemonItems(); }
+  try { await ensureIvPokemonItems(); const selected = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value); await loadIvSpecimenMoves(selected || null); updateIvSpecimenPanel(); await loadIvSpecimens(); }
   catch (error) { $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`; }
 });
 
@@ -1229,6 +1232,7 @@ async function showIvIvResult() {
   const percent = Math.floor(total / 45 * 100);
   const stars = total === 45 ? "별 3개 · 완벽한 개체" : total >= 37 ? "별 3개" : total >= 30 ? "별 2개" : total >= 23 ? "별 1개" : "별 0개";
   const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+  if (pokemon) { void loadIvSpecimenMoves(pokemon); void loadIvSpecimens(); }
   const result = $("ivCalculatorResults");
   result.innerHTML = `
     <section class="iv-summary-card">
@@ -1261,6 +1265,167 @@ async function showIvIvResult() {
     result.insertAdjacentHTML("beforeend", `<p class="empty">레벨별 CP · HP 계산 자료를 불러오지 못했습니다: ${esc(error.message)}</p>`);
   }
 }
+
+function localDateInputValue() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+}
+function updateIvSpecimenPanel() {
+  const panel = $("ivSpecimenPanel");
+  if (panel) panel.hidden = !currentAccount || currentAdmin;
+}
+async function loadIvSpecimenMoves(pokemon) {
+  for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"]]) {
+    const select = $(id);
+    select.innerHTML = '<option value="">선택 안 함</option>';
+    select.disabled = true;
+  }
+  if (!pokemon) return;
+  try {
+    const {go} = await getStaticDetailData();
+    const rows = (go.pokemon_go_learnsets || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id));
+    const exact = rows.filter(row => String(row.form_name || "기본폼") === String(pokemon.form_name || "기본폼"));
+    const usable = exact.length ? exact : rows;
+    const moves = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id),move]));
+    for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"]]) {
+      const select = $(id);
+      const chosen = new Map();
+      for (const row of usable) {
+        const value = String(row.move_slot || "").toLowerCase();
+        const match = slot === "fast" ? value.includes("노말") || value === "fast" : value.includes("스페셜") || value === "charged";
+        const move = match ? moves.get(Number(row.move_id)) : null;
+        if (move) chosen.set(Number(move.id), move);
+      }
+      for (const move of [...chosen.values()].sort((a,b)=>String(a.name_ko || a.name_en).localeCompare(String(b.name_ko || b.name_en),"ko"))) {
+        const option = document.createElement("option");
+        option.value = String(move.id);
+        option.textContent = move.name_ko || move.name_en;
+        select.append(option);
+      }
+      select.disabled = false;
+    }
+  } catch (error) {
+    $("ivSpecimenMessage").textContent = "기술 목록을 불러오지 못했습니다: " + error.message;
+  }
+}
+async function getIvSpecimenPhotoData() {
+  const file = $("ivPhotoInput").files?.[0];
+  if (!file) return "";
+  return new Promise((resolve,reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 900 / Math.max(image.naturalWidth,image.naturalHeight));
+        canvas.width = Math.max(1,Math.round(image.naturalWidth*scale));
+        canvas.height = Math.max(1,Math.round(image.naturalHeight*scale));
+        canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+        let quality = 0.72, data = canvas.toDataURL("image/jpeg",quality);
+        while (data.length > 175000 && quality > 0.35) { quality -= 0.08; data = canvas.toDataURL("image/jpeg",quality); }
+        URL.revokeObjectURL(url);
+        resolve(data.length <= 180000 ? data : "");
+      } catch (error) { URL.revokeObjectURL(url); reject(error); }
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 읽을 수 없습니다.")); };
+    image.src = url;
+  });
+}
+function resetIvSpecimenEditor() {
+  ivSpecimenPhotoExisting = "";
+  $("ivSpecimenId").value = "";
+  $("ivSpecimenNickname").value = "";
+  for (const id of ["ivSpecimenCp","ivSpecimenHp","ivSpecimenAttack","ivSpecimenDefense"]) $(id).value = "";
+  $("ivSpecimenObservedAt").value = localDateInputValue();
+  $("ivSpecimenFastMove").value = "";
+  $("ivSpecimenChargedMove").value = "";
+  $("ivSpecimenSave").textContent = "내 포켓몬에 저장";
+  $("ivSpecimenCancelEdit").hidden = true;
+}
+async function loadIvSpecimens() {
+  const panel = $("ivSpecimenPanel");
+  if (!currentAccount || currentAdmin || !panel || panel.hidden) return;
+  const list = $("ivSpecimenList");
+  list.innerHTML = '<p class="empty">개체 기록을 불러오는 중입니다…</p>';
+  try {
+    const data = await api("/api/account/specimens");
+    const selected = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+    const rows = (data.specimens || []).filter(row => !selected || Number(row.pokemon_id) === Number(selected.id));
+    list.innerHTML = rows.length ? rows.map(row => `
+      <article class="iv-summary-card">
+        <div class="iv-summary-heading"><strong>${esc(row.nickname || row.korean_name || selected?.korean_name || "포켓몬")} · ${esc(row.form_name || "기본폼")}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
+        <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 ${row.iv_attack ?? "—"}/15 · 방어 ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
+        <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")}</p>
+        <div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>
+      </article>`).join("") : '<p class="empty">선택한 포켓몬의 저장 기록이 없습니다.</p>';
+    list._specimens = data.specimens || [];
+  } catch (error) {
+    list.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
+  }
+}
+$("ivSpecimenForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!currentAccount || currentAdmin) return;
+  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+  if (!pokemon) { $("ivSpecimenMessage").textContent = "먼저 포켓몬을 선택해 주세요."; return; }
+  const values = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
+  if (values.some(value => value === "" || !Number.isInteger(Number(value)) || Number(value)<0 || Number(value)>15)) {
+    $("ivSpecimenMessage").textContent = "개체값 계산을 먼저 완료해 주세요."; return;
+  }
+  const button = $("ivSpecimenSave");
+  button.disabled = true;
+  $("ivSpecimenMessage").textContent = "개인 기록을 안전하게 저장하고 있습니다…";
+  try {
+    const photoData = await getIvSpecimenPhotoData();
+    if ($("ivPhotoInput").files?.length && !photoData) throw new Error("사진 크기를 줄이지 못했습니다. 더 작은 사진을 선택해 주세요.");
+    const body = {
+      id: Number($("ivSpecimenId").value) || undefined,
+      pokemon_id: Number(pokemon.id), form_name: pokemon.form_name || "기본폼",
+      nickname: $("ivSpecimenNickname").value.trim(),
+      cp: $("ivSpecimenCp").value, hp: $("ivSpecimenHp").value,
+      attack: $("ivSpecimenAttack").value, defense: $("ivSpecimenDefense").value,
+      iv_attack: Number(values[0]), iv_defense: Number(values[1]), iv_stamina: Number(values[2]),
+      fast_move_id: $("ivSpecimenFastMove").value || null,
+      charged_move_id: $("ivSpecimenChargedMove").value || null,
+      photo_data: photoData || ivSpecimenPhotoExisting, observed_at: $("ivSpecimenObservedAt").value || localDateInputValue()
+    };
+    const editing = Boolean(body.id);
+    const saved = await api("/api/account/specimens",{method:editing?"PUT":"POST",body:JSON.stringify(body)});
+    $("ivSpecimenMessage").textContent = editing ? "개체 기록을 수정했습니다." : "개체 기록을 새로 저장했습니다.";
+    resetIvSpecimenEditor();
+    await loadIvSpecimens();
+  } catch (error) { $("ivSpecimenMessage").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("ivSpecimenCancelEdit").addEventListener("click",resetIvSpecimenEditor);
+$("ivSpecimenList").addEventListener("click",async event => {
+  const edit = event.target.closest("[data-iv-specimen-edit]");
+  const remove = event.target.closest("[data-iv-specimen-delete]");
+  const rows = $("ivSpecimenList")._specimens || [];
+  if (edit) {
+    const row = rows.find(item => Number(item.id) === Number(edit.dataset.ivSpecimenEdit));
+    if (!row) return;
+    $("ivSpecimenId").value = row.id;
+    ivSpecimenPhotoExisting = row.photo_data || "";
+    $("ivAttackInput").value = row.iv_attack ?? "";
+    $("ivDefenseInput").value = row.iv_defense ?? "";
+    $("ivStaminaInput").value = row.iv_stamina ?? "";
+    $("ivSpecimenNickname").value = row.nickname || "";
+    for (const [id,key] of [["ivSpecimenCp","cp"],["ivSpecimenHp","hp"],["ivSpecimenAttack","attack"],["ivSpecimenDefense","defense"],["ivSpecimenObservedAt","observed_at"]]) $(id).value = row[key] ?? "";
+    await loadIvSpecimenMoves(ivPokemonItems.find(p=>Number(p.id)===Number(row.pokemon_id)));
+    $("ivSpecimenFastMove").value = row.fast_move_id || "";
+    $("ivSpecimenChargedMove").value = row.charged_move_id || "";
+    $("ivSpecimenSave").textContent = "변경사항 저장";
+    $("ivSpecimenCancelEdit").hidden = false;
+    $("ivSpecimenMessage").textContent = "수정할 항목을 변경한 뒤 저장하세요.";
+  }
+  if (remove) {
+    if (!window.confirm("이 개체 기록을 삭제할까요?")) return;
+    try { await api("/api/account/specimens/"+Number(remove.dataset.ivSpecimenDelete),{method:"DELETE"}); $("ivSpecimenMessage").textContent="개체 기록을 삭제했습니다."; await loadIvSpecimens(); }
+    catch (error) { $("ivSpecimenMessage").textContent=error.message; }
+  }
+});
+
 function findIvMatches() {
   if (ivAppraisalIV) applyIvAppraisalInputs();
   showIvIvResult();
@@ -1271,6 +1436,9 @@ $("ivCalculatorForm").addEventListener("submit", event => {
 });
 $("ivPokemonSelect").addEventListener("change", () => {
   if (ivAppraisalIV) showIvIvResult();
+  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+  void loadIvSpecimenMoves(pokemon || null);
+  void loadIvSpecimens();
 });
 function makeIvOcrImage(file) {
   return new Promise((resolve, reject) => {
