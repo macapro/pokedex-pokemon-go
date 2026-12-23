@@ -864,6 +864,7 @@ function card(p, options = {}) {
   const arceusNormalTypeLabel = options.showArceusNormalTypeForm && Number(p.national_number) === 493 ? "노말타입폼" : "";
   const legendaryFormLabel = [888, 889].includes(Number(p.national_number)) && !["기본폼", "기본"].includes(String(p.form_name || "")) ? formNameKo(p.form_name) : "";
   const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
+  const ownedPokemonId = Number(p.go_species_id || p.id);
 
   const types = [p.type1,p.type2]
     .filter(Boolean)
@@ -889,7 +890,7 @@ function card(p, options = {}) {
         ${legendaryFormLabel ? `<small>${esc(legendaryFormLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
-      <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
+      <button class="owned-toggle${ownedPokemonIds.has(ownedPokemonId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${ownedPokemonId}" aria-pressed="${ownedPokemonIds.has(ownedPokemonId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(ownedPokemonId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
     </article>
   `;
 }
@@ -2831,7 +2832,7 @@ async function loadPublic() {
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
     const items = (raritySpeciesItems || defaultSpeciesItems || allFormItems).filter(p => {
-      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
+      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(ownedPokemonId)) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const hasAssignedFormCategories = formCategories.length > 0;
       // Korean species names such as 메가니움 and 메가자리는 not Mega forms.
