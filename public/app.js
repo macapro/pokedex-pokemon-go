@@ -2384,7 +2384,7 @@ async function makePokemonShareImage(pokemon, imageUrl) {
   context.fillText(`NATIONAL DEX  ·  No. ${String(pokemon.national_number).padStart(4, "0")}`, 548, 183);
   context.fillStyle = "#22252e";
   context.font = "900 56px system-ui, sans-serif";
-  context.fillText(String(pokemon.korean_name || "포켓몬"), 548, 256, 530);
+  context.fillText(pokemonDisplayName(pokemon) || "포켓몬", 548, 256, 530);
   context.fillStyle = "#737c8b";
   context.font = "600 25px system-ui, sans-serif";
   context.fillText(String(pokemon.english_name || ""), 552, 297, 520);
