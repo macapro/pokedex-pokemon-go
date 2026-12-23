@@ -1376,15 +1376,16 @@ async function loadIvSpecimenMoves(pokemon) {
   try {
     const {go} = await getStaticDetailData();
     const rows = (go.pokemon_go_learnsets || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id));
-    const exact = rows.filter(row => String(row.form_name || "기본폼") === String(pokemon.form_name || "기본폼"));
-    const usable = exact.length ? exact : rows;
+    const usable = rows.filter(row => String(row.form_name || "기본폼") === String(pokemon.form_name || "기본폼"));
     const moves = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id),move]));
     for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"],["ivSpecimenChargedMove2","charged"]]) {
       const select = $(id);
       const chosen = new Map();
       for (const row of usable) {
         const value = String(row.move_slot || "").toLowerCase();
-        const match = slot === "fast" ? value.includes("노말") || value === "fast" : value.includes("스페셜") || value === "charged";
+        const match = slot === "fast"
+          ? value === "노말기술" || value === "노말" || value === "fast"
+          : ["스페셜기술", "해방기술", "+기술", "스페셜", "charged"].includes(value);
         const move = match ? moves.get(Number(row.move_id)) : null;
         if (move) chosen.set(Number(move.id), move);
       }
@@ -2323,8 +2324,8 @@ async function openPokemonDetail(id) {
           return normalizeGoMoveCategory(value) === "스페셜";
         }
 
-        if (slot === "거다이기술" || slot === "Z기술") {
-          return normalizeGoMoveCategory(value) === slot;
+        if (["거다이기술", "다이기술", "Z기술", "테라스탈 기술", "해방기술", "+기술"].includes(slot)) {
+          return value === slot || normalizeGoMoveCategory(value) === slot;
         }
 
         return false;
@@ -2378,6 +2379,12 @@ async function openPokemonDetail(id) {
 
       ${goMoveSection("노말기술", "노말")}
       ${goMoveSection("스페셜기술", "스페셜")}
+      ${goMoveSection("해방기술", "해방기술")}
+      ${goMoveSection("+기술", "+기술")}
+      ${goMoveSection("거다이기술", "거다이기술")}
+      ${goMoveSection("다이기술", "다이기술")}
+      ${goMoveSection("Z기술", "Z기술")}
+      ${goMoveSection("테라스탈 기술", "테라스탈 기술")}
       ${isAdmin ? '<div class="detail-admin-actions"><button type="button" class="outline" id="detailOpenGoAdmin">관리자 기술 수정</button></div>' : ""}
       ${!isLoggedInUser || isAdmin ? section("레이드 추천 노말기술",
         (data.go_recommendations || []).filter(m => m.move_slot === "FAST"),
@@ -3124,6 +3131,8 @@ function normalizeGoMoveCategory(category) {
   if (value === "Z기술" || ["Z", "Z_MOVE", "Z-MOVE"].includes(value.toUpperCase())) {
     return "Z기술";
   }
+  if (["다이기술", "다이맥스기술", "DYNAMAX", "MAX_MOVE"].includes(value.toUpperCase())) return "다이기술";
+  if (["테라스탈 기술", "테라스탈기술", "TERASTAL", "TERASTAL_MOVE"].includes(value.toUpperCase())) return "테라스탈 기술";
 
   return value;
 }
@@ -3203,7 +3212,9 @@ async function loadGoMoves() {
   renderList("노말", "goFastMoveList");
   renderList("스페셜", "goChargedMoveList");
   renderList("거다이기술", "goMaxMoveList");
+  renderList("다이기술", "goDynamaxMoveList");
   renderList("Z기술", "goZMoveList");
+  renderList("테라스탈 기술", "goTerastalMoveList");
 
   document.querySelectorAll("[data-go-move-edit]").forEach(button => {
     button.onclick = () => {
@@ -3627,7 +3638,7 @@ function loadGoLearnsetFormOptions(selectedForm) {
 
 function loadGoLearnsetMoveOptions() {
   const slot = $("goLearnsetSlot").value;
-  const category = normalizeGoMoveCategory(slot);
+  const category = ["해방기술", "+기술"].includes(slot) ? "스페셜" : normalizeGoMoveCategory(slot);
 
 const moves = adminGoMoves
   .filter(move =>
@@ -3658,7 +3669,7 @@ async function loadGoLearnsets() {
 
   const uniqueLearnsets = new Map();
   for (const item of data.items || []) {
-    const key = `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}`;
+    const key = `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`;
     const existing = uniqueLearnsets.get(key);
     if (!existing || Number(item.is_legacy) > Number(existing.is_legacy)) uniqueLearnsets.set(key, item);
   }
