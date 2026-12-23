@@ -1384,8 +1384,8 @@ async function loadIvSpecimenMoves(pokemon) {
       for (const row of usable) {
         const value = String(row.move_slot || "").toLowerCase();
         const match = slot === "fast"
-          ? value === "노말기술" || value === "노말" || value === "fast"
-          : ["스페셜기술", "해방기술", "+기술", "스페셜", "charged"].includes(value);
+          ? ["노말기술", "노말", "fast"].includes(value)
+          : GO_CHARGED_SLOTS.has(value) || ["스페셜", "charged"].includes(value);
         const move = match ? moves.get(Number(row.move_id)) : null;
         if (move) chosen.set(Number(move.id), move);
       }
@@ -2315,20 +2315,7 @@ async function openPokemonDetail(id) {
     (data.go_moves || [])
       .filter(m => {
         const value = String(m.move_slot || "").trim();
-
-        if (slot === "노말") {
-          return normalizeGoMoveCategory(value) === "노말";
-        }
-
-        if (slot === "스페셜") {
-          return normalizeGoMoveCategory(value) === "스페셜";
-        }
-
-        if (["거다이기술", "다이기술", "Z기술", "테라스탈 기술", "해방기술", "+기술"].includes(slot)) {
-          return value === slot || normalizeGoMoveCategory(value) === slot;
-        }
-
-        return false;
+        return value === slot || normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
       })
       .map(m => [m.name_ko || m.name_en, m])
   ).values()];
@@ -3112,29 +3099,23 @@ const goMoveTypes = [
   "노말", "불꽃", "물", "전기", "풀", "얼음", "격투", "독", "땅",
   "비행", "에스퍼", "벌레", "바위", "고스트", "드래곤", "악", "강철", "페어리"
 ];
-// GO 기술 구분값 통일
+// 기술 분류와 습득 슬롯을 한곳에서 관리
+const GO_MOVE_CATEGORIES = {
+  노말: ["노말", "노말기술", "GO_FAST", "FAST"],
+  스페셜: ["스페셜", "스페셜기술", "GO_CHARGED", "CHARGED"],
+  거다이기술: ["거다이기술", "거다이맥스", "GMAX", "MAX"],
+  다이기술: ["다이기술", "다이맥스기술", "DYNAMAX", "MAX_MOVE"],
+  Z기술: ["Z기술", "Z", "Z_MOVE", "Z-MOVE"],
+  "테라스탈 기술": ["테라스탈 기술", "테라스탈기술", "TERASTAL", "TERASTAL_MOVE"]
+};
+const GO_CHARGED_SLOTS = new Set(["스페셜기술", "해방기술", "+기술"]);
 function normalizeGoMoveCategory(category) {
   const value = String(category || "").trim();
-
-  if (["노말", "노말기술", "GO_FAST", "FAST"].includes(value)) {
-    return "노말";
-  }
-
-  if (["스페셜", "스페셜기술", "GO_CHARGED", "CHARGED"].includes(value)) {
-    return "스페셜";
-  }
-
-  if (["거다이기술", "거다이맥스"].includes(value) || ["GMAX", "MAX"].includes(value.toUpperCase())) {
-    return "거다이기술";
-  }
-
-  if (value === "Z기술" || ["Z", "Z_MOVE", "Z-MOVE"].includes(value.toUpperCase())) {
-    return "Z기술";
-  }
-  if (["다이기술", "다이맥스기술", "DYNAMAX", "MAX_MOVE"].includes(value.toUpperCase())) return "다이기술";
-  if (["테라스탈 기술", "테라스탈기술", "TERASTAL", "TERASTAL_MOVE"].includes(value.toUpperCase())) return "테라스탈 기술";
-
-  return value;
+  return Object.entries(GO_MOVE_CATEGORIES)
+    .find(([, aliases]) => aliases.includes(value) || aliases.includes(value.toUpperCase()))?.[0] || value;
+}
+function goLearnsetSlotCategory(slot) {
+  return GO_CHARGED_SLOTS.has(slot) ? "스페셜" : normalizeGoMoveCategory(slot);
 }
 function goMoveListCategory(move) {
   if (String(move.name_ko || "").trim().startsWith("거다이")) {
@@ -3637,13 +3618,8 @@ function loadGoLearnsetFormOptions(selectedForm) {
 }
 
 function loadGoLearnsetMoveOptions() {
-  const slot = $("goLearnsetSlot").value;
-  const category = ["해방기술", "+기술"].includes(slot) ? "스페셜" : normalizeGoMoveCategory(slot);
-
-const moves = adminGoMoves
-  .filter(move =>
-    goMoveListCategory(move) === category
-  )
+  const category = goLearnsetSlotCategory($("goLearnsetSlot").value);
+  const moves = adminGoMoves.filter(move => goMoveListCategory(move) === category);
   .sort((a, b) =>
     new Intl.Collator("ko").compare(
       a.name_ko || "",
