@@ -926,7 +926,7 @@ async function getPublishedPokemonIndex() {
         if (!Array.isArray(data.items)) throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
         let staticItems = [];
         try {
-          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-mega-z-delphox-fix");
+          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
           if (Array.isArray(snapshot.items)) staticItems = snapshot.items;
         } catch { /* The database remains usable when the static mirror is unavailable. */ }
         const items = await mergePendingOfflinePokemon(mergePokemonIndexes(staticItems, data.items));
@@ -936,7 +936,7 @@ async function getPublishedPokemonIndex() {
       .catch(async () => {
         const cached = await offlineGet("publishedPokemonIndex");
         if (Array.isArray(cached)) return cached;
-        const data = await fetchStaticJson("./data/pokemon.json?v=20261220-typed-form-moves-2");
+        const data = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
         if (!Array.isArray(data.items)) throw new Error("저장된 도감 데이터 형식이 올바르지 않습니다.");
         await offlineSet("publishedPokemonIndex", data.items);
         return data.items;
@@ -954,7 +954,7 @@ async function fetchStaticJson(path) {
 }
 async function getAllFormPokemonIndex() {
   const allItems = await getPublishedPokemonIndex();
-  const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-all-forms-static-fallback");
+  const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
   const byIdentity = new Map();
   for (const item of (snapshot.items || [])) {
     if (!item || item.id == null || Number(item.is_published ?? 1) === 0) continue;
@@ -2774,7 +2774,7 @@ async function loadPublic() {
     // base-form records override matching species; missing species are restored.
     let defaultSpeciesItems = null;
     if (formCategory === "") {
-      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-default-species-1025");
+      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
       const staticBase = (snapshot.items || []).filter(item =>
         Number(item.is_base_form) === 1 &&
         Number(item.national_number) >= 1 &&
@@ -2803,7 +2803,7 @@ async function loadPublic() {
     // not only the API response (which may omit or carry stale rarity labels).
     let raritySpeciesItems = null;
     if (formCategory === "legendary" || formCategory === "mythical") {
-      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-rarity-species-fallback");
+      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
       const staticBase = (snapshot.items || []).filter(item =>
         Number(item.is_base_form) === 1 &&
         Number(item.national_number) >= 1 &&
