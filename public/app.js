@@ -725,7 +725,8 @@ async function submitAccount(mode) {
     currentAccount = result.username;
     $("accountPassword").value = "";
     await refreshAccount();
-    message.textContent = mode === "register" ? "계정을 만들었습니다. 보유 포켓몬을 체크해 보세요." : "로그인했습니다. 보유 목록을 불러왔습니다.";
+    // 로그인/가입 성공 후에는 계정 모달을 닫고 도감 화면으로 돌아간다.
+    if ($("accountDialog").open) $("accountDialog").close();
   } catch (error) { message.textContent = error.message; }
 }
 $("accountOpen").addEventListener("click", () => {
