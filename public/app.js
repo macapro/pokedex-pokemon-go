@@ -3276,10 +3276,9 @@ function normalizeGoMoveCategory(category) {
     .find(([, aliases]) => aliases.includes(value) || aliases.includes(value.toUpperCase()))?.[0] || value;
 }
 function goLearnsetSlotCategory(slot) {
-  if (slot === "노말") return "노말기술";
-  if (slot === "스페셜") return "스페셜기술";
-  if (slot === "해방기술") return "해방기술";
-  if (slot === "+기술") return "+기술";
+  // Keep this value in the same canonical form as normalizeGoMoveCategory().
+  // GO_MOVE_CATEGORIES canonical keys are "노말" and "스페셜", not their
+  // learnset storage labels "노말기술" and "스페셜기술".
   return normalizeGoMoveCategory(slot);
 }
 function goMoveListCategory(move) {
