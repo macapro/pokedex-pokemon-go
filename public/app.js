@@ -656,6 +656,10 @@ function defaultPokemonArtwork(p) {
 }
 
 function updateAccountControls() {
+  const accountForm = $("accountForm");
+  if (accountForm) accountForm.hidden = Boolean(currentAccount);
+  const accountIntro = $("accountIntro");
+  if (accountIntro) accountIntro.hidden = Boolean(currentAccount);
   const button = $("accountOpen");
   if (button) { button.textContent = "로그인"; button.hidden = Boolean(currentAccount); }
   const navLogout = $("accountNavLogout");
