@@ -1033,7 +1033,17 @@ function mergeGoData(staticData, databaseData) {
         : [{ id: 9000003, pokemon_id: 889, move_id: 9000003, form_name: "Crowned_sword", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }],
       ([... (base.pokemon_go_learnsets || []), ...(live.pokemon_go_learnsets || [])].some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000004))
         ? []
-        : [{ id: 9000004, pokemon_id: 889, move_id: 9000004, form_name: "Crowned_sword", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }]
+        : [{ id: 9000004, pokemon_id: 889, move_id: 9000004, form_name: "Crowned_sword", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }],
+      // Zamazenta Crowned Shield also retains the Hero form's shared GO moves.
+      ...[57, 20, 122, 195].flatMap((moveId, index) => {
+        const slot = index < 2 ? "노말기술" : "스페셜기술";
+        const exists = [...(base.pokemon_go_learnsets || []), ...(live.pokemon_go_learnsets || [])]
+          .some(row => Number(row.pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === moveId);
+        return exists ? [] : [{
+          id: 9000010 + index, pokemon_id: 890, move_id: moveId,
+          form_name: "Crowned_shield", move_slot: slot, is_legacy: 0, source: "Manual"
+        }];
+      })
     ),
     pokemon_go_recommendations: mergeDataRows(base.pokemon_go_recommendations, live.pokemon_go_recommendations, row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.battle_mode}`)
   };
