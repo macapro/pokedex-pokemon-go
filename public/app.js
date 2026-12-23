@@ -1156,6 +1156,56 @@ function renderIvPokemonOptions(query = "") {
   if (filtered.some(p => String(p.id) === selected)) select.value = selected;
 }
 $("ivPokemonSearch").addEventListener("input", event => renderIvPokemonOptions(event.target.value));
+async function renderIvPokemonMoves(pokemon) {
+  const fastSelect = $("ivFastMoveSelect");
+  const chargedSelect = $("ivChargedMoveSelect");
+  if (!fastSelect || !chargedSelect) return;
+  fastSelect.innerHTML = '<option value="">노말기술 선택</option>';
+  chargedSelect.innerHTML = '<option value="">스페셜기술 선택</option>';
+  fastSelect.disabled = chargedSelect.disabled = true;
+  if (!pokemon) return;
+  try {
+    const {go} = await getStaticDetailData();
+    const allLearnsets = go.pokemon_go_learnsets || [];
+    const pokemonRows = allLearnsets.filter(row => Number(row.pokemon_id) === Number(pokemon.id));
+    const formName = String(pokemon.form_name || "기본폼");
+    const exactFormRows = pokemonRows.filter(row => String(row.form_name || "기본폼") === formName);
+    const learnsets = exactFormRows.length ? exactFormRows : pokemonRows;
+    const movesById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
+    const fill = (select, slot, placeholder) => {
+      const rows = learnsets.filter(row => {
+        const value = String(row.move_slot || "").toLocaleLowerCase();
+        return slot === "fast" ? value.includes("노말") || value === "fast" : value.includes("스페셜") || value === "charged";
+      });
+      const unique = new Map();
+      for (const row of rows) {
+        const move = movesById.get(Number(row.move_id));
+        if (move && !unique.has(Number(move.id))) unique.set(Number(move.id), {move, legacy: Number(row.is_legacy) === 1});
+      }
+      select.innerHTML = '<option value="">' + placeholder + '</option>' + [...unique.values()]
+        .sort((a,b) => String(a.move.name_ko || a.move.name_en).localeCompare(String(b.move.name_ko || b.move.name_en), "ko"))
+        .map(({move,legacy}) => '<option value="' + esc(move.id) + '">' + esc(move.name_ko || move.name_en) + (legacy ? ' · 레거시' : '') + '</option>').join("");
+      select.disabled = unique.size === 0;
+    };
+    fill(fastSelect, "fast", "노말기술 선택");
+    fill(chargedSelect, "charged", "스페셜기술 선택");
+    if (!pokemonRows.length) {
+      fastSelect.innerHTML = '<option value="">등록된 노말기술 없음</option>';
+      chargedSelect.innerHTML = '<option value="">등록된 스페셜기술 없음</option>';
+    }
+  } catch (error) {
+    fastSelect.innerHTML = '<option value="">기술 정보를 불러오지 못했습니다</option>';
+    chargedSelect.innerHTML = '<option value="">기술 정보를 불러오지 못했습니다</option>';
+    console.error("IV calculator move load failed", error);
+  } finally {
+    fastSelect.disabled = false;
+    chargedSelect.disabled = false;
+  }
+}
+$("ivPokemonSelect").addEventListener("change", () => {
+  const pokemon = ivPokemonItems.find(item => String(item.id) === $("ivPokemonSelect").value);
+  renderIvPokemonMoves(pokemon || null);
+});
 async function ensureIvPokemonItems() {
   const select = $("ivPokemonSelect");
   select.disabled = true;
