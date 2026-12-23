@@ -1417,7 +1417,7 @@ function updateIvSpecimenPanel() {
   const panel = $("ivSpecimenPanel");
   if (panel) panel.hidden = !currentAccount || currentAdmin;
 }
-async function loadIvSpecimenMoves(pokemon) {
+async function loadIvSpecimenMoves(pokemon, savedSpecimen = null) {
   for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"],["ivSpecimenChargedMove2","charged"],["ivSpecimenPlusMove","plus"]]) {
     const select = $(id);
     select.innerHTML = '<option value="">선택 안 함</option>';
@@ -1445,6 +1445,15 @@ async function loadIvSpecimenMoves(pokemon) {
         const option = document.createElement("option");
         option.value = String(move.id);
         option.textContent = move.name_ko || move.name_en;
+        select.append(option);
+      }
+      const savedKey = slot === "fast" ? "fast_move" : slot === "plus" ? "plus_move" : id === "ivSpecimenChargedMove2" ? "charged_move_2" : "charged_move";
+      const savedId = savedSpecimen?.[savedKey + "_id"];
+      const savedName = savedSpecimen?.[savedKey + "_name"];
+      if (savedId && ![...select.options].some(option => option.value === String(savedId))) {
+        const option = document.createElement("option");
+        option.value = String(savedId);
+        option.textContent = savedName || "저장된 기술";
         select.append(option);
       }
       select.disabled = false;
@@ -1610,7 +1619,7 @@ async function handleIvSpecimenActions(event) {
     const modal = $("ivCalculatorDialog");
     if (!modal.open) modal.showModal();
     $("ivPokemonSelect").value = String(pokemon.id);
-    await loadIvSpecimenMoves(pokemon);
+    await loadIvSpecimenMoves(pokemon, row);
     $("ivSpecimenId").value = row.id;
     ivSpecimenPhotoExisting = row.photo_data || "";
     // The file input cannot be prefilled by the browser; show the saved private image as its preview.
