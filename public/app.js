@@ -867,7 +867,6 @@ function card(p, options = {}) {
   const zygardeFormLabel = zygardeMatch
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
-  const arceusNormalTypeLabel = options.showArceusNormalTypeForm && Number(p.national_number) === 493 ? "노말타입폼" : "";
   const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
   const ownedSpeciesId = Number(p.go_species_id || p.id);
 
@@ -891,7 +890,6 @@ function card(p, options = {}) {
       <h3>
         ${esc(displayName)}
         ${zygardeFormLabel ? `<small>${esc(zygardeFormLabel)}</small>` : ""}
-        ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
       <button class="owned-toggle${ownedSpeciesIds.has(ownedSpeciesId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-species-id="${ownedSpeciesId}" aria-pressed="${ownedSpeciesIds.has(ownedSpeciesId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedSpeciesIds.has(ownedSpeciesId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
@@ -2963,12 +2961,7 @@ async function loadPublic() {
       ? "등록된 공개 이벤트·코스튬 데이터가 없습니다."
       : "검색 결과가 없습니다. 공개된 도감 데이터가 아직 없을 수도 있습니다.";
     $("grid").innerHTML = uniqueItems.length
-      ? uniqueItems.map(item => card(item, {
-          showArceusNormalTypeForm: formCategory === "type_forms" &&
-            Number(item.national_number) === 493 &&
-            Number(item.is_base_form) === 1 &&
-            String(item.type1 || "") === "노말"
-        })).join("")
+      ? uniqueItems.map(item => card(item)).join("")
       : `<div class="empty">${emptyMessage}</div>`;
     // Apply the latest session state after asynchronous card rendering to prevent auth/render races.
     updateAccountControls();
