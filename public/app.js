@@ -49,8 +49,8 @@ function adminPokemonIdentityKey(item) {
     } else if (number === 889 && (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm))) {
       form = "방패왕"; slug = "zamazenta-crowned";
     } else if (number === 889) {
-      // Zamazenta Hero of Many Battles is the same default Pokédex/GO form.
-      form = "기본폼"; slug = "zamazenta";
+      // Zamazenta's default form is displayed as Hero of Many Battles.
+      form = "역전의용사"; slug = "zamazenta";
     } else if (form.includes("역전의용사") || form === "기본폼" ||
       /hero(?:ofmanybattles)?|역전의용사/.test(sourceForm)) {
       // Zacian Hero of Many Battles remains its named default GO form.
@@ -2208,7 +2208,7 @@ async function loadPublic() {
         )) return {...item, form_name: "노말타입", slug: "arceus"};
         if (number === 888 || number === 889) {
           const identity = adminPokemonIdentityKey(item);
-          if (number === 889 && identity.includes(":기본폼:")) return {...item, form_name: "기본폼", slug: "zamazenta"};
+          if (number === 889 && (identity.includes(":기본폼:") || identity.includes(":역전의용사:"))) return {...item, form_name: "역전의 용사", slug: "zamazenta"};
           if (number === 888 && identity.includes(":역전의용사:")) return {...item, form_name: "역전의 용사", slug: "zacian"};
         }
         return item;
@@ -2269,7 +2269,7 @@ async function loadPublic() {
         const number = Number(item.national_number);
         if (number === 493) return {...item, rarity_category: "환상", form_name: "노말타입", slug: "arceus"};
         if (number === 888) return {...item, rarity_category: "전설", form_name: "역전의 용사", slug: "zacian"};
-        if (number === 889) return {...item, rarity_category: "전설", form_name: "기본폼", slug: "zamazenta"};
+        if (number === 889) return {...item, rarity_category: "전설", form_name: "역전의 용사", slug: "zamazenta"};
         return item;
       });
     }
