@@ -75,7 +75,14 @@ jobs:
               raise SystemExit("IV calculator must have exactly one photo input.")
           if "goMoveCooldown" not in parser.ids:
               raise SystemExit("Missing goMoveCooldown admin input.")
-          print("Frontend HTML identifiers, single photo input, and cooldown field are valid.")
+          required_iv_move_selectors = {
+              "ivSpecimenGigantamaxMove", "ivSpecimenDynamaxMove",
+              "ivSpecimenZMove", "ivSpecimenTerastalMove",
+          }
+          missing_iv_selectors = sorted(required_iv_move_selectors - set(parser.ids))
+          if missing_iv_selectors:
+              raise SystemExit("Missing IV move selectors: " + ", ".join(missing_iv_selectors))
+          print("Frontend HTML identifiers, single photo input, cooldown field, and IV special-move selectors are valid.")
           PY
 
       - name: Validate duplicate Pokédex and GO data records
