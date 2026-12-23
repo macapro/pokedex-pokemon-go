@@ -1395,7 +1395,17 @@ function updateIvSpecimenPanel() {
   if (panel) panel.hidden = !currentAccount || currentAdmin;
 }
 async function loadIvSpecimenMoves(pokemon) {
-  for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"],["ivSpecimenChargedMove2","charged"],["ivSpecimenPlusMove","plus"]]) {
+  const slots = [
+    ["ivSpecimenFastMove", "fast"],
+    ["ivSpecimenChargedMove", "charged"],
+    ["ivSpecimenChargedMove2", "charged"],
+    ["ivSpecimenPlusMove", "+기술"],
+    ["ivSpecimenGigantamaxMove", "거다이기술"],
+    ["ivSpecimenDynamaxMove", "다이기술"],
+    ["ivSpecimenZMove", "Z기술"],
+    ["ivSpecimenTerastalMove", "테라스탈 기술"]
+  ];
+  for (const [id] of slots) {
     const select = $(id);
     select.innerHTML = '<option value="">선택 안 함</option>';
     select.disabled = true;
@@ -1403,22 +1413,30 @@ async function loadIvSpecimenMoves(pokemon) {
   if (!pokemon) return;
   try {
     const {go} = await getStaticDetailData();
-    const rows = (go.pokemon_go_learnsets || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id));
-    const usable = rows.filter(row => String(row.form_name || "기본폼") === String(pokemon.form_name || "기본폼"));
-    const moves = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id),move]));
-    for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"],["ivSpecimenChargedMove2","charged"],["ivSpecimenPlusMove","plus"]]) {
+    const rows = (go.pokemon_go_learnsets || []).filter(row =>
+      Number(row.pokemon_id) === Number(pokemon.id) &&
+      String(row.form_name || "기본폼") === String(pokemon.form_name || "기본폼")
+    );
+    const moves = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
+    for (const [id, slot] of slots) {
       const select = $(id);
       const chosen = new Map();
-      for (const row of usable) {
-        const value = String(row.move_slot || "").toLowerCase();
+      for (const row of rows) {
         const move = moves.get(Number(row.move_id));
-        const isPlusMove = move && goMoveListCategory(move) === "+기술";
-        const match = slot === "plus" ? isPlusMove : slot === "fast"
-          ? ["노말기술", "노말", "fast"].includes(value) && !isPlusMove
-          : (GO_CHARGED_SLOTS.has(value) && value !== "+기술" || ["스페셜", "charged"].includes(value)) && !isPlusMove;
-        if (match && move) chosen.set(Number(move.id), move);
+        if (!move) continue;
+        const rowSlot = String(row.move_slot || "").trim();
+        const rowCategory = normalizeGoMoveCategory(rowSlot);
+        const moveCategory = goMoveListCategory(move);
+        const matches = slot === "fast"
+          ? rowCategory === "노말"
+          : slot === "charged"
+            ? (rowCategory === "스페셜" || rowSlot === "해방기술") && moveCategory !== "+기술"
+            : rowCategory === slot || moveCategory === slot;
+        if (matches) chosen.set(Number(move.id), move);
       }
-      for (const move of [...chosen.values()].sort((a,b)=>String(a.name_ko || a.name_en).localeCompare(String(b.name_ko || b.name_en),"ko"))) {
+      for (const move of [...chosen.values()].sort((a,b) =>
+        String(a.name_ko || a.name_en).localeCompare(String(b.name_ko || b.name_en), "ko")
+      )) {
         const option = document.createElement("option");
         option.value = String(move.id);
         option.textContent = move.name_ko || move.name_en;
@@ -1474,7 +1492,7 @@ function resetIvSpecimenEditor() {
   $("ivSpecimenFastMove").value = "";
   $("ivSpecimenChargedMove").value = "";
   $("ivSpecimenChargedMove2").value = "";
-  $("ivSpecimenPlusMove").value = "";
+  for (const id of ["ivSpecimenPlusMove","ivSpecimenGigantamaxMove","ivSpecimenDynamaxMove","ivSpecimenZMove","ivSpecimenTerastalMove"]) $(id).value = "";
   $("ivSpecimenSave").textContent = "내 포켓몬에 저장";
   $("ivSpecimenCancelEdit").hidden = true;
 }
@@ -1563,6 +1581,14 @@ $("ivSpecimenForm").addEventListener("submit", async event => {
       charged_move_2_name: $("ivSpecimenChargedMove2").selectedOptions[0]?.textContent || "",
       plus_move_id: $("ivSpecimenPlusMove").value || null,
       plus_move_name: $("ivSpecimenPlusMove").selectedOptions[0]?.textContent || "",
+      gigantamax_move_id: $("ivSpecimenGigantamaxMove").value || null,
+      gigantamax_move_name: $("ivSpecimenGigantamaxMove").selectedOptions[0]?.textContent || "",
+      dynamax_move_id: $("ivSpecimenDynamaxMove").value || null,
+      dynamax_move_name: $("ivSpecimenDynamaxMove").selectedOptions[0]?.textContent || "",
+      z_move_id: $("ivSpecimenZMove").value || null,
+      z_move_name: $("ivSpecimenZMove").selectedOptions[0]?.textContent || "",
+      terastal_move_id: $("ivSpecimenTerastalMove").value || null,
+      terastal_move_name: $("ivSpecimenTerastalMove").selectedOptions[0]?.textContent || "",
       photo_data: photoData || ivSpecimenPhotoExisting, observed_at: $("ivSpecimenObservedAt").value || localDateInputValue()
     };
     const editing = Boolean(body.id);
@@ -1611,6 +1637,10 @@ async function handleIvSpecimenActions(event) {
     $("ivSpecimenChargedMove").value = row.charged_move_id || "";
     $("ivSpecimenChargedMove2").value = row.charged_move_2_id || "";
     $("ivSpecimenPlusMove").value = row.plus_move_id || "";
+    $("ivSpecimenGigantamaxMove").value = row.gigantamax_move_id || "";
+    $("ivSpecimenDynamaxMove").value = row.dynamax_move_id || "";
+    $("ivSpecimenZMove").value = row.z_move_id || "";
+    $("ivSpecimenTerastalMove").value = row.terastal_move_id || "";
     $("ivSpecimenSave").textContent = "변경사항 저장";
     $("ivSpecimenCancelEdit").hidden = false;
     $("ivSpecimenMessage").textContent = "수정할 항목을 변경한 뒤 저장하세요.";
@@ -3147,8 +3177,8 @@ const goMoveTypes = [
 const GO_MOVE_CATEGORIES = {
   노말: ["노말", "노말기술", "GO_FAST", "FAST"],
   스페셜: ["스페셜", "스페셜기술", "GO_CHARGED", "CHARGED"],
-  거다이기술: ["거다이기술", "거다이맥스", "GMAX", "MAX"],
-  다이기술: ["다이기술", "다이맥스기술", "DYNAMAX", "MAX_MOVE"],
+  거다이기술: ["거다이기술", "거다이맥스", "거다이맥스 기술", "GMAX", "G-MAX", "GIGANTAMAX"],
+  다이기술: ["다이기술", "다이맥스기술", "다이맥스 기술", "DYNAMAX", "MAX", "MAX_MOVE", "MAX MOVE"],
   Z기술: ["Z기술", "Z", "Z_MOVE", "Z-MOVE"],
   "+기술": ["+기술", "PLUS", "PLUS_MOVE"],
   "테라스탈 기술": ["테라스탈 기술", "테라스탈기술", "TERASTAL", "TERASTAL_MOVE"]
@@ -3163,14 +3193,12 @@ function goLearnsetSlotCategory(slot) {
   return slot === "+기술" ? "+기술" : GO_CHARGED_SLOTS.has(slot) ? "스페셜" : normalizeGoMoveCategory(slot);
 }
 function goMoveListCategory(move) {
-  if (/[+＋]\s*$/u.test(String(move.name_ko || move.name_en || "").trim())) return "+기술";
-  if (String(move.name_ko || "").trim().startsWith("거다이")) {
-    return "거다이기술";
-  }
-  if (/\(z\)\s*$/i.test(String(move.name_ko || "").trim())) {
-    return "Z기술";
-  }
-  return normalizeGoMoveCategory(move.category);
+  const explicit = normalizeGoMoveCategory(move?.category);
+  if (Object.hasOwn(GO_MOVE_CATEGORIES, explicit) && explicit !== "노말" && explicit !== "스페셜") return explicit;
+  if (/[+＋]\s*$/u.test(String(move?.name_ko || move?.name_en || "").trim())) return "+기술";
+  if (String(move?.name_ko || "").trim().startsWith("거다이")) return "거다이기술";
+  if (/\(z\)\s*$/i.test(String(move?.name_ko || move?.name_en || "").trim())) return "Z기술";
+  return explicit;
 }
 function formatGoMoveCooldown(move) {
   if (move?.cooldown_ms == null || move.cooldown_ms === "") return "쿨다운 미입력";
