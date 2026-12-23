@@ -80,7 +80,7 @@ const mainMoveShardCache = new Map();
 let publicMainMoveDexPromise = null;
 let currentAccount = null;
 let currentAdmin = false;
-let ownedPokemonIds = new Set();
+let ownedSpeciesIds = new Set();
 let ownedSaveQueue = Promise.resolve();
 const GO_LEVEL_CPM = [0,.094,.16639787,.21573247,.25572005,.29024988,.3210876,.34921268,.3752356,.39956728,.4225,.44310755,.4627984,.48168495,.49985844,.51739395,.5343543,.5507927,.5667545,.5822789,.5974,.6121573,.6265671,.64065295,.65443563,.667934,.6811649,.69414365,.7068842,.7193991,.7317,.7377695,.74378943,.74976104,.7556855,.76156384,.76739717,.7731865,.77893275,.784637,.7903,.79530001,.8003,.8053,.81029999,.81529999,.82029999,.82529999,.83029999,.83529999,.84029999,.84529999];
 function goCpmAtLevel(level) {
@@ -674,7 +674,7 @@ function updateAccountControls() {
   document.querySelectorAll(".owned-toggle").forEach(button => {
     // 로그인하지 않은 일반 방문자에게는 개인 보유 UI 자체를 노출하지 않는다.
     button.hidden = !currentAccount;
-    const isOwned = ownedPokemonIds.has(Number(button.dataset.ownedPokemonId));
+    const isOwned = ownedSpeciesIds.has(Number(button.dataset.ownedSpeciesId));
     button.setAttribute("aria-pressed", String(isOwned));
     button.innerHTML = `<span aria-hidden="true">${isOwned ? "✓" : "☐"}</span> ${isOwned ? "보유 등록됨" : "내 포켓몬으로 등록"}`;
     button.classList.toggle("is-owned", isOwned);
@@ -702,11 +702,11 @@ async function refreshAccount() {
     currentAccount = session.authenticated ? session.username : null;
     if (currentAccount) {
       const owned = await api("/api/account/owned");
-      ownedPokemonIds = new Set((owned.pokemon_ids || []).map(Number));
-    } else ownedPokemonIds = new Set();
+      ownedSpeciesIds = new Set((owned.pokemon_ids || []).map(Number));
+    } else ownedSpeciesIds = new Set();
   } catch {
     currentAccount = null;
-    ownedPokemonIds = new Set();
+    ownedSpeciesIds = new Set();
   }
   updateAccountControls();
   if (currentAccount) void ensureIvPokemonItems().then(loadIvSpecimens).catch(loadIvSpecimens);
@@ -751,7 +751,7 @@ setAccountMode("login");
 async function logoutAccount() {
   try { await api("/api/account/logout", {method:"POST"}); } catch {}
   currentAccount = null;
-  ownedPokemonIds = new Set();
+  ownedSpeciesIds = new Set();
   $("ownedFilter").dataset.active = "false";
   $("accountMessage").textContent = "로그아웃했습니다. 보유 목록은 계정에 안전하게 남아 있습니다.";
   updateAccountControls();
@@ -775,7 +775,7 @@ $("accountDeleteForm").addEventListener("submit", async event => {
   try {
     await api("/api/account/delete", {method:"POST", body:JSON.stringify({password:$("accountDeletePassword").value})});
     currentAccount = null;
-    ownedPokemonIds = new Set();
+    ownedSpeciesIds = new Set();
     $("accountPassword").value = "";
     $("accountDeleteDialog").close();
     $("accountDialog").close();
@@ -794,15 +794,15 @@ async function toggleOwnedPokemon(pokemonId) {
     return;
   }
   const id = Number(pokemonId);
-  const previousIds = new Set(ownedPokemonIds);
-  if (ownedPokemonIds.has(id)) ownedPokemonIds.delete(id);
-  else ownedPokemonIds.add(id);
+  const previousIds = new Set(ownedSpeciesIds);
+  if (ownedSpeciesIds.has(id)) ownedSpeciesIds.delete(id);
+  else ownedSpeciesIds.add(id);
   updateAccountControls();
-  const snapshot = [...ownedPokemonIds];
+  const snapshot = [...ownedSpeciesIds];
   ownedSaveQueue = ownedSaveQueue.then(async () => {
     try {
       const result = await api("/api/account/owned", {method:"PUT", body:JSON.stringify({pokemon_ids:snapshot})});
-      ownedPokemonIds = new Set((result.pokemon_ids || []).map(Number));
+      ownedSpeciesIds = new Set((result.pokemon_ids || []).map(Number));
       updateAccountControls();
       const unsavedIds = (result.unsaved_ids || []).map(Number);
       const notRemovedIds = (result.not_removed_ids || []).map(Number);
@@ -827,7 +827,7 @@ async function toggleOwnedPokemon(pokemonId) {
         $("accountMessage").textContent = "보유 목록을 저장했습니다.";
       }
     } catch (error) {
-      ownedPokemonIds = previousIds;
+      ownedSpeciesIds = previousIds;
       updateAccountControls();
       $("accountDialog").showModal();
       $("accountMessage").textContent = `보유 목록을 저장하지 못했습니다: ${error.message}`;
@@ -863,7 +863,7 @@ function card(p, options = {}) {
     : "";
   const arceusNormalTypeLabel = options.showArceusNormalTypeForm && Number(p.national_number) === 493 ? "노말타입폼" : "";
   const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
-  const ownedPokemonId = Number(p.go_species_id || p.id);
+  const ownedSpeciesId = Number(p.go_species_id || p.id);
 
   const types = [p.type1,p.type2]
     .filter(Boolean)
@@ -888,7 +888,7 @@ function card(p, options = {}) {
         ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
-      <button class="owned-toggle${ownedPokemonIds.has(ownedPokemonId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${ownedPokemonId}" aria-pressed="${ownedPokemonIds.has(ownedPokemonId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(ownedPokemonId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
+      <button class="owned-toggle${ownedSpeciesIds.has(ownedSpeciesId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${ownedSpeciesId}" aria-pressed="${ownedSpeciesIds.has(ownedSpeciesId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedSpeciesIds.has(ownedSpeciesId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
     </article>
   `;
 }
@@ -2730,7 +2730,7 @@ async function openPokemonDetail(id) {
 // 포켓몬 카드 클릭 및 키보드 실행
 $("grid").addEventListener("click", e => {
   const ownedButton = e.target.closest(".owned-toggle");
-  if (ownedButton) { e.preventDefault(); e.stopPropagation(); void toggleOwnedPokemon(ownedButton.dataset.ownedPokemonId); return; }
+  if (ownedButton) { e.preventDefault(); e.stopPropagation(); void toggleOwnedPokemon(ownedButton.dataset.ownedSpeciesId); return; }
   const cardElement = e.target.closest("[data-pokemon-id]");
   if (!cardElement) return;
 
@@ -2832,7 +2832,7 @@ async function loadPublic() {
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
     const items = (raritySpeciesItems || defaultSpeciesItems || allFormItems).filter(p => {
-      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.go_species_id || p.id))) return false;
+      if ($("ownedFilter").dataset.active === "true" && !ownedSpeciesIds.has(Number(p.go_species_id || p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const hasAssignedFormCategories = formCategories.length > 0;
       // Korean species names such as 메가니움 and 메가자리는 not Mega forms.
