@@ -131,7 +131,7 @@ jobs:
                   raise SystemExit(f"{pokemon_id}/{form} references missing move definitions: {missing_moves}")
 
           # The two published species records must not be confused with internal IDs.
-          published = {int(row["national_number"]): int(row["id"]) for row in pokemon if int(row.get("national_number", 0)) in (888, 889)}
+          published = {int(row["national_number"]): int(row["id"]) for row in pokemon if int(row.get("national_number", 0)) in (888, 889) and int(row.get("is_base_form", 0)) == 1}
           if published != {888: 889, 889: 890}:
               raise SystemExit(f"Unexpected Zacian/Zamazenta identity mapping: {published}")
 
