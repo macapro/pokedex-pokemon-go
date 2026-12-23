@@ -2439,6 +2439,23 @@ async function openPokemonDetail(id) {
   try {
     const data = await getStaticPokemonDetail(id);
     const p = data.pokemon;
+    // Keep Zamazenta Hero's GO move sections visible even if a stale/partial
+    // detail payload omits its learnset rows. This is scoped to National Dex
+    // 889 + internal ID 890; Crowned Shield and Eternatus are not affected.
+    if (Number(p?.id) === 890 && Number(p?.national_number) === 889 && getLegendaryLearnsetForm(p) === "hero") {
+      const heroMoveFallback = [
+        {id:29,name_ko:"메탈클로",name_en:"Metal Claw",move_type:"강철",category:"노말",move_slot:"노말",power:6,energy:5},
+        {id:57,name_ko:"바크아웃",name_en:"Snarl",move_type:"악",category:"노말",move_slot:"노말",power:11,energy:13},
+        {id:20,name_ko:"전광석화",name_en:"Quick Attack",move_type:"노말",category:"노말",move_slot:"노말",power:10,energy:13},
+        {id:67,name_ko:"얼음엄니",name_en:"Ice Fang",move_type:"얼음",category:"노말",move_slot:"노말",power:12,energy:20},
+        {id:133,name_ko:"문포스",name_en:"Moonblast",move_type:"페어리",category:"스페셜",move_slot:"스페셜",power:130,energy:100},
+        {id:122,name_ko:"아이언헤드",name_en:"Iron Head",move_type:"강철",category:"스페셜",move_slot:"스페셜",power:60,energy:-50},
+        {id:195,name_ko:"깨물어부수기",name_en:"Crunch",move_type:"악",category:"스페셜",move_slot:"스페셜",power:65,energy:-33},
+        {id:174,name_ko:"인파이트",name_en:"Close Combat",move_type:"격투",category:"스페셜",move_slot:"스페셜",power:105,energy:-100}
+      ];
+      const moveKeys = new Set((data.go_moves || []).map(move => Number(move.id)));
+      data.go_moves = [...(data.go_moves || []), ...heroMoveFallback.filter(move => !moveKeys.has(move.id))];
+    }
     const adminSession = await api("/api/admin/me").catch(() => ({authenticated:false}));
     const isAdmin = Boolean(adminSession.authenticated);
     const isLoggedInUser = Boolean(currentAccount);
