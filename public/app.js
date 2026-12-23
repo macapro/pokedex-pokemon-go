@@ -2043,7 +2043,10 @@ $("publicMainMoveLearners").addEventListener("click", event => {
 function normalizeLegendaryFormKey(value, nationalNumber) {
   const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
   if (!form || ["기본폼", "기본", "normal", "standard", "hero"].includes(form)) return "hero";
-  if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) return "crowned_sword";
+  if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) {
+    // The GO learnset source labels Zamazenta's Crowned Shield rows as Crowned_sword.
+    return Number(nationalNumber) === 889 ? "crowned_shield" : "crowned_sword";
+  }
   if (["방패왕", "방패왕폼", "왕의방패", "crownedshield", "shield"].includes(form)) return "crowned_shield";
   if (Number(nationalNumber) === 888 && form === "crowned") return "crowned_sword";
   if (Number(nationalNumber) === 889 && form === "crowned") return "crowned_shield";
@@ -2083,7 +2086,11 @@ async function getStaticPokemonDetail(id) {
     getStaticDetailData(),
     getMainMoveSummaries(relatedIds)
   ]);
-  const idSet = new Set(relatedIds);
+  // Learnset rows for Zacian/Zamazenta use National Dex numbers (888/889),
+  // while the published Pokédex uses internal database IDs.
+  const legendaryDexId = [888, 889].includes(Number(pokemon.national_number))
+    ? [Number(pokemon.national_number)] : [];
+  const idSet = new Set([...relatedIds, ...legendaryDexId]);
   const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
   const allSpeciesIds = new Set(speciesForms.map(item => Number(item.id)));
@@ -2355,9 +2362,18 @@ async function openPokemonDetail(id) {
     (data.go_moves || [])
       .filter(m => {
         const value = String(m.move_slot || "").trim();
-        const isPlusMove = goMoveListCategory(m) === "+기술" || value === "+기술";
-        if (slot === "+기술") return isPlusMove;
-        if (isPlusMove) return false;
+        const category = goMoveListCategory(m);
+        const specialCategory = ["거다이맥스기술", "다이맥스기술", "Z기술", "테라스탈 기술"];
+        if (slot === "+기술") return category === "+기술" || value === "+기술";
+        if (category === "+기술") return false;
+
+        // 기술 자체의 유형을 습득 슬롯보다 우선한다.
+        // 과거에 스페셜기술로 저장된 거다이맥스 기술도 올바른 칸에 표시한다.
+        if (specialCategory.includes(category)) return category === goLearnsetSlotCategory(slot);
+        if (specialCategory.includes(goLearnsetSlotCategory(slot))) {
+          return normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
+        }
+
         return GO_CHARGED_SLOTS.has(slot) ? value === slot
           : value === slot || normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
       })
@@ -3241,8 +3257,8 @@ async function loadGoMoves() {
   renderList("노말", "goFastMoveList");
   renderList("스페셜", "goChargedMoveList");
   renderList("+기술", "goPlusMoveList");
-  renderList("거다이기술", "goMaxMoveList");
-  renderList("다이기술", "goDynamaxMoveList");
+  renderList("거다이맥스기술", "goMaxMoveList");
+  renderList("다이맥스기술", "goDynamaxMoveList");
   renderList("Z기술", "goZMoveList");
   renderList("테라스탈 기술", "goTerastalMoveList");
 
