@@ -702,6 +702,7 @@ async function refreshAccount() {
     ownedPokemonIds = new Set();
   }
   updateAccountControls();
+  if (currentAccount && !currentAdmin) void loadIvSpecimens();
   if ($("grid").children.length) loadPublic();
 }
 async function submitAccount(mode) {
@@ -1158,6 +1159,7 @@ let ivPokemonItems = [];
 let ivPhotoReady = false;
 let ivAppraisalIV = null;
 let ivPhotoObjectUrl = "";
+let ivSpecimenPhotoExisting = "";
 
 function renderIvPokemonOptions(query = "") {
   const select = $("ivPokemonSelect");
@@ -1195,7 +1197,7 @@ async function ensureIvPokemonItems() {
 $("openIvCalculator").addEventListener("click", async () => {
   const modal = $("ivCalculatorDialog");
   if (!modal.open) modal.showModal();
-  try { await ensureIvPokemonItems(); }
+  try { await ensureIvPokemonItems(); const selected = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value); await loadIvSpecimenMoves(selected || null); updateIvSpecimenPanel(); await loadIvSpecimens(); }
   catch (error) { $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`; }
 });
 
@@ -1329,6 +1331,7 @@ async function getIvSpecimenPhotoData() {
   });
 }
 function resetIvSpecimenEditor() {
+  ivSpecimenPhotoExisting = "";
   $("ivSpecimenId").value = "";
   $("ivSpecimenNickname").value = "";
   for (const id of ["ivSpecimenCp","ivSpecimenHp","ivSpecimenAttack","ivSpecimenDefense"]) $(id).value = "";
@@ -1383,7 +1386,7 @@ $("ivSpecimenForm").addEventListener("submit", async event => {
       iv_attack: Number(values[0]), iv_defense: Number(values[1]), iv_stamina: Number(values[2]),
       fast_move_id: $("ivSpecimenFastMove").value || null,
       charged_move_id: $("ivSpecimenChargedMove").value || null,
-      photo_data: photoData, observed_at: $("ivSpecimenObservedAt").value || localDateInputValue()
+      photo_data: photoData || ivSpecimenPhotoExisting, observed_at: $("ivSpecimenObservedAt").value || localDateInputValue()
     };
     const editing = Boolean(body.id);
     const saved = await api("/api/account/specimens",{method:editing?"PUT":"POST",body:JSON.stringify(body)});
@@ -1402,6 +1405,10 @@ $("ivSpecimenList").addEventListener("click",async event => {
     const row = rows.find(item => Number(item.id) === Number(edit.dataset.ivSpecimenEdit));
     if (!row) return;
     $("ivSpecimenId").value = row.id;
+    ivSpecimenPhotoExisting = row.photo_data || "";
+    $("ivAttackInput").value = row.iv_attack ?? "";
+    $("ivDefenseInput").value = row.iv_defense ?? "";
+    $("ivStaminaInput").value = row.iv_stamina ?? "";
     $("ivSpecimenNickname").value = row.nickname || "";
     for (const [id,key] of [["ivSpecimenCp","cp"],["ivSpecimenHp","hp"],["ivSpecimenAttack","attack"],["ivSpecimenDefense","defense"],["ivSpecimenObservedAt","observed_at"]]) $(id).value = row[key] ?? "";
     await loadIvSpecimenMoves(ivPokemonItems.find(p=>Number(p.id)===Number(row.pokemon_id)));
