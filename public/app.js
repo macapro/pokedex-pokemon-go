@@ -2043,7 +2043,10 @@ $("publicMainMoveLearners").addEventListener("click", event => {
 function normalizeLegendaryFormKey(value, nationalNumber) {
   const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
   if (!form || ["기본폼", "기본", "normal", "standard", "hero"].includes(form)) return "hero";
-  if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) return "crowned_sword";
+  if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) {
+    // The GO learnset source labels Zamazenta's Crowned Shield rows as Crowned_sword.
+    return Number(nationalNumber) === 889 ? "crowned_shield" : "crowned_sword";
+  }
   if (["방패왕", "방패왕폼", "왕의방패", "crownedshield", "shield"].includes(form)) return "crowned_shield";
   if (Number(nationalNumber) === 888 && form === "crowned") return "crowned_sword";
   if (Number(nationalNumber) === 889 && form === "crowned") return "crowned_shield";
@@ -2083,7 +2086,11 @@ async function getStaticPokemonDetail(id) {
     getStaticDetailData(),
     getMainMoveSummaries(relatedIds)
   ]);
-  const idSet = new Set(relatedIds);
+  // Learnset rows for Zacian/Zamazenta use National Dex numbers (888/889),
+  // while the published Pokédex uses internal database IDs.
+  const legendaryDexId = [888, 889].includes(Number(pokemon.national_number))
+    ? [Number(pokemon.national_number)] : [];
+  const idSet = new Set([...relatedIds, ...legendaryDexId]);
   const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
   const allSpeciesIds = new Set(speciesForms.map(item => Number(item.id)));
