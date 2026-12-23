@@ -2090,7 +2090,10 @@ async function getStaticPokemonDetail(id) {
   // while the published Pokédex uses internal database IDs.
   const legendaryDexId = [888, 889].includes(Number(pokemon.national_number))
     ? [Number(pokemon.national_number)] : [];
-  const idSet = new Set([...relatedIds, ...legendaryDexId]);
+  // Zacian/Zamazenta GO learnsets are keyed by National Dex IDs (888/889).
+  // Their internal Pokédex IDs can collide with another species' National Dex ID,
+  // so do not combine both ID namespaces when selecting learnset rows.
+  const idSet = new Set(legendaryDexId.length ? legendaryDexId : relatedIds);
   const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
   const allSpeciesIds = new Set(speciesForms.map(item => Number(item.id)));
