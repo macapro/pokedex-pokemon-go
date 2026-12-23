@@ -1015,12 +1015,11 @@ function mergeGoData(staticData, databaseData) {
         move_type: "강철", category: "다이맥스기술", power: 250, energy: 0, cooldown_ms: null
       }]
     ),
-    // Zacian/Zamazenta learnsets use National Dex IDs 888/889 in the published snapshot.
-    // The live legacy table reuses those numeric IDs for unrelated internal species,
-    // so never append its colliding rows.
+    // GO learnsets use the published Pokémon's internal IDs.
+    // Remove the old Zacian Hero rows that were mistakenly stored under ID 888.
     pokemon_go_learnsets: mergeDataRows(
-      base.pokemon_go_learnsets,
-      (live.pokemon_go_learnsets || []).filter(row => ![888].includes(Number(row.pokemon_id))),
+      (base.pokemon_go_learnsets || []).filter(row => !(Number(row.pokemon_id) === 888 && row.source === "manual-correction")),
+      (live.pokemon_go_learnsets || []).filter(row => !(Number(row.pokemon_id) === 888 && row.source === "manual-correction")),
       row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.form_name}:${row.move_slot}`
     ).concat(
       (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000001)
