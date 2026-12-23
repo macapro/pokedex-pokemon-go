@@ -2219,6 +2219,22 @@ async function getStaticPokemonDetail(id) {
     const prior = goMoveMap.get(key);
     if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: goMoveListCategory(move) === "+기술" ? "+기술" : learnset.move_slot, is_legacy: learnset.is_legacy});
   }
+  // Explicitly guarantee the published Zamazenta Hero GO move list in the detail view.
+  // Some legacy detail payloads omit/normalize the Hero form label even though the
+  // canonical static learnset is present. Keep this fallback scoped to internal ID
+  // 890 + National Dex 889 + Hero only; Crowned Shield and Eternatus are untouched.
+  if (Number(pokemon.id) === 890 && Number(pokemon.national_number) === 889 && getLegendaryLearnsetForm(pokemon) === "hero") {
+    const heroMoveSlots = [
+      [29, "노말기술"], [57, "노말기술"], [20, "노말기술"], [67, "노말기술"],
+      [133, "스페셜기술"], [122, "스페셜기술"], [195, "스페셜기술"], [174, "스페셜기술"]
+    ];
+    for (const [moveId, moveSlot] of heroMoveSlots) {
+      const move = goMoveById.get(moveId);
+      if (!move) continue;
+      const key = `${move.name_ko || move.name_en}:${moveSlot}`;
+      if (!goMoveMap.has(key)) goMoveMap.set(key, {...move, pokemon_id: 890, form_name: "Hero", move_slot: moveSlot, is_legacy: 0});
+    }
+  }
   const goMoves = [...goMoveMap.values()].sort((a, b) => {
     const aDirect = Number(a.pokemon_id) === Number(pokemon.id) ? 0 : 1;
     const bDirect = Number(b.pokemon_id) === Number(pokemon.id) ? 0 : 1;
