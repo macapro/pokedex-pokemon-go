@@ -1118,7 +1118,7 @@ function renderIvPokemonOptions(query = "") {
     const haystack = [p.korean_name, p.english_name, p.form_name, p.national_number, `No.${p.national_number}`].join(" ").toLocaleLowerCase().normalize("NFKC").replace(/[\s_-]+/g, "");
     return !normalized || haystack.includes(normalized);
   });
-  select.innerHTML = `<option value="">포켓몬 선택 (${filtered.length}마리)</option>${filtered.map(p => `<option value="${esc(p.id)}">No.${String(p.national_number).padStart(4, "0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`).join("")}`;
+  select.innerHTML = `<option value="">포켓몬 선택 (전체 ${ivPokemonItems.length}마리 · 검색결과 ${filtered.length}마리)</option>${filtered.map(p => `<option value="${esc(p.id)}">No.${String(p.national_number).padStart(4, "0")} ${esc(p.korean_name)} · ${esc(p.form_name || "기본폼")}</option>`).join("")}`;
   if (filtered.some(p => String(p.id) === selected)) select.value = selected;
 }
 $("ivPokemonSearch").addEventListener("input", event => renderIvPokemonOptions(event.target.value));
@@ -1128,7 +1128,19 @@ async function ensureIvPokemonItems() {
   select.disabled = true;
   try {
     const items = await getPublishedPokemonIndex();
-    ivPokemonItems = [...items].sort((a, b) => Number(a.national_number) - Number(b.national_number) || String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko"));
+    // 모든 도감 분류의 공개 포켓몬과 폼을 계산기 선택 목록에 합산한다.
+    // 같은 데이터가 정적 목록과 서버 목록에 중복 포함되어도 ID 기준으로 한 번만 표시한다.
+    const unique = new Map();
+    for (const item of items) {
+      if (!item || item.id == null || Number(item.is_published ?? 1) === 0) continue;
+      const id = String(item.id);
+      if (!unique.has(id)) unique.set(id, item);
+    }
+    ivPokemonItems = [...unique.values()].sort((a, b) =>
+      Number(a.national_number) - Number(b.national_number) ||
+      String(a.form_name || "").localeCompare(String(b.form_name || ""), "ko") ||
+      String(a.korean_name || "").localeCompare(String(b.korean_name || ""), "ko")
+    );
     renderIvPokemonOptions($("ivPokemonSearch").value);
   } finally { select.disabled = false; }
 }
