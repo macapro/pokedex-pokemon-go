@@ -2355,9 +2355,18 @@ async function openPokemonDetail(id) {
     (data.go_moves || [])
       .filter(m => {
         const value = String(m.move_slot || "").trim();
-        const isPlusMove = goMoveListCategory(m) === "+기술" || value === "+기술";
-        if (slot === "+기술") return isPlusMove;
-        if (isPlusMove) return false;
+        const category = goMoveListCategory(m);
+        const specialCategory = ["거다이맥스기술", "다이맥스기술", "Z기술", "테라스탈 기술"];
+        if (slot === "+기술") return category === "+기술" || value === "+기술";
+        if (category === "+기술") return false;
+
+        // 기술 자체의 유형을 습득 슬롯보다 우선한다.
+        // 과거에 스페셜기술로 저장된 거다이맥스 기술도 올바른 칸에 표시한다.
+        if (specialCategory.includes(category)) return category === goLearnsetSlotCategory(slot);
+        if (specialCategory.includes(goLearnsetSlotCategory(slot))) {
+          return normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
+        }
+
         return GO_CHARGED_SLOTS.has(slot) ? value === slot
           : value === slot || normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
       })
@@ -3241,8 +3250,8 @@ async function loadGoMoves() {
   renderList("노말", "goFastMoveList");
   renderList("스페셜", "goChargedMoveList");
   renderList("+기술", "goPlusMoveList");
-  renderList("거다이기술", "goMaxMoveList");
-  renderList("다이기술", "goDynamaxMoveList");
+  renderList("거다이맥스기술", "goMaxMoveList");
+  renderList("다이맥스기술", "goDynamaxMoveList");
   renderList("Z기술", "goZMoveList");
   renderList("테라스탈 기술", "goTerastalMoveList");
 
