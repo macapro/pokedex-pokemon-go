@@ -31,13 +31,20 @@ function adminPokemonIdentityKey(item) {
   if (number === 483 && ["어나더", "어나더폼", "altered", "alteredforme"].includes(form)) {
     form = "기본폼"; slug = "dialga";
   }
-  if (number === 493 && ["노말타입", "노말타입폼", "normal", "normaltype"].includes(form)) {
+  if (number === 493 && (["노말타입", "노말타입폼", "normal", "normaltype"].includes(form) ||
+      /(?:^|-)normal(?:-type)?$/.test(String(item.slug || "").toLowerCase()) ||
+      /(?:^|-)normal(?:-type)?$/.test(String(item.english_name || "").toLowerCase()))) {
     form = "기본폼"; slug = "arceus";
   }
   if (number === 888 || number === 889) {
-    if (form.includes("검왕")) form = "검왕";
-    else if (form.includes("방패왕")) form = "방패왕";
-    else if (form.includes("역전의용사") || form === "기본폼") {
+    const sourceForm = [form, String(item.slug || ""), String(item.english_name || ""), String(item.korean_name || "")]
+      .join(" ").normalize("NFKC").toLowerCase().replace(/[\\s_-]+/g, "");
+    if (form.includes("검왕") || /crownedsword|검왕/.test(sourceForm)) {
+      form = "검왕"; slug = "zacian-crowned";
+    } else if (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm)) {
+      form = "방패왕"; slug = "zamazenta-crowned";
+    } else if (form.includes("역전의용사") || form === "기본폼" ||
+      /heroofmanybattles|역전의용사/.test(sourceForm)) {
       form = "기본폼"; slug = number === 888 ? "zacian" : "zamazenta";
     }
   }
