@@ -2162,6 +2162,20 @@ async function loadPublic() {
     if (!publicSnapshotPromise) publicSnapshotPromise = getPublishedPokemonIndex();
     const allItems = await publicSnapshotPromise;
     publicPokemonSnapshot = allItems;
+    // The all-forms view also needs static published forms as a fallback when
+    // the public API snapshot is missing a form that exists in the shipped index.
+    let allFormItems = allItems;
+    if (formCategory === "all") {
+      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-all-forms-static-fallback");
+      const byIdentity = new Map();
+      for (const item of (snapshot.items || [])) {
+        if (Number(item.is_published ?? 1) === 0) continue;
+        byIdentity.set(adminPokemonIdentityKey(item), item);
+      }
+      // Published admin/API data is authoritative for matching form identities.
+      for (const item of allItems) byIdentity.set(adminPokemonIdentityKey(item), item);
+      allFormItems = [...byIdentity.values()];
+    }
     // Use the complete static 1–1025 species list as a baseline. Valid admin
     // base-form records override matching species; missing species are restored.
     let defaultSpeciesItems = null;
@@ -2200,7 +2214,7 @@ async function loadPublic() {
       alola: ["리전폼(알로라)"], galar: ["리전폼(가라르)"],
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
-    const items = (defaultSpeciesItems || allItems).filter(p => {
+    const items = (defaultSpeciesItems || allFormItems).filter(p => {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const hasAssignedFormCategories = formCategories.length > 0;
