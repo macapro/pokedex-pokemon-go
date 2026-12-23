@@ -449,7 +449,8 @@ const FORM_NAMES_KO = {
   "Pirouette": "스텝폼",
   "Confined": "봉인폼",
   "Unbound": "해방폼",
-  "Hero": "영웅폼",
+  "Hero": "역전의 용사",
+  "역전의 용사": "역전의 용사",
   "Crowned_sword": "검왕",
   "검왕": "검왕",
   "Crowned_shield": "방패왕",
@@ -861,7 +862,11 @@ function card(p, options = {}) {
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
   const arceusNormalTypeLabel = options.showArceusNormalTypeForm && Number(p.national_number) === 493 ? "노말타입폼" : "";
+  const legendaryFormLabel = [888, 889].includes(Number(p.national_number))
+    ? (["", "기본폼", "기본"].includes(String(p.form_name || "")) ? "역전의 용사" : formNameKo(p.form_name))
+    : "";
   const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
+  const ownedPokemonId = Number(p.go_species_id || p.id);
 
   const types = [p.type1,p.type2]
     .filter(Boolean)
@@ -884,9 +889,10 @@ function card(p, options = {}) {
         ${esc(displayName)}
         ${zygardeFormLabel ? `<small>${esc(zygardeFormLabel)}</small>` : ""}
         ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
+        ${legendaryFormLabel ? `<small>${esc(legendaryFormLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
-      <button class="owned-toggle${ownedPokemonIds.has(Number(p.id)) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${Number(p.id)}" aria-pressed="${ownedPokemonIds.has(Number(p.id))}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(Number(p.id)) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
+      <button class="owned-toggle${ownedPokemonIds.has(ownedPokemonId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${ownedPokemonId}" aria-pressed="${ownedPokemonIds.has(ownedPokemonId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(ownedPokemonId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
     </article>
   `;
 }
@@ -920,7 +926,7 @@ async function getPublishedPokemonIndex() {
         if (!Array.isArray(data.items)) throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
         let staticItems = [];
         try {
-          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-mega-z-delphox-fix");
+          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
           if (Array.isArray(snapshot.items)) staticItems = snapshot.items;
         } catch { /* The database remains usable when the static mirror is unavailable. */ }
         const items = await mergePendingOfflinePokemon(mergePokemonIndexes(staticItems, data.items));
@@ -930,7 +936,7 @@ async function getPublishedPokemonIndex() {
       .catch(async () => {
         const cached = await offlineGet("publishedPokemonIndex");
         if (Array.isArray(cached)) return cached;
-        const data = await fetchStaticJson("./data/pokemon.json?v=20261220-typed-form-moves-2");
+        const data = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
         if (!Array.isArray(data.items)) throw new Error("저장된 도감 데이터 형식이 올바르지 않습니다.");
         await offlineSet("publishedPokemonIndex", data.items);
         return data.items;
@@ -948,7 +954,7 @@ async function fetchStaticJson(path) {
 }
 async function getAllFormPokemonIndex() {
   const allItems = await getPublishedPokemonIndex();
-  const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-all-forms-static-fallback");
+  const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
   const byIdentity = new Map();
   for (const item of (snapshot.items || [])) {
     if (!item || item.id == null || Number(item.is_published ?? 1) === 0) continue;
@@ -2144,18 +2150,6 @@ function normalizeLegendaryFormKey(value, nationalNumber) {
   if (Number(nationalNumber) === 889 && form === "crowned") return "crowned_shield";
   return form;
 }
-function getLegendaryFormOptions(nationalNumber) {
-  const dex = Number(nationalNumber);
-  if (dex === 888) return [
-    {key:"hero", formName:"역전의 용사", formNameEn:"Hero"},
-    {key:"crowned_sword", formName:"검왕", formNameEn:"Crowned_sword"}
-  ];
-  if (dex === 889) return [
-    {key:"hero", formName:"역전의 용사", formNameEn:"Hero"},
-    {key:"crowned_shield", formName:"방패왕", formNameEn:"Crowned_shield"}
-  ];
-  return [];
-}
 function getLegendaryLearnsetForm(pokemon) {
   const dex = Number(pokemon?.national_number);
   if (![888, 889].includes(dex)) return "";
@@ -2174,31 +2168,23 @@ function learnsetMatchesPokemonForm(pokemon, learnset) {
   const actual = normalizeLegendaryFormKey(rawForm, dex);
   return expected === actual;
 }
-async function getStaticPokemonDetail(id, selectedLegendaryForm = "") {
+async function getStaticPokemonDetail(id) {
   const sourcePokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
   if (!sourcePokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
-  const formOptions = getLegendaryFormOptions(sourcePokemon.national_number);
-  const requestedForm = normalizeLegendaryFormKey(selectedLegendaryForm, sourcePokemon.national_number);
-  const selectedOption = formOptions.find(option => option.key === requestedForm)
-    || formOptions.find(option => option.key === "hero");
-  // These two species currently have one published species record each.
-  // Represent the selectable game forms as a safe, local detail-view variant;
-  // do not fabricate extra public Pokédex identities or mutate the server data.
-  const pokemon = selectedOption ? {
-    ...sourcePokemon,
-    form_name: selectedOption.formName,
-    form_name_en: selectedOption.formNameEn,
-    form_key: selectedOption.key
-  } : sourcePokemon;
+  const pokemon = [888, 889].includes(Number(sourcePokemon.national_number)) && ["", "기본", "기본폼", "normal", "standard"].includes(String(sourcePokemon.form_name || "").toLowerCase())
+    ? {...sourcePokemon, form_name:"역전의 용사", form_name_en:"Hero"}
+    : sourcePokemon;
+  // Crowned forms have independent Pokédex rows but share canonical GO species IDs.
+  const goSpeciesId = Number(pokemon.go_species_id || pokemon.id);
   let latest = null;
   try {
-    latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(id)}`);
+    latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(goSpeciesId)}`);
   } catch { /* use the published static snapshot if the shared store is offline */ }
   const items = await getPublishedPokemonIndex();
   const speciesForms = items.filter(item => Number(item.national_number) === Number(pokemon.national_number));
   const base = speciesForms.find(item => Number(item.is_base_form) === 1) || speciesForms.find(item => item.form_name === "기본폼");
-  const relatedIds = [...new Set([pokemon.id, base?.id].filter(Boolean).map(Number))];
-  const extrasIds = new Set([pokemon.id, base?.id].filter(Boolean).map(Number));
+  const relatedIds = [...new Set([goSpeciesId, base?.go_species_id || base?.id].filter(Boolean).map(Number))];
+  const extrasIds = new Set([goSpeciesId, base?.go_species_id || base?.id].filter(Boolean).map(Number));
   const [{go, extras}, mainMoveSummaries] = await Promise.all([
     getStaticDetailData(),
     getMainMoveSummaries(relatedIds)
@@ -2229,7 +2215,7 @@ async function getStaticPokemonDetail(id, selectedLegendaryForm = "") {
     if (!move) continue;
     const key = `${move.name_ko || move.name_en}:${learnset.move_slot}`;
     const prior = goMoveMap.get(key);
-    if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: goMoveListCategory(move) === "+기술" ? "+기술" : learnset.move_slot, is_legacy: learnset.is_legacy});
+    if (!prior || Number(learnset.pokemon_id) === goSpeciesId) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: goMoveListCategory(move) === "+기술" ? "+기술" : learnset.move_slot, is_legacy: learnset.is_legacy});
   }
   // Explicitly guarantee the published Zamazenta Hero GO move list in the detail view.
   // Some legacy detail payloads omit/normalize the Hero form label even though the
@@ -2248,12 +2234,12 @@ async function getStaticPokemonDetail(id, selectedLegendaryForm = "") {
     }
   }
   const goMoves = [...goMoveMap.values()].sort((a, b) => {
-    const aDirect = Number(a.pokemon_id) === Number(pokemon.id) ? 0 : 1;
-    const bDirect = Number(b.pokemon_id) === Number(pokemon.id) ? 0 : 1;
+    const aDirect = Number(a.pokemon_id) === goSpeciesId ? 0 : 1;
+    const bDirect = Number(b.pokemon_id) === goSpeciesId ? 0 : 1;
     return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
   });
   const goRecommendations = (go.pokemon_go_recommendations || [])
-    .filter(row => Number(row.pokemon_id) === Number(pokemon.id) && row.battle_mode === "raid")
+    .filter(row => Number(row.pokemon_id) === goSpeciesId && row.battle_mode === "raid")
     .map(row => {
       const move = goMoveById.get(Number(row.move_id));
       return move ? {...row, name_ko: move.name_ko, name_en: move.name_en, move_type: move.move_type, category: move.category, power: move.power, energy: move.energy} : null;
@@ -2439,7 +2425,7 @@ function renderDetailGoLevelTable(stats, isAdmin) {
 }
 
 // 포켓몬 상세 정보 불러오기
-async function openPokemonDetail(id, selectedLegendaryForm = "") {
+async function openPokemonDetail(id) {
   const detailDialog = $("pokemonDetailDialog");
   const detailContent = $("detailContent");
 
@@ -2449,19 +2435,8 @@ async function openPokemonDetail(id, selectedLegendaryForm = "") {
   detailContent.innerHTML = `<div class="detail-loading">정보를 불러오는 중입니다...</div>`;
 
   try {
-    const data = await getStaticPokemonDetail(id, selectedLegendaryForm);
+    const data = await getStaticPokemonDetail(id);
     const p = data.pokemon;
-    const legendaryFormOptions = getLegendaryFormOptions(p.national_number);
-    const selectedFormKey = getLegendaryLearnsetForm(p);
-    const selectedFormOption = legendaryFormOptions.find(option => option.key === selectedFormKey);
-    const formSwitcher = legendaryFormOptions.length > 1 ? `
-      <section class="detail-form-switcher" aria-label="폼 선택">
-        <strong>폼 선택</strong>
-        <div class="detail-form-options">
-          ${legendaryFormOptions.map(option => `<button type="button" class="outline detail-form-option" data-legendary-form="${esc(option.key)}" aria-pressed="${option.key === selectedFormKey ? "true" : "false"}" ${option.key === selectedFormKey ? "disabled" : ""}>${esc(option.formName)}</button>`).join("")}
-        </div>
-      </section>
-    ` : "";
     // Keep Zamazenta Hero's GO move sections visible even if a stale/partial
     // detail payload omits its learnset rows. This is scoped to National Dex
     // 889 + internal ID 890; Crowned Shield and Eternatus are not affected.
@@ -2478,7 +2453,10 @@ async function openPokemonDetail(id, selectedLegendaryForm = "") {
        ? { ...(baseStats || {}), ...(directStats || {}), ...Object.fromEntries(statFields.map(field => [field, directStats?.[field] ?? baseStats?.[field] ?? null])) }
        : null;
 
-    $("detailTitle").textContent = selectedFormOption ? `${p.korean_name} · ${selectedFormOption.formName}` : p.korean_name;
+    const detailFormLabel = [888, 889].includes(Number(p.national_number))
+      ? (["", "기본폼", "기본"].includes(String(p.form_name || "")) ? "역전의 용사" : formNameKo(p.form_name))
+      : "";
+    $("detailTitle").textContent = detailFormLabel ? `${p.korean_name} · ${detailFormLabel}` : p.korean_name;
 
     const normalImageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
     const shinyImageUrl = p.home_shiny_image_url || p.shiny_image_url || "";
@@ -2556,7 +2534,6 @@ async function openPokemonDetail(id, selectedLegendaryForm = "") {
   );
 };
     detailContent.innerHTML = `
-      ${formSwitcher}
       <div class="detail-hero">
         ${image}
         <div class="detail-info">
@@ -2650,12 +2627,6 @@ async function openPokemonDetail(id, selectedLegendaryForm = "") {
         )
       )}
     `;
-    detailContent.querySelectorAll("[data-legendary-form]").forEach(button => {
-      button.addEventListener("click", () => {
-        const nextForm = button.dataset.legendaryForm;
-        if (nextForm && nextForm !== selectedFormKey) openPokemonDetail(id, nextForm);
-      });
-    });
     const detailGoAdminButton = $("detailOpenGoAdmin");
     if (detailGoAdminButton) detailGoAdminButton.addEventListener("click", () => {
       $("adminCategoryGo").open = true;
@@ -2803,7 +2774,7 @@ async function loadPublic() {
     // base-form records override matching species; missing species are restored.
     let defaultSpeciesItems = null;
     if (formCategory === "") {
-      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-default-species-1025");
+      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
       const staticBase = (snapshot.items || []).filter(item =>
         Number(item.is_base_form) === 1 &&
         Number(item.national_number) >= 1 &&
@@ -2832,7 +2803,7 @@ async function loadPublic() {
     // not only the API response (which may omit or carry stale rarity labels).
     let raritySpeciesItems = null;
     if (formCategory === "legendary" || formCategory === "mythical") {
-      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-rarity-species-fallback");
+      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
       const staticBase = (snapshot.items || []).filter(item =>
         Number(item.is_base_form) === 1 &&
         Number(item.national_number) >= 1 &&
@@ -2868,7 +2839,7 @@ async function loadPublic() {
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
     const items = (raritySpeciesItems || defaultSpeciesItems || allFormItems).filter(p => {
-      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
+      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(ownedPokemonId)) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const hasAssignedFormCategories = formCategories.length > 0;
       // Korean species names such as 메가니움 and 메가자리는 not Mega forms.
