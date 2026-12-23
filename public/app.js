@@ -862,7 +862,9 @@ function card(p, options = {}) {
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
   const arceusNormalTypeLabel = options.showArceusNormalTypeForm && Number(p.national_number) === 493 ? "노말타입폼" : "";
-  const legendaryFormLabel = [888, 889].includes(Number(p.national_number)) && !["기본폼", "기본"].includes(String(p.form_name || "")) ? formNameKo(p.form_name) : "";
+  const legendaryFormLabel = [888, 889].includes(Number(p.national_number))
+    ? (["", "기본폼", "기본"].includes(String(p.form_name || "")) ? "역전의 용사" : formNameKo(p.form_name))
+    : "";
   const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
   const ownedPokemonId = Number(p.go_species_id || p.id);
 
@@ -2167,8 +2169,11 @@ function learnsetMatchesPokemonForm(pokemon, learnset) {
   return expected === actual;
 }
 async function getStaticPokemonDetail(id) {
-  const pokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
-  if (!pokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
+  const sourcePokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
+  if (!sourcePokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
+  const pokemon = [888, 889].includes(Number(sourcePokemon.national_number)) && ["", "기본", "기본폼", "normal", "standard"].includes(String(sourcePokemon.form_name || "").toLowerCase())
+    ? {...sourcePokemon, form_name:"역전의 용사", form_name_en:"Hero"}
+    : sourcePokemon;
   // Crowned forms have independent Pokédex rows but share canonical GO species IDs.
   const goSpeciesId = Number(pokemon.go_species_id || pokemon.id);
   let latest = null;
@@ -2448,7 +2453,9 @@ async function openPokemonDetail(id) {
        ? { ...(baseStats || {}), ...(directStats || {}), ...Object.fromEntries(statFields.map(field => [field, directStats?.[field] ?? baseStats?.[field] ?? null])) }
        : null;
 
-    const detailFormLabel = [888, 889].includes(Number(p.national_number)) && p.form_name && p.form_name !== "기본폼" ? formNameKo(p.form_name) : "";
+    const detailFormLabel = [888, 889].includes(Number(p.national_number))
+      ? (["", "기본폼", "기본"].includes(String(p.form_name || "")) ? "역전의 용사" : formNameKo(p.form_name))
+      : "";
     $("detailTitle").textContent = detailFormLabel ? `${p.korean_name} · ${detailFormLabel}` : p.korean_name;
 
     const normalImageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
