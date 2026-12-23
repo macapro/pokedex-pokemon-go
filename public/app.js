@@ -3620,13 +3620,9 @@ function loadGoLearnsetFormOptions(selectedForm) {
 
 function loadGoLearnsetMoveOptions() {
   const category = goLearnsetSlotCategory($("goLearnsetSlot").value);
-  const moves = adminGoMoves.filter(move => goMoveListCategory(move) === category);
-  .sort((a, b) =>
-    new Intl.Collator("ko").compare(
-      a.name_ko || "",
-      b.name_ko || ""
-    )
-  );
+  const moves = adminGoMoves
+    .filter(move => goMoveListCategory(move) === category)
+    .sort((a, b) => new Intl.Collator("ko").compare(a.name_ko || "", b.name_ko || ""));
 
   $("goLearnsetMove").innerHTML =
     `<option value="">기술 선택</option>` +
