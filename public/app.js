@@ -28,7 +28,8 @@ function adminPokemonIdentityKey(item) {
       : /z$/.test(koreanName) || /z$/.test(englishName) || /z$/.test(slug) ? "z" : "mega";
     // Keep distinct sub-forms that share the Mega category (for example,
     // Mega Tatsugiri's 젖힌/늘어진/뻗은 forms and Magearna's 500년전 form).
-    const megaFormDetail = ["메가진화", "원시회귀", "mega", "primal"].includes(form) ? "" : form;
+    const megaFormDetail = /^(?:메가진화|원시회귀)(?:[xyz])?$/.test(form) ||
+      ["mega", "primal"].includes(form) ? "" : form;
     return [number, "메가진화", variant, megaFormDetail, normalize(item.gender_form || "")].join(":");
   }
   // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
@@ -43,13 +44,14 @@ function adminPokemonIdentityKey(item) {
   if (number === 888 || number === 889) {
     const sourceForm = [form, String(item.slug || ""), String(item.english_name || ""), String(item.korean_name || "")]
       .join(" ").normalize("NFKC").toLowerCase().replace(/[\\s_-]+/g, "");
-    if (form.includes("검왕") || /crownedsword|검왕/.test(sourceForm)) {
+    if (number === 888 && (form.includes("검왕") || /crownedsword|검왕/.test(sourceForm))) {
       form = "검왕"; slug = "zacian-crowned";
-    } else if (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm)) {
+    } else if (number === 889 && (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm))) {
       form = "방패왕"; slug = "zamazenta-crowned";
     } else if (form.includes("역전의용사") || form === "기본폼" ||
       /hero(?:ofmanybattles)?|역전의용사/.test(sourceForm)) {
-      form = "기본폼"; slug = number === 888 ? "zacian" : "zamazenta";
+      // Hero of Many Battles is the single default GO form for both species.
+      form = "역전의용사"; slug = number === 888 ? "zacian" : "zamazenta";
     }
   }
   return [number, form, slug || "폼미지정", normalize(item.gender_form || "")].join(":");
@@ -2179,7 +2181,22 @@ async function loadPublic() {
       }
       // Published admin/API data is authoritative for matching form identities.
       for (const item of allItems) byIdentity.set(adminPokemonIdentityKey(item), item);
-      allFormItems = [...byIdentity.values()];
+      allFormItems = [...byIdentity.values()].map(item => {
+        const number = Number(item.national_number);
+        const slug = String(item.slug || "").toLowerCase();
+        const english = String(item.english_name || "").toLowerCase();
+        const form = String(item.form_name || "").normalize("NFKC").replace(/[\s_-]+/g, "").toLowerCase();
+        if (number === 493 && (
+          ["기본폼", "노말", "노말폼", "노말타입", "노말타입폼", "normal", "normalform", "normaltype"].includes(form) ||
+          /(?:^|-)normal(?:-type)?$/.test(slug) || /(?:^|-)normal(?:-type)?$/.test(english) ||
+          slug === "arceus"
+        )) return {...item, form_name: "노말타입", slug: "arceus"};
+        if (number === 888 || number === 889) {
+          const identity = adminPokemonIdentityKey(item);
+          if (identity.includes(":역전의용사:")) return {...item, form_name: "역전의 용사", slug: number === 888 ? "zacian" : "zamazenta"};
+        }
+        return item;
+      });
     }
     // Use the complete static 1–1025 species list as a baseline. Valid admin
     // base-form records override matching species; missing species are restored.
