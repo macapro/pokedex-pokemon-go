@@ -3813,9 +3813,21 @@ async function loadGoLearnsets() {
   loadGoLearnsetPokemonOptions();
   loadGoLearnsetMoveOptions();
   const data = await api("/api/admin/go-learnsets");
-
+  // The public Pokédex ships a verified static GO learnset snapshot as a
+  // fallback. Surface missing snapshot rows in the admin list so the operator
+  // can register them into D1 instead of seeing an empty list.
+  const staticDetails = await fetchStaticJson("./data/details-go.json?v=20261223-admin-learnset-fallback");
+  const databaseItems = data.items || [];
+  const databaseKeys = new Set(databaseItems.map(item =>
+    `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
+  ));
+  const fallbackItems = (staticDetails.pokemon_go_learnsets || [])
+    .filter(item => !databaseKeys.has(
+      `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
+    ))
+    .map(item => ({...item, id: -Math.abs(Number(item.id)), _staticFallback: true}));
   const uniqueLearnsets = new Map();
-  for (const item of data.items || []) {
+  for (const item of [...databaseItems, ...fallbackItems]) {
     const key = `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`;
     const existing = uniqueLearnsets.get(key);
     if (!existing || Number(item.is_legacy) > Number(existing.is_legacy)) uniqueLearnsets.set(key, item);
@@ -3883,18 +3895,18 @@ function clearGoLearnsetEdit() {
 $("goLearnsetListPicker").addEventListener("change", () => {
   const item = adminGoLearnsets.find(row => String(row.id) === $("goLearnsetListPicker").value);
   if (!item) { clearGoLearnsetEdit(); return; }
-  $("goLearnsetEditId").value = item.id;
+  $("goLearnsetEditId").value = item._staticFallback ? "" : item.id;
   loadGoLearnsetFormOptions(item.form_name || item.pokemon_form || "기본폼");
   $("goLearnsetPokemon").value = item.pokemon_id;
-  $("goLearnsetPokemon").disabled = true;
+  $("goLearnsetPokemon").disabled = !item._staticFallback;
   $("goLearnsetSlot").value = item.move_slot;
   loadGoLearnsetMoveOptions();
   $("goLearnsetMove").value = item.move_id;
-  $("goLearnsetMove").disabled = true;
+  $("goLearnsetMove").disabled = !item._staticFallback;
   $("goLearnsetLegacy").checked = !!item.is_legacy;
-  $("goLearnsetSave").textContent = "습득 기술 수정";
+  $("goLearnsetSave").textContent = item._staticFallback ? "서버에 습득 기술 등록" : "습득 기술 수정";
   $("goLearnsetCancel").hidden = false;
-  $("goLearnsetDelete").disabled = false;
+  $("goLearnsetDelete").disabled = Boolean(item._staticFallback);
 });
 
 $("goLearnsetCleanup").addEventListener("click", async () => {
