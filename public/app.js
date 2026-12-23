@@ -1430,7 +1430,8 @@ async function loadIvSpecimens() {
     const rows = (data.specimens || []).filter(row => !selected || Number(row.pokemon_id) === Number(selected.id));
     list.innerHTML = rows.length ? rows.map(row => {
       const pokemon = ivPokemonItems.find(item => Number(item.id) === Number(row.pokemon_id));
-      const imageUrl = pokemon ? getIvPokemonImage(pokemon) : "";
+      // 사용자가 저장한 실제 포켓몬 사진을 우선 표시하고, 사진이 없는 기존 기록만 도감 이미지로 대체합니다.
+      const imageUrl = row.photo_data || (pokemon ? getIvPokemonImage(pokemon) : "");
       const displayName = row.nickname || row.korean_name || pokemon?.korean_name || selected?.korean_name || "포켓몬";
       return `
       <article class="iv-summary-card iv-specimen-card">
