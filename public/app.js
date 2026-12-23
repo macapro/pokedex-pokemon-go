@@ -6,7 +6,7 @@ const dialog = $("adminDialog");
 let adminItems = [];
 function adminPokemonIdentityKey(item) {
   const normalize = value => {
-    const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\\s_-]+/g, "");
+    const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\s_-]+/g, "");
     return ["", "normal", "standard", "기본", "기본폼"].includes(text) ? "기본폼" : text;
   };
   let number = Number(item.national_number) || 0;
@@ -43,7 +43,7 @@ function adminPokemonIdentityKey(item) {
   }
   if (number === 888 || number === 889) {
     const sourceForm = [form, String(item.slug || ""), String(item.english_name || ""), String(item.korean_name || "")]
-      .join(" ").normalize("NFKC").toLowerCase().replace(/[\\s_-]+/g, "");
+      .join(" ").normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "");
     if (number === 888 && (form.includes("검왕") || /crownedsword|검왕/.test(sourceForm))) {
       form = "검왕"; slug = "zacian-crowned";
     } else if (number === 889 && (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm))) {
