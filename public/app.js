@@ -755,19 +755,32 @@ async function logoutAccount() {
 }
 $("accountLogout").addEventListener("click", logoutAccount);
 $("accountNavLogout").addEventListener("click", logoutAccount);
-$("accountDelete").addEventListener("click", async () => {
-  if (!window.confirm("계정과 보유 포켓몬 목록을 영구 삭제할까요? 삭제 후 복구할 수 없습니다.")) return;
-  const password = window.prompt("계정 비밀번호를 입력해 본인임을 확인해 주세요.");
-  if (password === null) return;
+$("accountDelete").addEventListener("click", () => {
+  $("accountDeleteForm").reset();
+  $("accountDeleteMessage").textContent = "";
+  $("accountDeleteDialog").showModal();
+});
+$("accountDeleteClose").addEventListener("click", () => $("accountDeleteDialog").close());
+$("accountDeleteCancel").addEventListener("click", () => $("accountDeleteDialog").close());
+$("accountDeleteForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!$("accountDeleteForm").reportValidity()) return;
+  $("accountDeleteSubmit").disabled = true;
+  $("accountDeleteMessage").textContent = "계정을 삭제하고 있습니다…";
   try {
-    await api("/api/account/delete", {method:"POST", body:JSON.stringify({password})});
+    await api("/api/account/delete", {method:"POST", body:JSON.stringify({password:$("accountDeletePassword").value})});
     currentAccount = null;
     ownedPokemonIds = new Set();
     $("accountPassword").value = "";
-    $("accountMessage").textContent = "계정과 보유 목록을 삭제했습니다.";
+    $("accountDeleteDialog").close();
+    $("accountDialog").close();
     updateAccountControls();
     loadPublic();
-  } catch (error) { $("accountMessage").textContent = error.message; }
+  } catch (error) {
+    $("accountDeleteMessage").textContent = error.message;
+  } finally {
+    $("accountDeleteSubmit").disabled = false;
+  }
 });
 async function toggleOwnedPokemon(pokemonId) {
   if (!currentAccount) {
