@@ -2157,11 +2157,16 @@ async function getStaticPokemonDetail(id) {
     for (const field of ["attack", "defense", "stamina", "max_cp", "max_hp", "buddy_distance"]) combined[field] = row[field] ?? prior[field] ?? null;
     statsByPokemon.set(Number(row.pokemon_id), combined);
   }
-  const latestMoves = (latest.go_moves || []).filter(move => {
-    if (!/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move.name_ko || move.name_en || ""))) return true;
-    const matchesForm = Number(move.pokemon_id) === Number(pokemon.id) || String(move.form_name || "") === String(pokemon.form_name || "") || (move.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
-    return matchesForm && String(move.move_type || "") === String(pokemon.type1 || "");
-  });
+  // The live detail API can return learnset rows from a different form/species
+  // when its legacy IDs overlap. For Zacian/Zamazenta, keep the verified,
+  // form-filtered static GO learnset as the sole source of displayed moves.
+  const latestMoves = [888,  889].includes(Number(pokemon.national_number))
+    ? []
+    : (latest.go_moves || []).filter(move => {
+        if (!/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(move.name_ko || move.name_en || ""))) return true;
+        const matchesForm = Number(move.pokemon_id) === Number(pokemon.id) || String(move.form_name || "") === String(pokemon.form_name || "") || (move.form_name === "노말타입" && pokemon.form_name === "기본폼" && pokemon.type1 === "노말");
+        return matchesForm && String(move.move_type || "") === String(pokemon.type1 || "");
+      });
   return {
     ...snapshot,
     ...latest,
