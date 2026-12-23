@@ -1412,6 +1412,10 @@ async function getIvSpecimenPhotoData() {
 function resetIvSpecimenEditor() {
   ivSpecimenPhotoExisting = "";
   $("ivSpecimenId").value = "";
+  $("ivPhotoInput").value = "";
+  $("ivPhotoPreview").hidden = true;
+  $("ivPhotoPreview").removeAttribute("src");
+  $("ivPhotoStatus").textContent = "";
   $("ivSpecimenNickname").value = "";
   for (const id of ["ivSpecimenCp","ivSpecimenHp"]) $(id).value = "";
   $("ivSpecimenObservedAt").value = localDateInputValue();
@@ -1429,7 +1433,7 @@ function renderIvSpecimenCards(rows, showActions = false) {
       <article class="iv-summary-card iv-specimen-card">
         ${imageUrl ? `<img class="iv-specimen-artwork" src="${esc(imageUrl)}" alt="${esc(displayName)}" loading="lazy" onerror="this.hidden=true">` : ""}
         <div class="iv-specimen-card-content">
-          <div class="iv-summary-heading"><strong>${esc(displayName)} · ${esc(row.form_name || pokemon?.form_name || "기본폼")}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
+          <div class="iv-summary-heading"><strong>${esc(displayName)}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
           <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 IV ${row.iv_attack ?? "—"}/15 · 방어 IV ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
           <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")}</p>
           ${showActions ? `<div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>` : ""}
@@ -1519,6 +1523,18 @@ async function handleIvSpecimenActions(event) {
     await loadIvSpecimenMoves(pokemon);
     $("ivSpecimenId").value = row.id;
     ivSpecimenPhotoExisting = row.photo_data || "";
+    // The file input cannot be prefilled by the browser; show the saved private image as its preview.
+    $("ivPhotoInput").value = "";
+    if (ivPhotoObjectUrl) { URL.revokeObjectURL(ivPhotoObjectUrl); ivPhotoObjectUrl = ""; }
+    if (ivSpecimenPhotoExisting) {
+      $("ivPhotoPreview").src = ivSpecimenPhotoExisting;
+      $("ivPhotoPreview").hidden = false;
+      $("ivPhotoStatus").textContent = "기존에 저장된 사진입니다. 새 사진을 선택하지 않으면 이 사진이 유지됩니다.";
+    } else {
+      $("ivPhotoPreview").removeAttribute("src");
+      $("ivPhotoPreview").hidden = true;
+      $("ivPhotoStatus").textContent = "저장된 사진이 없습니다. 사진을 첨부하면 기록에 저장됩니다.";
+    }
     $("ivAttackInput").value = row.iv_attack ?? "";
     $("ivDefenseInput").value = row.iv_defense ?? "";
     $("ivStaminaInput").value = row.iv_stamina ?? "";
