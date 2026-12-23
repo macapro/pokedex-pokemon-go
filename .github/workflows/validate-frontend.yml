@@ -167,7 +167,7 @@ jobs:
               "async function getStaticPokemonDetail(id)",
               "const goSpeciesId = Number(pokemon.go_species_id || pokemon.id)",
               "Number(row.pokemon_id) === goSpeciesId && row.battle_mode === \"raid\"",
-              "legendaryFormLabel",
+              '$("detailTitle").textContent = pokemonDisplayName(p);',
           ]:
               if fragment not in app:
                   raise SystemExit(f"Missing independent form detail logic: {fragment}")
