@@ -1081,7 +1081,7 @@ async function getStaticDetailData() {
       }
     };
     detailDataPromise = Promise.all([
-      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261223-zamazenta-shield-go-learnset", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
+      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261223-zamazenta-hero-detail-fix", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
       load("extrasData", "/api/public/extras?v=1", "./data/details-extras.json?v=20261217-admin-detail", {pokemon_forms: [], pokemon_costumes: [], pokemon_transformations: [], pokemon_descriptions: []}, mergeExtrasData)
     ]).then(async ([go, extras]) => {
       const localStats = (await offlineGet("goStatsOverrides")) || [];
@@ -2269,6 +2269,9 @@ async function getStaticPokemonDetail(id) {
     ...latest,
     go_stats: [...statsByPokemon.values()],
     go_moves: merge("go_moves", row => `${row.name_ko || row.name_en}:${row.move_slot}`, latestMoves),
+    // Keep the selected published Hero/Crowned identity for Zacian and Zamazenta.
+    // The live detail payload may normalize the shared species row to another form.
+    pokemon: [888, 889].includes(Number(snapshot.pokemon?.national_number)) ? snapshot.pokemon : latest.pokemon,
     go_recommendations: merge("go_recommendations", row => `${row.id ?? row.move_id}:${row.battle_mode || "raid"}`),
     main_moves: merge("main_moves", row => `${String(row.name_ko || row.name_en).toLocaleLowerCase()}:${row.generation || 0}`),
     forms: merge("forms", row => String(row.id ?? `${row.pokemon_id}:${row.form_name}`)),
