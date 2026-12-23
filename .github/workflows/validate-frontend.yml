@@ -144,23 +144,6 @@ jobs:
           if missing:
               raise SystemExit("Missing legendary form/detail logic: " + "; ".join(missing))
 
-          # Each species must expose only its two official battle forms in the detail selector.
-          required_selector_logic = [
-              'function getLegendaryFormOptions(nationalNumber)',
-              '{key:"hero", formName:"역전의 용사", formNameEn:"Hero"}',
-              '{key:"crowned_sword", formName:"검왕", formNameEn:"Crowned_sword"}',
-              '{key:"crowned_shield", formName:"방패왕", formNameEn:"Crowned_shield"}',
-              'async function getStaticPokemonDetail(id, selectedLegendaryForm = "")',
-              'const requestedForm = normalizeLegendaryFormKey(selectedLegendaryForm, sourcePokemon.national_number)',
-              'async function openPokemonDetail(id, selectedLegendaryForm = "")',
-              'data-legendary-form=',
-              'if (!detailDialog.open) detailDialog.showModal();',
-              'if (!form || ["기본폼", "기본", "역전의용사", "normal", "standard", "hero"].includes(form)) return "hero";',
-          ]
-          missing = [fragment for fragment in required_selector_logic if fragment not in app]
-          if missing:
-              raise SystemExit("Missing Zacian/Zamazenta detail form selector logic: " + "; ".join(missing))
-
           # Crowned forms are independent Pokédex entries, not a detail-screen selector.
           dex_rows = json.loads(Path("public/data/pokemon.json").read_text(encoding="utf-8"))["items"]
           expected_forms = {
