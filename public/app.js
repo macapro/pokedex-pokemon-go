@@ -1219,19 +1219,96 @@ async function getIvPokemonGoStats(pokemon) {
     || null;
 }
 let ivResultRequestId = 0;
+function findIvCandidates(stats, cp, hp, level = "") {
+  const targetCp = Number(cp), targetHp = Number(hp);
+  const targetLevel = level === "" ? null : Number(level);
+  if (!Number.isInteger(targetCp) || targetCp < 10 || !Number.isInteger(targetHp) || targetHp < 10 ||
+      (targetLevel !== null && (!Number.isFinite(targetLevel) || targetLevel < 1 || targetLevel > 51 || Math.round(targetLevel * 2) !== targetLevel * 2))) return [];
+  const levels = targetLevel === null
+    ? Array.from({length: 101}, (_, index) => 1 + index * 0.5)
+    : [targetLevel];
+  const matches = [];
+  for (let attack = 0; attack <= 15; attack++) {
+    for (let defense = 0; defense <= 15; defense++) {
+      for (let stamina = 0; stamina <= 15; stamina++) {
+        const matchingLevels = levels.filter(candidateLevel => {
+          const predicted = goCpAtLevel(stats, candidateLevel, attack, defense, stamina);
+          return predicted && predicted.cp === targetCp && predicted.hp === targetHp;
+        });
+        if (matchingLevels.length) {
+          matches.push({attack, defense, stamina, total: attack + defense + stamina, levels: matchingLevels});
+        }
+      }
+    }
+  }
+  return matches.sort((a,b) => b.total-a.total || b.attack-a.attack || b.defense-a.defense || b.stamina-a.stamina);
+}
 async function showIvIvResult() {
   const requestId = ++ivResultRequestId;
+  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+  const cpInput = $("ivCurrentCpInput").value.trim();
+  const hpInput = $("ivCurrentHpInput").value.trim();
+  const levelInput = $("ivCurrentLevelInput").value.trim();
+  const hasCurrentStats = [cpInput, hpInput].some(value => value !== "");
+  if (hasCurrentStats) {
+    if (!pokemon) {
+      $("ivCalculatorResults").innerHTML = '<p class="empty">현재 CP·HP로 역산하려면 포켓몬을 먼저 선택해 주세요.</p>';
+      return;
+    }
+    if ([cpInput, hpInput].some(value => value === "")) {
+      $("ivCalculatorResults").innerHTML = '<p class="empty">현재 CP와 현재 HP를 입력해 주세요.</p>';
+      return;
+    }
+    const result = $("ivCalculatorResults");
+    result.innerHTML = '<p class="empty">현재 CP·HP와 일치하는 IV 조합을 계산하고 있습니다…</p>';
+    try {
+      const stats = await getIvPokemonGoStats(pokemon);
+      if (requestId !== ivResultRequestId) return;
+      if (!stats || ![stats.attack, stats.defense, stats.stamina].every(value => value != null && Number.isFinite(Number(value)))) {
+        result.innerHTML = '<p class="empty">이 포켓몬의 Pokémon GO 기본 능력치가 없어 역산할 수 없습니다.</p>';
+        return;
+      }
+      const matches = findIvCandidates(stats, cpInput, hpInput, levelInput);
+      if (!Number.isInteger(Number(cpInput)) || Number(cpInput) < 10 ||
+          !Number.isInteger(Number(hpInput)) || Number(hpInput) < 10 ||
+          (levelInput !== "" && (!Number.isFinite(Number(levelInput)) || Number(levelInput) < 1 || Number(levelInput) > 51 || Math.round(Number(levelInput) * 2) !== Number(levelInput) * 2))) {
+        result.innerHTML = '<p class="empty">CP·HP는 10 이상의 정수, 레벨을 입력한다면 1~51 사이 0.5 단위로 입력해 주세요.</p>';
+        return;
+      }
+      if (!matches.length) {
+        result.innerHTML = '<p class="empty">입력한 CP·HP·레벨과 정확히 일치하는 IV 조합이 없습니다. 포켓몬 폼과 레벨, 입력값을 확인해 주세요.</p>';
+        return;
+      }
+      result.innerHTML = `
+        <section class="iv-summary-card">
+          <div class="iv-summary-heading"><strong>${esc(pokemon.korean_name)} · IV 역산 결과</strong><span>${matches.length}개 후보</span></div>
+          <p class="iv-rating">현재 CP ${Number(cpInput)} · 현재 HP ${Number(hpInput)}${levelInput === "" ? " · 레벨 자동 탐색" : " · 레벨 " + formatGoLevel(Number(levelInput))}</p>
+          <p class="muted">입력한 CP·HP와 일치하는 IV 조합입니다. 레벨을 비워 두면 1~51레벨을 0.5 단위로 자동 탐색합니다.</p>
+          <div class="iv-candidate-list">${matches.map((item,index) => {
+            const percent = Math.floor(item.total / 45 * 100);
+            return `<button type="button" class="iv-candidate-button" data-iv-candidate="${item.attack},${item.defense},${item.stamina}">
+              <span><strong>${item.attack}/${item.defense}/${item.stamina}</strong><small>총 ${item.total}/45 · ${percent}% · 레벨 ${item.levels.map(formatGoLevel).join(", ")}</small></span>
+              <span>${item.total === 45 ? "별 3개 · 완벽" : item.total >= 37 ? "별 3개" : item.total >= 30 ? "별 2개" : item.total >= 23 ? "별 1개" : "별 0개"}</span>
+            </button>`;
+          }).join("")}</div>
+        </section>`;
+      return;
+    } catch (error) {
+      if (requestId !== ivResultRequestId) return;
+      $("ivCalculatorResults").innerHTML = `<p class="empty">IV 역산 중 오류: ${esc(error.message)}</p>`;
+      return;
+    }
+  }
   const rawValues = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
   const values = rawValues.map(Number);
   if (rawValues.some(value => value === "") || !values.every(value => Number.isInteger(value) && value >= 0 && value <= 15)) {
-    $("ivCalculatorResults").innerHTML = '<p class="empty">평가 사진을 첨부하거나 공격·방어·HP IV를 각각 0~15로 입력해 주세요.</p>';
+    $("ivCalculatorResults").innerHTML = '<p class="empty">현재 CP·HP를 입력해 역산하거나, 평가 사진을 첨부하거나 공격·방어·HP IV를 각각 0~15로 입력해 주세요.</p>';
     return;
   }
   const [attack, defense, stamina] = values;
   const total = attack + defense + stamina;
   const percent = Math.floor(total / 45 * 100);
   const stars = total === 45 ? "별 3개 · 완벽한 개체" : total >= 37 ? "별 3개" : total >= 30 ? "별 2개" : total >= 23 ? "별 1개" : "별 0개";
-  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
   if (pokemon) { void loadIvSpecimenMoves(pokemon); void loadIvSpecimens(); }
   const result = $("ivCalculatorResults");
   result.innerHTML = `
@@ -1353,7 +1430,8 @@ async function loadIvSpecimens() {
     const rows = (data.specimens || []).filter(row => !selected || Number(row.pokemon_id) === Number(selected.id));
     list.innerHTML = rows.length ? rows.map(row => {
       const pokemon = ivPokemonItems.find(item => Number(item.id) === Number(row.pokemon_id));
-      const imageUrl = pokemon ? getIvPokemonImage(pokemon) : "";
+      // 사용자가 저장한 실제 포켓몬 사진을 우선 표시하고, 사진이 없는 기존 기록만 도감 이미지로 대체합니다.
+      const imageUrl = row.photo_data || (pokemon ? getIvPokemonImage(pokemon) : "");
       const displayName = row.nickname || row.korean_name || pokemon?.korean_name || selected?.korean_name || "포켓몬";
       return `
       <article class="iv-summary-card iv-specimen-card">
@@ -1438,6 +1516,15 @@ function findIvMatches() {
   if (ivAppraisalIV) applyIvAppraisalInputs();
   showIvIvResult();
 }
+$("ivCalculatorResults").addEventListener("click", event => {
+  const button = event.target.closest("[data-iv-candidate]");
+  if (!button) return;
+  const values = button.dataset.ivCandidate.split(",");
+  if (values.length !== 3) return;
+  ["ivAttackInput","ivDefenseInput","ivStaminaInput"].forEach((id,index) => { $(id).value = values[index]; });
+  ["ivCurrentCpInput","ivCurrentHpInput","ivCurrentLevelInput"].forEach(id => { $(id).value = ""; });
+  showIvIvResult();
+});
 $("ivCalculatorForm").addEventListener("submit", event => {
   event.preventDefault();
   showIvIvResult();

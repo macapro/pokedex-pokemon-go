@@ -107,6 +107,13 @@
         <label>방어 IV<input id="ivDefenseInput" type="number" min="0" max="15" placeholder="0~15" inputmode="numeric"></label>
         <label>HP IV<input id="ivStaminaInput" type="number" min="0" max="15" placeholder="0~15" inputmode="numeric"></label>
       </div>
+      <div class="iv-section-title iv-wide">현재 CP · HP로 IV 역산 (레벨 선택 입력)</div>
+      <div class="iv-entry-grid iv-wide">
+        <label>현재 CP<input id="ivCurrentCpInput" type="number" min="10" max="10000" placeholder="현재 CP"></label>
+        <label>현재 HP<input id="ivCurrentHpInput" type="number" min="10" max="10000" placeholder="현재 HP"></label>
+        <label>포켓몬 레벨 (선택)<input id="ivCurrentLevelInput" type="number" min="1" max="51" step="0.5" placeholder="비워 두면 자동 탐색"></label>
+      </div>
+      <p class="muted iv-wide">현재 CP와 HP만 입력해도 역산됩니다. 레벨을 입력하면 해당 레벨로 한정하고, 비워 두면 1~51레벨을 자동 탐색합니다.</p>
       <button class="primary iv-wide" type="submit">개체값 계산</button>
     </form>
     <div id="ivCalculatorResults" class="iv-calculator-results" aria-live="polite"><p class="empty">사진을 첨부하거나 IV를 직접 입력해 주세요.</p></div>
