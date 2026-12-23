@@ -2856,10 +2856,15 @@ async function loadPublic() {
       const inferredFormText = [p.form_name, p.english_name, p.slug].filter(Boolean).join(" ");
       const hasInferredCategory = pattern => !hasAssignedFormCategories && pattern.test(inferredFormText);
       const normalizedFormName = normalizeSearch(p.form_name || "");
-      const isTypeForm = [493, 773].includes(Number(p.national_number)) &&
-        (formCategories.includes("type_forms") || hasInferredCategory(/(?:타입|type)(?:폼|form)?$/iu) ||
-          (!hasAssignedFormCategories && Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말") ||
-          (!hasAssignedFormCategories && Number(p.national_number) === 773 && Number(p.is_base_form) === 1));
+      // Arceus and Silvally each have 18 type forms. Their source rows may
+      // carry the generic "other_forms" category, so recognize them by species
+      // and type-form label regardless of that preassigned category.
+      const isArceusOrSilvally = [493, 773].includes(Number(p.national_number));
+      const isTypeNamedForm = /(?:타입|type)(?:폼|form)?$/iu.test(String(p.form_name || ""));
+      const isArceusNormalBase = Number(p.national_number) === 493 &&
+        Number(p.is_base_form) === 1 && String(p.type1 || "") === "노말";
+      const isTypeForm = isArceusOrSilvally &&
+        (formCategories.includes("type_forms") || isTypeNamedForm || isArceusNormalBase);
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 관리자 폼 분류가 지정되어 있으면 해당 분류를 이름 추정보다 우선한다.
@@ -3747,7 +3752,9 @@ function learnsetFormCategoryLabel(pokemon) {
   const translatedFormName = learnsetFormLabel(formName);
   const koreanName = String(pokemon?.korean_name || "");
   const englishName = String(pokemon?.english_name || "");
-  if ([493, 773].includes(Number(pokemon?.national_number)) && /타입$/u.test(formName) && !categories.includes("other_forms")) return "타입별 폼";
+  if ([493, 773].includes(Number(pokemon?.national_number)) &&
+      (/(?:타입|type)(?:폼|form)?$/iu.test(formName) ||
+       (Number(pokemon?.national_number) === 493 && Number(pokemon?.is_base_form) === 1 && String(pokemon?.type1 || "") === "노말"))) return "타입별 폼";
   if (Number(pokemon?.national_number) === 718 && formName && formName !== "기본폼" && !/mega|메가진화/i.test(formName)) return formName;
   if (/primal|원시회귀/i.test(formName) || /^원시\s*/u.test(koreanName) || /^primal\b/i.test(englishName)) return "원시회귀";
   if (formName.startsWith("메가진화") || translatedFormName === "메가진화" || categories.includes("mega") || /^메가\s*/u.test(koreanName) || /^mega\b/i.test(englishName)) return "메가진화";
