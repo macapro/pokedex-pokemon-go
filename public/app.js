@@ -1015,26 +1015,25 @@ function mergeGoData(staticData, databaseData) {
         move_type: "강철", category: "다이맥스기술", power: 250, energy: 0, cooldown_ms: null
       }]
     ),
-    // Zacian/Zamazenta learnsets use National Dex IDs 888/889 in the published snapshot.
-    // The live legacy table reuses those numeric IDs for unrelated internal species,
-    // so never append its colliding rows.
+    // GO learnsets use the published Pokémon's internal IDs.
+    // Remove the old Zacian Hero rows that were mistakenly stored under ID 888.
     pokemon_go_learnsets: mergeDataRows(
-      base.pokemon_go_learnsets,
-      (live.pokemon_go_learnsets || []).filter(row => ![888, 889].includes(Number(row.pokemon_id))),
+      (base.pokemon_go_learnsets || []).filter(row => !(Number(row.pokemon_id) === 888 && row.source === "manual-correction")),
+      (live.pokemon_go_learnsets || []).filter(row => !(Number(row.pokemon_id) === 888 && row.source === "manual-correction")),
       row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.form_name}:${row.move_slot}`
     ).concat(
-      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000001)
+      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000001)
         ? []
-        : [{ id: 9000001, pokemon_id: 889, move_id: 9000001, form_name: "Crowned_sword", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }],
-      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000002)
+        : [{ id: 9000001, pokemon_id: 890, move_id: 9000001, form_name: "Crowned_shield", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }],
+      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000002)
         ? []
-        : [{ id: 9000002, pokemon_id: 889, move_id: 9000002, form_name: "Crowned_sword", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }],
-      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 888 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000003)
+        : [{ id: 9000002, pokemon_id: 890, move_id: 9000002, form_name: "Crowned_shield", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }],
+      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000003)
         ? []
-        : [{ id: 9000003, pokemon_id: 888, move_id: 9000003, form_name: "Crowned_sword", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }],
-      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 888 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000004)
+        : [{ id: 9000003, pokemon_id: 889, move_id: 9000003, form_name: "Crowned_sword", move_slot: "스페셜기술", is_legacy: 0, source: "Manual" }],
+      (base.pokemon_go_learnsets || []).some(row => Number(row.pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000004)
         ? []
-        : [{ id: 9000004, pokemon_id: 888, move_id: 9000004, form_name: "Crowned_sword", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }]
+        : [{ id: 9000004, pokemon_id: 889, move_id: 9000004, form_name: "Crowned_sword", move_slot: "다이맥스기술", is_legacy: 0, source: "Manual" }]
     ),
     pokemon_go_recommendations: mergeDataRows(base.pokemon_go_recommendations, live.pokemon_go_recommendations, row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.battle_mode}`)
   };
@@ -2132,15 +2131,10 @@ async function getStaticPokemonDetail(id) {
     getStaticDetailData(),
     getMainMoveSummaries(relatedIds)
   ]);
-  // Learnset rows for Zacian/Zamazenta use National Dex numbers (888/889),
-  // while the published Pokédex uses internal database IDs.
-  const legendaryDexId = [888, 889].includes(Number(pokemon.national_number))
-    ? [Number(pokemon.national_number)] : [];
-  // Zacian/Zamazenta GO learnsets are keyed by National Dex IDs (888/889).
-  // Their internal Pokédex IDs can collide with another species' National Dex ID,
-  // so do not combine both ID namespaces when selecting learnset rows.
-  const idSet = new Set(legendaryDexId.length ? legendaryDexId : relatedIds);
-  const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
+  // GO learnsets use internal Pokémon IDs, not National Dex numbers.
+  // Zacian and Zamazenta are internal IDs 889 and 890 respectively.
+  const idSet = new Set(relatedIds);
+    const goMoveById = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const findRelated = table => (table || []).filter(row => extrasIds.has(Number(row.pokemon_id)));
   const allSpeciesIds = new Set(speciesForms.map(item => Number(item.id)));
   const multiAttackRows = (go.pokemon_go_learnsets || []).filter(row => {
