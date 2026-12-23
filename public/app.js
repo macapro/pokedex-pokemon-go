@@ -2321,12 +2321,39 @@ async function loadPublic() {
     const uniqueItems = [];
     const visibleKeys = new Set();
     for (const item of items) {
-      const key = formCategory === ""
-        ? `species:${Number(item.national_number) || adminPokemonIdentityKey(item)}`
+      const number = Number(item.national_number);
+      const formText = [item.form_name, item.english_name, item.slug, item.korean_name]
+        .map(value => String(value || "").toLocaleLowerCase().normalize("NFKC"))
+        .join(" ");
+      let key = formCategory === ""
+        ? `species:${number || adminPokemonIdentityKey(item)}`
         : adminPokemonIdentityKey(item);
+
+      // 기타폼에서는 아르세우스 노말 별칭만 하나로 합칩니다.
+      // 불꽃/물 등 다른 타입폼은 각각 별도 항목으로 유지합니다.
+      if (formCategory === "other_forms" && number === 493 &&
+          (/(^|[^a-z])arceus([^a-z]|$)/i.test(String(item.slug || item.english_name || "")) &&
+           !/(fire|water|electric|grass|ice|fighting|poison|ground|flying|psychic|bug|rock|ghost|dragon|dark|steel|fairy)/i.test(formText) ||
+           ["기본폼", "노말타입", "노말타입폼", "노말", "노말폼"].includes(String(item.form_name || "")))) {
+        key = "other:493:normal";
+      }
+
+      // 자시안/자마젠타의 기본폼과 역전의 용사는 같은 GO 폼입니다.
+      // 왕관폼은 별도 폼으로 남깁니다.
+      if (formCategory === "other_forms" && [888, 889].includes(number) &&
+          !/(crowned|왕관|검왕|방패왕)/i.test(formText)) {
+        key = `other:${number}:hero`;
+      }
+
       if (visibleKeys.has(key)) continue;
       visibleKeys.add(key);
-      uniqueItems.push(item);
+      if (formCategory === "other_forms" && number === 493 && key === "other:493:normal") {
+        uniqueItems.push({...item, form_name: "노말타입"});
+      } else if (formCategory === "other_forms" && [888, 889].includes(number) && key === `other:${number}:hero`) {
+        uniqueItems.push({...item, form_name: "역전의 용사"});
+      } else {
+        uniqueItems.push(item);
+      }
     }
     $("count").textContent = `${uniqueItems.length}개 항목 · 저장 데이터${$("ownedFilter").dataset.active === "true" ? " · 내 보유 포켓몬" : ""}`;
     const emptyMessage = formCategory === "costume"
