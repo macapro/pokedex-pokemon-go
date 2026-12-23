@@ -9,16 +9,22 @@ function adminPokemonIdentityKey(item) {
     const text = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/[\\s_-]+/g, "");
     return ["", "normal", "standard", "기본", "기본폼"].includes(text) ? "기본폼" : text;
   };
-  const number = Number(item.national_number) || 0;
+  let number = Number(item.national_number) || 0;
   let form = normalize(item.form_name || "기본폼");
-  let slug = normalize(item.slug || "");
-  const name = normalize(item.korean_name || item.english_name || "");
-  // Mega records share a single form label in the source data. Use only a real X/Y
-  // variant suffix to distinguish those variants, not arbitrary slug spelling.
-  if (form.includes("메가진화") || slug.startsWith("mega") || slug.includes("mega")) {
-    const variant = /(?:x|엑스)$/.test(name) || /(?:mega)?(?:charizard|raichu|mewtwo)x$/.test(slug) ? "x"
-      : /(?:y|와이)$/.test(name) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y"
-      : /z$/.test(name) || /z$/.test(slug) ? "z" : "mega";
+  const slug = normalize(item.slug || "");
+  const koreanName = normalize(item.korean_name || "");
+  const englishName = normalize(item.english_name || "");
+  const name = koreanName || englishName;
+  // Mega Delphox was incorrectly stored under Fennekin's number (653).
+  // Normalize the identity so stale D1 and corrected static rows cannot appear twice.
+  if (number === 653 && (koreanName.includes("메가마폭시") || englishName.includes("megadelphox") || slug.includes("megadelphox"))) number = 655;
+  const isMega = form.includes("메가진화") || form.includes("원시회귀") ||
+    /mega|primal/i.test(String(item.english_name || "") + " " + String(item.slug || "")) ||
+    String(item.korean_name || "").includes("메가");
+  if (isMega) {
+    const variant = /(?:x|엑스)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)x$/.test(slug) ? "x"
+      : /(?:y|와이)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y"
+      : /z$/.test(koreanName) || /z$/.test(englishName) || /z$/.test(slug) ? "z" : "mega";
     return [number, "메가진화", variant, normalize(item.gender_form || "")].join(":");
   }
   // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
@@ -2167,9 +2173,12 @@ async function loadPublic() {
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
-      const specialMegaOrGmax = /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(String(p.form_name || "")) || formCategories.some(category => ["mega", "gigantamax"].includes(category));
-      // "모든 폼 보기" must include Mega, Mega Z and Gigantamax entries;
-      // only the default/rarity views intentionally restrict to base Pokémon.
+      const formText = [p.form_name, p.korean_name, p.english_name, p.slug].filter(Boolean).join(" ");
+      const specialMegaOrGmax = /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(formText) || formCategories.some(category => ["mega", "gigantamax"].includes(category));
+      const isMegaForm = formCategories.includes("mega") || /mega|primal|메가|원시회귀/i.test(formText);
+      const isGigantamaxForm = formCategories.includes("gigantamax") || /gigantamax|gmax|거다이맥스/i.test(formText);
+      // The all-forms view intentionally includes every published form; only the
+      // default and rarity views are restricted to base species.
       if ((formCategory === "" || formCategory === "legendary" || formCategory === "mythical") && (Number(p.is_base_form) !== 1 || specialMegaOrGmax)) return false;
       if (formCategory === "legendary" && p.rarity_category !== "전설") return false;
       if (formCategory === "mythical" && p.rarity_category !== "환상") return false;
@@ -2179,8 +2188,8 @@ async function loadPublic() {
       if (formCategory === "costume" && !formCategories.includes("costume") && !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name)) return false;
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
       if (formCategory === "type_forms" && !isTypeForm) return false;
-      if (formCategory === "mega" && !formCategories.includes("mega") && !/(mega|primal|메가|원시회귀)/i.test(String(p.form_name || ""))) return false;
-      if (formCategory === "gigantamax" && !formCategories.includes("gigantamax") && !/(gigantamax|gmax|거다이맥스)/i.test(String(p.form_name || ""))) return false;
+      if (formCategory === "mega" && !isMegaForm) return false;
+      if (formCategory === "gigantamax" && !isGigantamaxForm) return false;
       if (formNames[formCategory] && !["mega", "gigantamax"].includes(formCategory) && !formCategories.includes(formCategory) && !formNames[formCategory].includes(p.form_name)) return false;
       return true;
     }).sort((a, b) =>
