@@ -1002,9 +1002,9 @@ function mergeGoData(staticData, databaseData) {
         id: 9000001, name_ko: "거수탄(맥스)", name_en: "Behemoth Bash (Max)",
         move_type: "강철", category: "다이맥스기술", power: 250, energy: 0
       }],
-      (base.pokemon_go_moves || []).some(row => row.name_ko === "거수탄" || row.name_en === "Behemoth Bash") ? [] : [{
+      [...(base.pokemon_go_moves || []), ...(live.pokemon_go_moves || [])].some(row => row.name_ko === "거수탄" || row.name_en === "Behemoth Bash") ? [] : [{
         id: 9000002, name_ko: "거수탄", name_en: "Behemoth Bash",
-        move_type: "강철", category: "스페셜기술"
+        move_type: "강철", category: "스페셜기술", power: 125, energy: 50, cooldown_ms: null
       }]
     ),
     // Zacian/Zamazenta learnsets use National Dex IDs 888/889 in the published snapshot.
