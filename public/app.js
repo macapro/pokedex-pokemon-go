@@ -2832,7 +2832,7 @@ async function loadPublic() {
       hisui: ["리전폼(히스이)"], paldea: ["리전폼(팔데아)"]
     };
     const items = (raritySpeciesItems || defaultSpeciesItems || allFormItems).filter(p => {
-      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(ownedPokemonId)) return false;
+      if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.go_species_id || p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
       const hasAssignedFormCategories = formCategories.length > 0;
       // Korean species names such as 메가니움 and 메가자리는 not Mega forms.
