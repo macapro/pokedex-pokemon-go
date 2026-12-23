@@ -449,7 +449,8 @@ const FORM_NAMES_KO = {
   "Pirouette": "스텝폼",
   "Confined": "봉인폼",
   "Unbound": "해방폼",
-  "Hero": "영웅폼",
+  "Hero": "역전의 용사",
+  "역전의 용사": "역전의 용사",
   "Crowned_sword": "검왕",
   "검왕": "검왕",
   "Crowned_shield": "방패왕",
@@ -2208,7 +2209,7 @@ async function getStaticPokemonDetail(id) {
     if (!move) continue;
     const key = `${move.name_ko || move.name_en}:${learnset.move_slot}`;
     const prior = goMoveMap.get(key);
-    if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: goMoveListCategory(move) === "+기술" ? "+기술" : learnset.move_slot, is_legacy: learnset.is_legacy});
+    if (!prior || Number(learnset.pokemon_id) === goSpeciesId) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: goMoveListCategory(move) === "+기술" ? "+기술" : learnset.move_slot, is_legacy: learnset.is_legacy});
   }
   // Explicitly guarantee the published Zamazenta Hero GO move list in the detail view.
   // Some legacy detail payloads omit/normalize the Hero form label even though the
