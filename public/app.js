@@ -4223,7 +4223,6 @@ async function goLearnsetImportRun() {
   s.running = true;
   s.paused = false;
   goLearnsetImportRender();
-void refreshAdminStatus();
 
   try {
     const progressData = await goLearnsetImportRequestWithRetry("/api/admin/import/progress", {}, "진행 상황 조회");
@@ -4356,3 +4355,6 @@ if (goLearnsetImportEl.resume) {
 }
 
 goLearnsetImportRender();
+
+// Restore the admin role on page load so administrators never see the personal-only filter.
+void refreshAdminStatus();
