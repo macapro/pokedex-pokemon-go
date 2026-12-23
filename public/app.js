@@ -661,7 +661,7 @@ function updateAccountControls() {
   const accountIntro = $("accountIntro");
   if (accountIntro) accountIntro.hidden = Boolean(currentAccount);
   const button = $("accountOpen");
-  if (button) { button.textContent = "로그인"; button.hidden = Boolean(currentAccount); }
+  if (button) { button.textContent = currentAccount ? "내 계정" : "로그인"; button.hidden = false; }
   const navLogout = $("accountNavLogout");
   if (navLogout) navLogout.hidden = !currentAccount;
   const signedIn = $("accountSignedIn");
