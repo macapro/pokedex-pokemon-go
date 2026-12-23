@@ -998,7 +998,14 @@ function mergeGoData(staticData, databaseData) {
     ...live,
     pokemon_go_stats: [...stats.values()],
     pokemon_go_moves: mergeDataRows(base.pokemon_go_moves, live.pokemon_go_moves, row => row.id ?? row.name_en ?? row.name_ko),
-    pokemon_go_learnsets: mergeDataRows(base.pokemon_go_learnsets, live.pokemon_go_learnsets, row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.form_name}:${row.move_slot}`),
+    // Zacian/Zamazenta learnsets use National Dex IDs 888/889 in the published snapshot.
+    // The live legacy table reuses those numeric IDs for unrelated internal species,
+    // so never append its colliding rows.
+    pokemon_go_learnsets: mergeDataRows(
+      base.pokemon_go_learnsets,
+      (live.pokemon_go_learnsets || []).filter(row => ![888, 889].includes(Number(row.pokemon_id))),
+      row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.form_name}:${row.move_slot}`
+    ),
     pokemon_go_recommendations: mergeDataRows(base.pokemon_go_recommendations, live.pokemon_go_recommendations, row => row.id ?? `${row.pokemon_id}:${row.move_id}:${row.battle_mode}`)
   };
 }
@@ -1032,7 +1039,7 @@ async function getStaticDetailData() {
       }
     };
     detailDataPromise = Promise.all([
-      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261221-vivillon-shared-moves", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
+      load("goData", "/api/public/go-data?v=1", "./data/details-go.json?v=20261223-legendary-learnset-isolation", {pokemon_go_stats: [], pokemon_go_moves: [], pokemon_go_learnsets: [], pokemon_go_recommendations: []}, mergeGoData),
       load("extrasData", "/api/public/extras?v=1", "./data/details-extras.json?v=20261217-admin-detail", {pokemon_forms: [], pokemon_costumes: [], pokemon_transformations: [], pokemon_descriptions: []}, mergeExtrasData)
     ]).then(async ([go, extras]) => {
       const localStats = (await offlineGet("goStatsOverrides")) || [];
