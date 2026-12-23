@@ -666,7 +666,7 @@ function updateAccountControls() {
   }
   document.querySelectorAll(".owned-toggle").forEach(button => {
     // 로그인하지 않은 일반 방문자에게는 개인 보유 UI 자체를 노출하지 않는다.
-    button.hidden = !currentAccount;
+    button.hidden = !currentAccount || currentAdmin;
     const isOwned = ownedPokemonIds.has(Number(button.dataset.ownedPokemonId));
     button.setAttribute("aria-pressed", String(isOwned));
     button.innerHTML = `<span aria-hidden="true">${isOwned ? "✓" : "☐"}</span> ${isOwned ? "보유 등록됨" : "내 포켓몬으로 등록"}`;
