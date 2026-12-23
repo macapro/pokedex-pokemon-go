@@ -14,6 +14,12 @@ export async function onRequest({ request }) {
   responseHeaders.delete("Access-Control-Allow-Credentials");
   responseHeaders.delete("Access-Control-Allow-Methods");
   responseHeaders.delete("Access-Control-Allow-Headers");
+  responseHeaders.set("Strict-Transport-Security", "max-age=31536000");
+  responseHeaders.set("X-Content-Type-Options", "nosniff");
+  responseHeaders.set("X-Frame-Options", "DENY");
+  responseHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  responseHeaders.set("X-Permitted-Cross-Domain-Policies", "none");
+  responseHeaders.set("Permissions-Policy", "geolocation=(), microphone=()");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
