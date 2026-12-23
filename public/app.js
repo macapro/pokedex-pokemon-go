@@ -1198,8 +1198,22 @@ async function ensureIvPokemonItems() {
 $("openIvCalculator").addEventListener("click", async () => {
   const modal = $("ivCalculatorDialog");
   if (!modal.open) modal.showModal();
-  try { await ensureIvPokemonItems(); const selected = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value); await loadIvSpecimenMoves(selected || null); updateIvSpecimenPanel(); await loadIvSpecimens(); }
-  catch (error) { $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`; }
+  // Opening the calculator starts a NEW specimen workflow. Never carry the
+  // previously selected Pokémon or its IV/CP/HP/level values into this form.
+  resetIvSpecimenEditor();
+  $("ivPokemonSearch").value = "";
+  $("ivPokemonSelect").value = "";
+  try {
+    await ensureIvPokemonItems();
+    $("ivPokemonSelect").value = "";
+    resetIvCalculationInputs();
+    await loadIvSpecimenMoves(null);
+    updateIvSpecimenPanel();
+    await loadIvSpecimens();
+    $("ivSpecimenMessage").textContent = "새 포켓몬을 선택해 개체값을 입력해 주세요.";
+  } catch (error) {
+    $("ivCalculatorResults").innerHTML = `<p class="empty">포켓몬 목록을 불러오지 못했습니다: ${esc(error.message)}</p>`;
+  }
 });
 
 function applyIvAppraisalInputs() {
