@@ -2173,14 +2173,21 @@ async function loadPublic() {
         Number(item.national_number) >= 1 &&
         Number(item.national_number) <= 1025
       );
-      const databaseBase = allItems.filter(item =>
-        Number(item.is_base_form) === 1 &&
-        Number(item.national_number) >= 1 &&
-        Number(item.national_number) <= 1025 &&
-        !/mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(
-          [item.form_name, item.korean_name, item.english_name, item.slug].filter(Boolean).join(" ")
-        )
-      );
+      const databaseBase = allItems.filter(item => {
+        const categories = Array.isArray(item.form_categories) ? item.form_categories : [];
+        const assignedNonBaseCategory = categories.some(category => [
+          "other_forms", "costume", "mega", "terastal", "dynamax", "gigantamax",
+          "gender_forms", "paradox_past", "paradox_future", "ultra_beast",
+          "alola", "galar", "hisui", "paldea"
+        ].includes(category));
+        return Number(item.is_base_form) === 1 &&
+          Number(item.national_number) >= 1 &&
+          Number(item.national_number) <= 1025 &&
+          !assignedNonBaseCategory &&
+          !/mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(
+            [item.form_name, item.korean_name, item.english_name, item.slug].filter(Boolean).join(" ")
+          );
+      });
       const speciesByNumber = new Map(staticBase.map(item => [Number(item.national_number), item]));
       for (const item of databaseBase) speciesByNumber.set(Number(item.national_number), item);
       defaultSpeciesItems = [...speciesByNumber.values()];
@@ -2197,15 +2204,22 @@ async function loadPublic() {
     const items = (defaultSpeciesItems || allItems).filter(p => {
       if ($("ownedFilter").dataset.active === "true" && !ownedPokemonIds.has(Number(p.id))) return false;
       const formCategories = Array.isArray(p.form_categories) ? p.form_categories : [];
+      const hasAssignedFormCategories = formCategories.length > 0;
+      const inferredFormText = [p.form_name, p.korean_name, p.english_name, p.slug].filter(Boolean).join(" ");
+      const hasInferredCategory = pattern => !hasAssignedFormCategories && pattern.test(inferredFormText);
       const normalizedFormName = normalizeSearch(p.form_name || "");
-      const isTypeForm = [493, 773].includes(Number(p.national_number)) && (formCategories.includes("type_forms") || /(?:타입|type)(?:폼|form)?$/iu.test(normalizedFormName) || (Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말") || (Number(p.national_number) === 773 && Number(p.is_base_form) === 1));
+      const isTypeForm = [493, 773].includes(Number(p.national_number)) &&
+        (formCategories.includes("type_forms") || hasInferredCategory(/(?:타입|type)(?:폼|form)?$/iu) ||
+          (!hasAssignedFormCategories && Number(p.national_number) === 493 && Number(p.is_base_form) === 1 && p.type1 === "노말") ||
+          (!hasAssignedFormCategories && Number(p.national_number) === 773 && Number(p.is_base_form) === 1));
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
-      // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
-      const formText = [p.form_name, p.korean_name, p.english_name, p.slug].filter(Boolean).join(" ");
-      const specialMegaOrGmax = /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(formText) || formCategories.some(category => ["mega", "gigantamax"].includes(category));
-      const isMegaForm = formCategories.includes("mega") || /mega|primal|메가|원시회귀/i.test(formText);
-      const isGigantamaxForm = formCategories.includes("gigantamax") || /gigantamax|gmax|거다이맥스/i.test(formText);
+      // 관리자 폼 분류가 지정되어 있으면 해당 분류를 이름 추정보다 우선한다.
+      const specialMegaOrGmax = hasAssignedFormCategories
+        ? formCategories.some(category => ["mega", "gigantamax"].includes(category))
+        : /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(inferredFormText);
+      const isMegaForm = formCategories.includes("mega") || hasInferredCategory(/mega|primal|메가|원시회귀/i);
+      const isGigantamaxForm = formCategories.includes("gigantamax") || hasInferredCategory(/gigantamax|gmax|거다이맥스/i);
       // The all-forms view intentionally includes every published form; only the
       // default and rarity views are restricted to base species.
       if ((formCategory === "" || formCategory === "legendary" || formCategory === "mythical") && (Number(p.is_base_form) !== 1 || specialMegaOrGmax)) return false;
@@ -2214,12 +2228,12 @@ async function loadPublic() {
       if (type && p.type1 !== type && p.type2 !== type) return false;
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
-      if (formCategory === "costume" && !formCategories.includes("costume") && !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name)) return false;
+      if (formCategory === "costume" && !formCategories.includes("costume") && (hasAssignedFormCategories || !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name))) return false;
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
       if (formCategory === "type_forms" && !isTypeForm) return false;
       if (formCategory === "mega" && !isMegaForm) return false;
       if (formCategory === "gigantamax" && !isGigantamaxForm) return false;
-      if (formNames[formCategory] && !["mega", "gigantamax"].includes(formCategory) && !formCategories.includes(formCategory) && !formNames[formCategory].includes(p.form_name)) return false;
+      if (formNames[formCategory] && !["mega", "gigantamax"].includes(formCategory) && !formCategories.includes(formCategory) && (hasAssignedFormCategories || !formNames[formCategory].includes(p.form_name))) return false;
       return true;
     }).sort((a, b) =>
       Number(a.national_number) - Number(b.national_number) ||
