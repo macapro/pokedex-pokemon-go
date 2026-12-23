@@ -18,8 +18,10 @@ function adminPokemonIdentityKey(item) {
   // Mega Delphox was incorrectly stored under Fennekin's number (653).
   // Normalize the identity so stale D1 and corrected static rows cannot appear twice.
   if (number === 653 && (koreanName.includes("메가마폭시") || englishName.includes("megadelphox") || slug.includes("megadelphox"))) number = 655;
+  // Match Mega/Primal as standalone tokens. "Meganium" and "Yanmega"
+  // contain those letters but are not Mega forms; "Mega Meganium" is.
   const isMega = form.includes("메가진화") || form.includes("원시회귀") ||
-    /mega|primal/i.test(String(item.english_name || "") + " " + String(item.slug || ""));
+    /(?:^|[^a-z])(?:mega|primal)(?:[^a-z]|$)/i.test(String(item.english_name || "") + " " + String(item.slug || ""));
   if (isMega) {
     const variant = /(?:x|엑스)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)x$/.test(slug) ? "x"
       : /(?:y|와이)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y"
