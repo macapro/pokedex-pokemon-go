@@ -702,7 +702,8 @@ async function refreshAccount() {
     ownedPokemonIds = new Set();
   }
   updateAccountControls();
-  if (currentAccount && !currentAdmin) void ensureIvPokemonItems().then(loadIvSpecimens).catch(loadIvSpecimens);\n  else if ($("mySpecimensSection")) $("mySpecimensSection").hidden = true;
+  if (currentAccount && !currentAdmin) void ensureIvPokemonItems().then(loadIvSpecimens).catch(loadIvSpecimens);
+  else if ($("mySpecimensSection")) $("mySpecimensSection").hidden = true;
   if ($("grid").children.length) loadPublic();
 }
 async function submitAccount(mode) {
