@@ -826,7 +826,17 @@ function card(p, options = {}) {
 function mergePokemonIndexes(staticItems, databaseItems) {
   // Keep one public list entry per GO species/form identity. Admin IDs and their
   // related records remain untouched in storage; only duplicate list rows are hidden.
-  const sourceRows = Array.isArray(databaseItems) ? databaseItems : [];
+  const staticById = new Map((Array.isArray(staticItems) ? staticItems : [])
+    .filter(item => Number(item.id) > 0)
+    .map(item => [Number(item.id), item]));
+  const sourceRows = (Array.isArray(databaseItems) ? databaseItems : []).map(item => {
+    // A corrected static record must not become a second card when an older
+    // admin snapshot still carries a stale species number for the same ID.
+    const canonical = staticById.get(Number(item.id));
+    return canonical && Number(canonical.national_number) > 0
+      ? { ...item, national_number: canonical.national_number }
+      : item;
+  });
   const adminRows = [];
   const adminByKey = new Map();
   for (const item of sourceRows) {
