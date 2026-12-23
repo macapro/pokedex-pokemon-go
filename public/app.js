@@ -621,6 +621,12 @@ function learnsetFormLabel(name) {
   return translated === "기타 폼" && /[가-힣]/.test(name) ? name : translated;
 }
 
+function isArceusTypeForm(pokemon) {
+  return Number(pokemon?.national_number) === 493 &&
+    (/(?:타입|type)(?:폼|form)?$/iu.test(String(pokemon?.form_name || pokemon?.pokemon_form || "")) ||
+      (Number(pokemon?.is_base_form) === 1 && String(pokemon?.type1 || "") === "노말"));
+}
+
 function pokemonDisplayName(pokemon) {
   let name = String(pokemon?.korean_name || "").trim();
   const form = String(pokemon?.form_name || pokemon?.pokemon_form || "").trim();
@@ -2139,7 +2145,7 @@ $("publicMainMoveResults").addEventListener("click", event => {
       const image = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
       const displayName = pokemonDisplayName(p);
       const displayCategory = learnsetFormCategoryLabel(p);
-      const showFormSuffix = !["메가진화", "거다이맥스"].includes(displayCategory);
+      const showFormSuffix = !isArceusTypeForm(p) && !["메가진화", "거다이맥스"].includes(displayCategory);
       return `<button type="button" class="main-move-learner" data-pokemon-id="${p.id}">
         ${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : ""}
         <span>No.${String(p.national_number).padStart(4, "0")}</span><strong>${esc(displayName)}</strong>${showFormSuffix ? `<small>${esc(learnsetFormLabel(p.form_name || "기본폼"))}</small>` : ""}
@@ -2378,11 +2384,11 @@ async function makePokemonShareImage(pokemon, imageUrl) {
   context.fillText(`NATIONAL DEX  ·  No. ${String(pokemon.national_number).padStart(4, "0")}`, 548, 183);
   context.fillStyle = "#22252e";
   context.font = "900 56px system-ui, sans-serif";
-  context.fillText(String(pokemon.korean_name || "포켓몬"), 548, 256, 530);
+  context.fillText(pokemonDisplayName(pokemon) || "포켓몬", 548, 256, 530);
   context.fillStyle = "#737c8b";
   context.font = "600 25px system-ui, sans-serif";
   context.fillText(String(pokemon.english_name || ""), 552, 297, 520);
-  const chips = [pokemon.form_name, pokemon.type1, pokemon.type2, pokemon.rarity_category].filter(Boolean);
+  const chips = [isArceusTypeForm(pokemon) ? "" : pokemon.form_name, pokemon.type1, pokemon.type2, pokemon.rarity_category].filter(Boolean);
   let chipX = 548;
   for (const chip of chips) {
     context.font = "800 16px system-ui, sans-serif";
@@ -2549,7 +2555,7 @@ async function openPokemonDetail(id) {
           ${info("도감 번호", `No. ${String(p.national_number).padStart(4, "0")}`)}
           ${info("영문 이름", p.english_name)}
           ${info("타입", [p.type1, p.type2].filter(Boolean).join(" / "))}
-          ${info("폼", p.form_name)}
+          ${isArceusTypeForm(p) ? "" : info("폼", p.form_name)}
           ${p.gender_form ? info("성별", p.gender_form) : ""}
           ${info("세대", p.generation)}
           ${info("지역", p.region)}
@@ -2667,7 +2673,7 @@ async function openPokemonDetail(id) {
         };
       }
     }
-    const shareText = `No. ${String(p.national_number).padStart(4, "0")} ${p.korean_name} · ${[p.form_name, p.type1, p.type2].filter(Boolean).join(" · ")} 포켓몬 도감`;
+    const shareText = `No. ${String(p.national_number).padStart(4, "0")} ${pokemonDisplayName(p)} · ${[isArceusTypeForm(p) ? "" : p.form_name, p.type1, p.type2].filter(Boolean).join(" · ")} 포켓몬 도감`;
     const shareButton = $("sharePokemonButton");
     if (shareButton) shareButton.onclick = async () => {
       const currentImage = $("detailPokemonImage")?.src || normalImageUrl;
@@ -3796,7 +3802,7 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
     [...matchingPokemon].sort((a, b) => Number(a.national_number) - Number(b.national_number) || pokemonFormOrder(a) - pokemonFormOrder(b) || learnsetFormLabel(a.form_name || "").localeCompare(learnsetFormLabel(b.form_name || ""), "ko")).map(pokemon => `
       <option value="${pokemon.id}" data-search="${esc(`${pokemon.english_name || ""} ${pokemon.slug || ""}`)}">
         No.${String(pokemon.national_number).padStart(4, "0")}
-        ${esc(pokemonDisplayName(pokemon))}${["메가진화", "거다이맥스"].includes(learnsetFormCategoryLabel(pokemon)) ? "" : ` · ${esc(learnsetFormLabel(pokemon.form_name || "기본폼"))}`}
+        ${esc(pokemonDisplayName(pokemon))}${isArceusTypeForm(pokemon) || ["메가진화", "거다이맥스"].includes(learnsetFormCategoryLabel(pokemon)) ? "" : ` · ${esc(learnsetFormLabel(pokemon.form_name || "기본폼"))}`}
       </option>
     `).join("");
   enhanceSearchableSelect("goLearnsetPokemon", "포켓몬 이름 또는 도감 번호 검색");
@@ -3923,9 +3929,9 @@ async function loadGoLearnsets() {
       const displayPokemon = isSharedVivillonRow ? "비비용" : pokemonDisplayName(pokemon || item);
       const form = pokemonCategory === "원시회귀" ? "원시회귀" : pokemonCategory === "메가진화"
         ? (/원시회귀|primal/i.test(pokemonForm) ? "원시회귀" : "메가진화")
-        : pokemonCategory === "거다이맥스" ? "거다이맥스" : isSharedVivillonRow ? "모든 모양 공통" : learnsetFormLabel(pokemonForm);
+        : pokemonCategory === "거다이맥스" ? "거다이맥스" : isSharedVivillonRow ? "모든 모양 공통" : isArceusTypeForm(pokemon || item) ? "" : learnsetFormLabel(pokemonForm);
 
-      const formSuffix = ` · ${esc(form)}`;
+      const formSuffix = form ? ` · ${esc(form)}` : "";
       return `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""} ${displayPokemon}`)}">No.${String(item.national_number || "").padStart(4,"0")} ${esc(displayPokemon)}${formSuffix} · ${esc(item.move_name_ko || "기술 정보 없음")}</option>`;
     }).join("")}</optgroup>`
   ).join("");
