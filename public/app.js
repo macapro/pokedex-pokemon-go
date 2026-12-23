@@ -26,13 +26,16 @@ function adminPokemonIdentityKey(item) {
     const variant = /(?:x|엑스)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)x$/.test(slug) ? "x"
       : /(?:y|와이)$/.test(koreanName) || /(?:mega)?(?:charizard|raichu|mewtwo)y$/.test(slug) ? "y"
       : /z$/.test(koreanName) || /z$/.test(englishName) || /z$/.test(slug) ? "z" : "mega";
-    return [number, "메가진화", variant, normalize(item.gender_form || "")].join(":");
+    // Keep distinct sub-forms that share the Mega category (for example,
+    // Mega Tatsugiri's 젖힌/늘어진/뻗은 forms and Magearna's 500년전 form).
+    const megaFormDetail = ["메가진화", "원시회귀", "mega", "primal"].includes(form) ? "" : form;
+    return [number, "메가진화", variant, megaFormDetail, normalize(item.gender_form || "")].join(":");
   }
   // GO treats Dialga Altered and Arceus Normal as their default Pokédex entries.
   if (number === 483 && ["어나더", "어나더폼", "altered", "alteredforme"].includes(form)) {
     form = "기본폼"; slug = "dialga";
   }
-  if (number === 493 && (["노말타입", "노말타입폼", "normal", "normaltype"].includes(form) ||
+  if (number === 493 && (["노말", "노말폼", "노말타입", "노말타입폼", "normal", "normalform", "normaltype"].includes(form) ||
       /(?:^|-)normal(?:-type)?$/.test(String(item.slug || "").toLowerCase()) ||
       /(?:^|-)normal(?:-type)?$/.test(String(item.english_name || "").toLowerCase()))) {
     form = "기본폼"; slug = "arceus";
@@ -45,7 +48,7 @@ function adminPokemonIdentityKey(item) {
     } else if (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm)) {
       form = "방패왕"; slug = "zamazenta-crowned";
     } else if (form.includes("역전의용사") || form === "기본폼" ||
-      /heroofmanybattles|역전의용사/.test(sourceForm)) {
+      /hero(?:ofmanybattles)?|역전의용사/.test(sourceForm)) {
       form = "기본폼"; slug = number === 888 ? "zacian" : "zamazenta";
     }
   }
