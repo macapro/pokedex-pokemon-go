@@ -1252,7 +1252,7 @@ async function showIvIvResult() {
   const hasCurrentStats = [cpInput, hpInput].some(value => value !== "");
   if (hasCurrentStats) {
     if (!pokemon) {
-      $("ivCalculatorResults").innerHTML = '<p class="empty">현재 CP·HP·레벨로 역산하려면 포켓몬을 먼저 선택해 주세요.</p>';
+      $("ivCalculatorResults").innerHTML = '<p class="empty">현재 CP·HP로 역산하려면 포켓몬을 먼저 선택해 주세요.</p>';
       return;
     }
     if ([cpInput, hpInput].some(value => value === "")) {
@@ -1260,7 +1260,7 @@ async function showIvIvResult() {
       return;
     }
     const result = $("ivCalculatorResults");
-    result.innerHTML = '<p class="empty">현재 CP·HP·레벨과 일치하는 IV 조합을 계산하고 있습니다…</p>';
+    result.innerHTML = '<p class="empty">현재 CP·HP와 일치하는 IV 조합을 계산하고 있습니다…</p>';
     try {
       const stats = await getIvPokemonGoStats(pokemon);
       if (requestId !== ivResultRequestId) return;
