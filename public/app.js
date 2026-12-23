@@ -2216,10 +2216,13 @@ async function loadPublic() {
       const name = normalizeSearch(`${p.korean_name || ""} ${p.english_name || ""} ${p.slug || ""} ${p.form_name || ""} ${p.national_number || ""}`);
       if (query && !name.includes(query)) return false;
       // 관리자 폼 분류가 지정되어 있으면 해당 분류를 이름 추정보다 우선한다.
+      // Match Mega/Primal as standalone name tokens. Substring matching incorrectly
+      // hides base species whose English names contain "mega" (Meganium, Yanmega).
+      const megaPrimalToken = /(?:^|[^a-z])(?:mega|primal)(?:[^a-z]|$)|원시회귀/i;
       const specialMegaOrGmax = hasAssignedFormCategories
         ? formCategories.some(category => ["mega", "gigantamax"].includes(category))
-        : /mega|primal|gigantamax|gmax|원시회귀|거다이맥스/i.test(inferredFormText);
-      const isMegaForm = formCategories.includes("mega") || hasInferredCategory(/mega|primal|메가|원시회귀/i);
+        : megaPrimalToken.test(inferredFormText) || /gigantamax|gmax|거다이맥스/i.test(inferredFormText);
+      const isMegaForm = formCategories.includes("mega") || hasInferredCategory(megaPrimalToken);
       const isGigantamaxForm = formCategories.includes("gigantamax") || hasInferredCategory(/gigantamax|gmax|거다이맥스/i);
       // The all-forms view intentionally includes every published form; only the
       // default and rarity views are restricted to base species.
