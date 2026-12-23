@@ -657,7 +657,9 @@ function defaultPokemonArtwork(p) {
 
 function updateAccountControls() {
   const button = $("accountOpen");
-  if (button) button.textContent = currentAccount ? `내 도감 · ${currentAccount}` : "로그인";
+  if (button) { button.textContent = "로그인"; button.hidden = Boolean(currentAccount); }
+  const navLogout = $("accountNavLogout");
+  if (navLogout) navLogout.hidden = !currentAccount;
   const signedIn = $("accountSignedIn");
   if (signedIn) {
     signedIn.hidden = !currentAccount;
@@ -741,15 +743,18 @@ $("accountForm").addEventListener("submit", event => {
 });
 $("accountRegister").addEventListener("click", () => setAccountMode(accountMode === "login" ? "register" : "login"));
 setAccountMode("login");
-$("accountLogout").addEventListener("click", async () => {
+async function logoutAccount() {
   try { await api("/api/account/logout", {method:"POST"}); } catch {}
   currentAccount = null;
   ownedPokemonIds = new Set();
   $("ownedFilter").dataset.active = "false";
   $("accountMessage").textContent = "로그아웃했습니다. 보유 목록은 계정에 안전하게 남아 있습니다.";
   updateAccountControls();
+  if ($("accountDialog").open) $("accountDialog").close();
   loadPublic();
-});
+}
+$("accountLogout").addEventListener("click", logoutAccount);
+$("accountNavLogout").addEventListener("click", logoutAccount);
 $("accountDelete").addEventListener("click", async () => {
   if (!window.confirm("계정과 보유 포켓몬 목록을 영구 삭제할까요? 삭제 후 복구할 수 없습니다.")) return;
   const password = window.prompt("계정 비밀번호를 입력해 본인임을 확인해 주세요.");
