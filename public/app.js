@@ -2134,7 +2134,7 @@ $("publicMainMoveLearners").addEventListener("click", event => {
 });
 function normalizeLegendaryFormKey(value, nationalNumber) {
   const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
-  if (!form || ["기본폼", "기본", "normal", "standard", "hero"].includes(form)) return "hero";
+  if (!form || ["기본폼", "기본", "역전의용사", "normal", "standard", "hero"].includes(form)) return "hero";
   if (["검왕", "검왕폼", "왕의검", "crownedsword", "sword"].includes(form)) {
     // The GO learnset source labels Zamazenta's Crowned Shield rows as Crowned_sword.
     return Number(nationalNumber) === 889 ? "crowned_shield" : "crowned_sword";
@@ -2143,6 +2143,18 @@ function normalizeLegendaryFormKey(value, nationalNumber) {
   if (Number(nationalNumber) === 888 && form === "crowned") return "crowned_sword";
   if (Number(nationalNumber) === 889 && form === "crowned") return "crowned_shield";
   return form;
+}
+function getLegendaryFormOptions(nationalNumber) {
+  const dex = Number(nationalNumber);
+  if (dex === 888) return [
+    {key:"hero", formName:"역전의 용사", formNameEn:"Hero"},
+    {key:"crowned_sword", formName:"검왕", formNameEn:"Crowned_sword"}
+  ];
+  if (dex === 889) return [
+    {key:"hero", formName:"역전의 용사", formNameEn:"Hero"},
+    {key:"crowned_shield", formName:"방패왕", formNameEn:"Crowned_shield"}
+  ];
+  return [];
 }
 function getLegendaryLearnsetForm(pokemon) {
   const dex = Number(pokemon?.national_number);
@@ -2162,9 +2174,22 @@ function learnsetMatchesPokemonForm(pokemon, learnset) {
   const actual = normalizeLegendaryFormKey(rawForm, dex);
   return expected === actual;
 }
-async function getStaticPokemonDetail(id) {
-  const pokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
-  if (!pokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
+async function getStaticPokemonDetail(id, selectedLegendaryForm = "") {
+  const sourcePokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
+  if (!sourcePokemon) throw new Error("포켓몬을 찾을 수 없습니다.");
+  const formOptions = getLegendaryFormOptions(sourcePokemon.national_number);
+  const requestedForm = normalizeLegendaryFormKey(selectedLegendaryForm, sourcePokemon.national_number);
+  const selectedOption = formOptions.find(option => option.key === requestedForm)
+    || formOptions.find(option => option.key === "hero");
+  // These two species currently have one published species record each.
+  // Represent the selectable game forms as a safe, local detail-view variant;
+  // do not fabricate extra public Pokédex identities or mutate the server data.
+  const pokemon = selectedOption ? {
+    ...sourcePokemon,
+    form_name: selectedOption.formName,
+    form_name_en: selectedOption.formNameEn,
+    form_key: selectedOption.key
+  } : sourcePokemon;
   let latest = null;
   try {
     latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(id)}`);
@@ -2414,18 +2439,29 @@ function renderDetailGoLevelTable(stats, isAdmin) {
 }
 
 // 포켓몬 상세 정보 불러오기
-async function openPokemonDetail(id) {
+async function openPokemonDetail(id, selectedLegendaryForm = "") {
   const detailDialog = $("pokemonDetailDialog");
   const detailContent = $("detailContent");
 
-  detailDialog.showModal();
+  if (!detailDialog.open) detailDialog.showModal();
   $("detailTitle").textContent = "포켓몬 정보";
    
   detailContent.innerHTML = `<div class="detail-loading">정보를 불러오는 중입니다...</div>`;
 
   try {
-    const data = await getStaticPokemonDetail(id);
+    const data = await getStaticPokemonDetail(id, selectedLegendaryForm);
     const p = data.pokemon;
+    const legendaryFormOptions = getLegendaryFormOptions(p.national_number);
+    const selectedFormKey = getLegendaryLearnsetForm(p);
+    const selectedFormOption = legendaryFormOptions.find(option => option.key === selectedFormKey);
+    const formSwitcher = legendaryFormOptions.length > 1 ? `
+      <section class="detail-form-switcher" aria-label="폼 선택">
+        <strong>폼 선택</strong>
+        <div class="detail-form-options">
+          ${legendaryFormOptions.map(option => `<button type="button" class="outline detail-form-option" data-legendary-form="${esc(option.key)}" aria-pressed="${option.key === selectedFormKey ? "true" : "false"}" ${option.key === selectedFormKey ? "disabled" : ""}>${esc(option.formName)}</button>`).join("")}
+        </div>
+      </section>
+    ` : "";
     // Keep Zamazenta Hero's GO move sections visible even if a stale/partial
     // detail payload omits its learnset rows. This is scoped to National Dex
     // 889 + internal ID 890; Crowned Shield and Eternatus are not affected.
@@ -2442,7 +2478,7 @@ async function openPokemonDetail(id) {
        ? { ...(baseStats || {}), ...(directStats || {}), ...Object.fromEntries(statFields.map(field => [field, directStats?.[field] ?? baseStats?.[field] ?? null])) }
        : null;
 
-    $("detailTitle").textContent = p.korean_name;
+    $("detailTitle").textContent = selectedFormOption ? `${p.korean_name} · ${selectedFormOption.formName}` : p.korean_name;
 
     const normalImageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
     const shinyImageUrl = p.home_shiny_image_url || p.shiny_image_url || "";
@@ -2520,6 +2556,7 @@ async function openPokemonDetail(id) {
   );
 };
     detailContent.innerHTML = `
+      ${formSwitcher}
       <div class="detail-hero">
         ${image}
         <div class="detail-info">
@@ -2613,6 +2650,12 @@ async function openPokemonDetail(id) {
         )
       )}
     `;
+    detailContent.querySelectorAll("[data-legendary-form]").forEach(button => {
+      button.addEventListener("click", () => {
+        const nextForm = button.dataset.legendaryForm;
+        if (nextForm && nextForm !== selectedFormKey) openPokemonDetail(id, nextForm);
+      });
+    });
     const detailGoAdminButton = $("detailOpenGoAdmin");
     if (detailGoAdminButton) detailGoAdminButton.addEventListener("click", () => {
       $("adminCategoryGo").open = true;

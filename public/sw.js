@@ -1,4 +1,4 @@
-const CACHE_NAME = "pokedex-shell-v8";
+const CACHE_NAME = "pokedex-shell-v9";
 const SHELL_FILES = ["./", "./index.html", "./style.css", "./app.js"];
 
 self.addEventListener("install", event => {
