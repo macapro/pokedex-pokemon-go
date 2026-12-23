@@ -708,7 +708,7 @@ async function refreshAccount() {
     ownedPokemonIds = new Set();
   }
   updateAccountControls();
-  if (currentAccount && !currentAdmin) void ensureIvPokemonItems().then(loadIvSpecimens).catch(loadIvSpecimens);
+  if (currentAccount) void ensureIvPokemonItems().then(loadIvSpecimens).catch(loadIvSpecimens);
   else if ($("mySpecimensSection")) $("mySpecimensSection").hidden = true;
   if ($("grid").children.length) loadPublic();
 }
@@ -1428,7 +1428,13 @@ function localDateInputValue() {
 }
 function updateIvSpecimenPanel() {
   const panel = $("ivSpecimenPanel");
-  if (panel) panel.hidden = !currentAccount || currentAdmin;
+  if (panel) panel.hidden = false;
+  const loginPrompt = $("ivSpecimenLoginPrompt");
+  if (loginPrompt) loginPrompt.hidden = Boolean(currentAccount);
+  const form = $("ivSpecimenForm");
+  if (form) form.hidden = !currentAccount;
+  const records = $("ivSpecimenSavedRecords");
+  if (records) records.hidden = !currentAccount;
 }
 async function loadIvSpecimenMoves(pokemon, savedSpecimen = null) {
   const slots = [
@@ -1565,7 +1571,7 @@ function renderIvSpecimenCards(rows, showActions = false) {
 async function loadIvSpecimens() {
   const panel = $("ivSpecimenPanel");
   const overview = $("mySpecimensSection");
-  if (!currentAccount || currentAdmin) {
+  if (!currentAccount) {
     if (overview) overview.hidden = true;
     return;
   }
@@ -1601,9 +1607,13 @@ async function loadIvSpecimens() {
     if (list && panel && !panel.hidden) list.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
   }
 }
+$("ivSpecimenLogin").addEventListener("click", () => {
+  $("accountDialog").showModal();
+  $("accountMessage").textContent = "내 포켓몬 저장을 위해 일반 사용자 계정으로 로그인해 주세요.";
+});
 $("ivSpecimenForm").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!currentAccount || currentAdmin) return;
+  if (!currentAccount) return;
   const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
   if (!pokemon) { $("ivSpecimenMessage").textContent = "먼저 포켓몬을 선택해 주세요."; return; }
   const values = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
