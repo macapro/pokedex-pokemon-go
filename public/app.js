@@ -48,10 +48,13 @@ function adminPokemonIdentityKey(item) {
       form = "검왕"; slug = "zacian-crowned";
     } else if (number === 889 && (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm))) {
       form = "방패왕"; slug = "zamazenta-crowned";
+    } else if (number === 889) {
+      // Zamazenta Hero of Many Battles is the same default Pokédex/GO form.
+      form = "기본폼"; slug = "zamazenta";
     } else if (form.includes("역전의용사") || form === "기본폼" ||
       /hero(?:ofmanybattles)?|역전의용사/.test(sourceForm)) {
-      // Hero of Many Battles is the single default GO form for both species.
-      form = "역전의용사"; slug = number === 888 ? "zacian" : "zamazenta";
+      // Zacian Hero of Many Battles remains its named default GO form.
+      form = "역전의용사"; slug = "zacian";
     }
   }
   return [number, form, slug || "폼미지정", normalize(item.gender_form || "")].join(":");
@@ -2205,7 +2208,8 @@ async function loadPublic() {
         )) return {...item, form_name: "노말타입", slug: "arceus"};
         if (number === 888 || number === 889) {
           const identity = adminPokemonIdentityKey(item);
-          if (identity.includes(":역전의용사:")) return {...item, form_name: "역전의 용사", slug: number === 888 ? "zacian" : "zamazenta"};
+          if (number === 889 && identity.includes(":기본폼:")) return {...item, form_name: "기본폼", slug: "zamazenta"};
+          if (number === 888 && identity.includes(":역전의용사:")) return {...item, form_name: "역전의 용사", slug: "zacian"};
         }
         return item;
       });
@@ -2265,7 +2269,7 @@ async function loadPublic() {
         const number = Number(item.national_number);
         if (number === 493) return {...item, rarity_category: "환상", form_name: "노말타입", slug: "arceus"};
         if (number === 888) return {...item, rarity_category: "전설", form_name: "역전의 용사", slug: "zacian"};
-        if (number === 889) return {...item, rarity_category: "전설", form_name: "역전의 용사", slug: "zamazenta"};
+        if (number === 889) return {...item, rarity_category: "전설", form_name: "기본폼", slug: "zamazenta"};
         return item;
       });
     }
@@ -2311,6 +2315,9 @@ async function loadPublic() {
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
       if (formCategory === "costume" && !formCategories.includes("costume") && (hasAssignedFormCategories || !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name))) return false;
+      // Zamazenta Hero is merged into its base species, not listed as a separate other form.
+      if (formCategory === "other_forms" && Number(p.national_number) === 889 &&
+          !/(crowned|왕관|방패왕)/i.test([p.form_name, p.english_name, p.slug].join(" "))) return false;
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
       if (formCategory === "type_forms" && !isTypeForm) return false;
       if (formCategory === "mega" && !isMegaForm) return false;
@@ -2350,18 +2357,18 @@ async function loadPublic() {
         key = "other:493:normal";
       }
 
-      // 자시안/자마젠타의 기본폼과 역전의 용사는 같은 GO 폼입니다.
-      // 왕관폼은 별도 폼으로 남깁니다.
-      if (formCategory === "other_forms" && [888, 889].includes(number) &&
-          !/(crowned|왕관|검왕|방패왕)/i.test(formText)) {
-        key = `other:${number}:hero`;
+      // 자시안 역전의 용사는 별도 명칭의 기본 GO 폼으로 유지합니다.
+      // 자마젠타 역전의 용사는 기본폼에 합치고, 왕관폼만 별도로 유지합니다.
+      if (formCategory === "other_forms" && number === 888 &&
+          !/(crowned|왕관|검왕)/i.test(formText)) {
+        key = "other:888:hero";
       }
 
       if (visibleKeys.has(key)) continue;
       visibleKeys.add(key);
       if (formCategory === "other_forms" && number === 493 && key === "other:493:normal") {
         uniqueItems.push({...item, form_name: "노말타입"});
-      } else if (formCategory === "other_forms" && [888, 889].includes(number) && key === `other:${number}:hero`) {
+      } else if (formCategory === "other_forms" && number === 888 && key === "other:888:hero") {
         uniqueItems.push({...item, form_name: "역전의 용사"});
       } else {
         uniqueItems.push(item);
