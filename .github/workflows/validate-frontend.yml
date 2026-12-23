@@ -76,4 +76,42 @@ jobs:
           if "goMoveCooldown" not in parser.ids:
               raise SystemExit("Missing goMoveCooldown admin input.")
           print("Frontend HTML identifiers, single photo input, and cooldown field are valid.")
+
+      - name: Validate duplicate Pokédex and GO data records
+        run: |
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from pathlib import Path
+
+          pokemon = json.loads(Path("public/data/pokemon.json").read_text(encoding="utf-8"))["items"]
+          go = json.loads(Path("public/data/details-go.json").read_text(encoding="utf-8"))
+
+          def assert_unique(rows, key_fn, label):
+              counts = Counter(key_fn(row) for row in rows)
+              duplicates = [key for key, count in counts.items() if count > 1]
+              if duplicates:
+                  sample = ", ".join(map(str, duplicates[:20]))
+                  raise SystemExit(f"{label} contains duplicate keys: {sample}")
+
+          assert_unique(pokemon, lambda row: row.get("id"), "Pokédex IDs")
+          assert_unique(
+              pokemon,
+              lambda row: (row.get("national_number"), row.get("slug")),
+              "Pokédex national-number/slug identities",
+          )
+          assert_unique(go.get("pokemon_go_stats", []), lambda row: row.get("pokemon_id"), "GO stats")
+          assert_unique(go.get("pokemon_go_moves", []), lambda row: row.get("id"), "GO move IDs")
+          assert_unique(
+              go.get("pokemon_go_learnsets", []),
+              lambda row: (
+                  row.get("pokemon_id"),
+                  row.get("form_name"),
+                  row.get("move_id"),
+                  row.get("move_slot"),
+              ),
+              "GO learnsets",
+          )
+          print("Pokédex IDs, form identities, GO stats, move IDs, and learnsets contain no duplicate keys.")
+          PY
           PY
