@@ -3107,6 +3107,7 @@ const GO_MOVE_CATEGORIES = {
   거다이기술: ["거다이기술", "거다이맥스", "GMAX", "MAX"],
   다이기술: ["다이기술", "다이맥스기술", "DYNAMAX", "MAX_MOVE"],
   Z기술: ["Z기술", "Z", "Z_MOVE", "Z-MOVE"],
+  "+기술": ["+기술", "PLUS", "PLUS_MOVE"],
   "테라스탈 기술": ["테라스탈 기술", "테라스탈기술", "TERASTAL", "TERASTAL_MOVE"]
 };
 const GO_CHARGED_SLOTS = new Set(["스페셜기술", "해방기술", "+기술"]);
@@ -3116,9 +3117,10 @@ function normalizeGoMoveCategory(category) {
     .find(([, aliases]) => aliases.includes(value) || aliases.includes(value.toUpperCase()))?.[0] || value;
 }
 function goLearnsetSlotCategory(slot) {
-  return GO_CHARGED_SLOTS.has(slot) ? "스페셜" : normalizeGoMoveCategory(slot);
+  return slot === "+기술" ? "+기술" : GO_CHARGED_SLOTS.has(slot) ? "스페셜" : normalizeGoMoveCategory(slot);
 }
 function goMoveListCategory(move) {
+  if (/[+＋]\\s*$/u.test(String(move.name_ko || move.name_en || "").trim())) return "+기술";
   if (String(move.name_ko || "").trim().startsWith("거다이")) {
     return "거다이기술";
   }
@@ -3193,6 +3195,7 @@ async function loadGoMoves() {
 
   renderList("노말", "goFastMoveList");
   renderList("스페셜", "goChargedMoveList");
+  renderList("+기술", "goPlusMoveList");
   renderList("거다이기술", "goMaxMoveList");
   renderList("다이기술", "goDynamaxMoveList");
   renderList("Z기술", "goZMoveList");
@@ -3207,7 +3210,7 @@ async function loadGoMoves() {
       if (!move) return;
 
       $("goMoveEditId").value = move.id;
-      $("goMoveSlot").value = normalizeGoMoveCategory(move.category);
+      $("goMoveSlot").value = goMoveListCategory(move);
       $("goMoveNameKo").value = move.name_ko || "";
       $("goMoveNameEn").value = move.name_en || "";
       $("goMoveType").value = move.move_type || "";
@@ -3250,7 +3253,7 @@ async function loadGoMoves() {
 $("goMoveCatalogSearch").addEventListener("input", () => {
   const query = $("goMoveCatalogSearch").value.trim().toLocaleLowerCase();
   let visibleMoves = 0;
-  document.querySelectorAll("#goFastMoveList .admin-row, #goChargedMoveList .admin-row, #goMaxMoveList .admin-row, #goZMoveList .admin-row").forEach(row => {
+  document.querySelectorAll(".move-admin-list .admin-row").forEach(row => {
     const matches = !query || row.textContent.toLocaleLowerCase().includes(query);
     row.hidden = !matches;
     if (matches) visibleMoves++;
