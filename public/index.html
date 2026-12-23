@@ -85,7 +85,17 @@
       <div class="account-actions"><button id="accountSubmit" class="primary" type="submit">로그인</button><button id="accountRegister" class="outline" type="button">새 계정 만들기</button></div>
     </form>
     <p id="accountMessage" class="message" role="status" aria-live="polite"></p>
-    <div id="accountSignedIn" class="account-signed-in" hidden><p></p><button id="accountLogout" class="outline" type="button">로그아웃</button><button id="accountDelete" class="outline danger-outline" type="button">계정과 보유 목록 삭제</button></div>
+    <div id="accountSignedIn" class="account-signed-in" hidden><p></p><button id="accountLogout" class="outline" type="button">로그아웃</button><button id="accountDelete" class="outline danger-outline" type="button">계정 삭제</button></div>
+  </dialog>
+  <dialog id="accountDeleteDialog" class="account-delete-dialog" aria-labelledby="accountDeleteTitle">
+    <div class="detail-header"><div><p class="eyebrow">ACCOUNT DELETION</p><h2 id="accountDeleteTitle">계정 삭제</h2></div><button id="accountDeleteClose" class="icon-btn" type="button" aria-label="닫기">×</button></div>
+    <p class="delete-warning">계정을 삭제하면 이 계정의 보유 포켓몬 목록도 함께 영구 삭제됩니다. 삭제 후에는 복구할 수 없습니다.</p>
+    <form id="accountDeleteForm" class="account-delete-form">
+      <label>본인 확인을 위해 비밀번호를 입력하세요<input id="accountDeletePassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required placeholder="현재 계정 비밀번호"></label>
+      <label class="delete-confirm"><input id="accountDeleteConfirm" type="checkbox" required> 계정과 보유 포켓몬 목록이 영구 삭제되는 것에 동의합니다.</label>
+      <p id="accountDeleteMessage" class="message" role="status" aria-live="polite"></p>
+      <div class="account-actions"><button id="accountDeleteCancel" class="outline" type="button">취소</button><button id="accountDeleteSubmit" class="primary danger-button" type="submit">계정 영구 삭제</button></div>
+    </form>
   </dialog>
   <dialog id="mainMovesDialog" class="main-moves-dialog" aria-labelledby="mainMovesTitle">
     <div class="detail-header"><div><p class="eyebrow">MAIN SERIES MOVES</p><h2 id="mainMovesTitle">본가 기술 검색</h2></div><button id="closeMainMoves" class="icon-btn" type="button" aria-label="닫기">×</button></div>
