@@ -98,6 +98,31 @@ function goCpAtLevel(stats, level, attackIV = 15, defenseIV = 15, staminaIV = 15
   return { cp: Math.max(10, cp), hp: Math.max(10, hp) };
 }
 function formatGoLevel(level) { return Number.isInteger(Number(level)) ? String(level) : Number(level).toFixed(1); }
+function findIvCpHpCandidates(stats, targetCp, targetHp) {
+  const cpTarget = targetCp == null || targetCp === "" ? null : Number(targetCp);
+  const hpTarget = targetHp == null || targetHp === "" ? null : Number(targetHp);
+  if ((!Number.isInteger(cpTarget) || cpTarget <= 0) && (!Number.isInteger(hpTarget) || hpTarget <= 0)) return [];
+  const matches = [];
+  for (let level = 1; level <= 50.5; level += 0.5) {
+    for (let attack = 0; attack <= 15; attack++) {
+      for (let defense = 0; defense <= 15; defense++) {
+        for (let stamina = 0; stamina <= 15; stamina++) {
+          const value = goCpAtLevel(stats, level, attack, defense, stamina);
+          if (!value || (cpTarget != null && Number.isInteger(cpTarget) && value.cp !== cpTarget) ||
+              (hpTarget != null && Number.isInteger(hpTarget) && value.hp !== hpTarget)) continue;
+          matches.push({level, attack, defense, stamina, cp:value.cp, hp:value.hp});
+        }
+      }
+    }
+  }
+  return matches;
+}
+function renderIvCpHpCandidates(matches, targetCp, targetHp) {
+  if (!matches.length) return '<section class="iv-cp-search"><h3>CP · HP로 찾은 개체값</h3><p class="empty">입력한 CP · HP와 일치하는 조합을 찾지 못했습니다. 포켓몬 폼과 수치를 확인해 주세요.</p></section>';
+  const shown = matches.slice(0, 100);
+  return `<section class="iv-cp-search"><h3>CP · HP로 찾은 개체값</h3><p class="muted">조건: ${targetCp ? `CP ${targetCp}` : "CP 미입력"} · ${targetHp ? `HP ${targetHp}` : "HP 미입력"} / 가능한 조합 ${matches.length}개${matches.length > shown.length ? " · 상위 100개 표시" : ""}</p><div class="level-cp-grid"><table><thead><tr><th>레벨</th><th>공격</th><th>방어</th><th>HP IV</th><th>CP</th><th>HP</th></tr></thead><tbody>${shown.map(row => `<tr><th>${formatGoLevel(row.level)}</th><td>${row.attack}</td><td>${row.defense}</td><td>${row.stamina}</td><td>${row.cp}</td><td>${row.hp}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+
 function renderIvPowerUpTable(stats, attackIV, defenseIV, staminaIV) {
   const levels = [];
   for (let level = 1; level <= 51; level += 0.5) levels.push(Number(level.toFixed(1)));
@@ -1161,15 +1186,44 @@ async function showIvIvResult() {
   const requestId = ++ivResultRequestId;
   const rawValues = ["ivAttackInput","ivDefenseInput","ivStaminaInput"].map(id => $(id).value.trim());
   const values = rawValues.map(Number);
-  if (rawValues.some(value => value === "") || !values.every(value => Number.isInteger(value) && value >= 0 && value <= 15)) {
-    $("ivCalculatorResults").innerHTML = '<p class="empty">평가 사진을 첨부하거나 공격·방어·HP IV를 각각 0~15로 입력해 주세요.</p>';
+  const targetCp = $("ivTargetCpInput").value.trim();
+  const targetHp = $("ivTargetHpInput").value.trim();
+  const hasValidIv = rawValues.every(value => value !== "") && values.every(value => Number.isInteger(value) && value >= 0 && value <= 15);
+  const hasCpHp = targetCp !== "" || targetHp !== "";
+  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+  if (!hasValidIv && hasCpHp) {
+    if (!pokemon) {
+      $("ivCalculatorResults").innerHTML = '<p class="empty">CP · HP로 개체값을 찾으려면 포켓몬을 먼저 선택해 주세요.</p>';
+      return;
+    }
+    if ((targetCp && (!/^\\d+$/.test(targetCp) || Number(targetCp) <= 0)) ||
+        (targetHp && (!/^\\d+$/.test(targetHp) || Number(targetHp) <= 0))) {
+      $("ivCalculatorResults").innerHTML = '<p class="empty">CP와 HP는 1 이상의 정수로 입력해 주세요.</p>';
+      return;
+    }
+    $("ivCalculatorResults").innerHTML = '<p class="empty">가능한 레벨과 개체값 조합을 계산하고 있습니다…</p>';
+    try {
+      const stats = await getIvPokemonGoStats(pokemon);
+      if (requestId !== ivResultRequestId) return;
+      if (!stats || ![stats.attack, stats.defense, stats.stamina].every(value => Number.isFinite(Number(value)) && Number(value) > 0)) {
+        $("ivCalculatorResults").innerHTML = '<p class="empty">선택한 포켓몬 폼의 Pokémon GO 기본 능력치가 없어 계산할 수 없습니다. 관리자 센터의 GO 능력치를 확인해 주세요.</p>';
+        return;
+      }
+      const matches = findIvCpHpCandidates(stats, targetCp, targetHp);
+      $("ivCalculatorResults").innerHTML = renderIvCpHpCandidates(matches, targetCp, targetHp);
+    } catch (error) {
+      if (requestId === ivResultRequestId) $("ivCalculatorResults").innerHTML = `<p class="empty">CP · HP 역산 중 오류: ${esc(error.message)}</p>`;
+    }
+    return;
+  }
+  if (!hasValidIv) {
+    $("ivCalculatorResults").innerHTML = '<p class="empty">평가 사진을 첨부하거나 공격·방어·HP IV를 각각 0~15로 입력해 주세요. CP · HP만으로도 가능한 조합을 찾을 수 있습니다.</p>';
     return;
   }
   const [attack, defense, stamina] = values;
   const total = attack + defense + stamina;
   const percent = Math.floor(total / 45 * 100);
   const stars = total === 45 ? "별 3개 · 완벽한 개체" : total >= 37 ? "별 3개" : total >= 30 ? "별 2개" : total >= 23 ? "별 1개" : "별 0개";
-  const pokemon = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
   const result = $("ivCalculatorResults");
   result.innerHTML = `
     <section class="iv-summary-card">
@@ -1197,6 +1251,10 @@ async function showIvIvResult() {
     }
     result.querySelector(".empty")?.remove();
     result.insertAdjacentHTML("beforeend", renderIvPowerUpTable(stats, attack, defense, stamina));
+    if (targetCp || targetHp) {
+      const matches = findIvCpHpCandidates(stats, targetCp, targetHp);
+      result.insertAdjacentHTML("beforeend", renderIvCpHpCandidates(matches, targetCp, targetHp));
+    }
   } catch (error) {
     if (requestId !== ivResultRequestId) return;
     result.insertAdjacentHTML("beforeend", `<p class="empty">레벨별 CP · HP 계산 자료를 불러오지 못했습니다: ${esc(error.message)}</p>`);
