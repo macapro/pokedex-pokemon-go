@@ -1115,18 +1115,23 @@ async function getMainMoveSummaries(pokemonIds) {
 function expandFormSpecificMainMoveLearners(moveMap, pokemonIndex) {
   const formSpecificMoves = new Map([["멀티어택", 773], ["심판의뭉치", 493], ["거수참", 888], ["거수탄", 889]]);
   for (const [moveName, nationalNumber] of formSpecificMoves) {
-    const move = moveMap.get(moveName);
-    if (!move) continue;
     const forms = pokemonIndex.filter(pokemon => Number(pokemon.national_number) === nationalNumber);
-    const base = forms.find(pokemon => Number(pokemon.is_base_form) === 1 || pokemon.form_name === "기본폼" || pokemon.form_name === "노말타입");
-    if (!base || !move.pokemon.some(pokemon => Number(pokemon.id) === Number(base.id))) continue;
+    if (!forms.length) continue;
+    // Signature moves must remain searchable even when the source learnset shard
+    // or live API has no row for the base form.
+    let move = moveMap.get(moveName);
+    if (!move && (moveName === "거수참" || moveName === "거수탄")) {
+      move = {name: moveName, generations: [8], pokemon: []};
+      moveMap.set(moveName, move);
+    }
+    if (!move) continue;
+    if (!Array.isArray(move.pokemon)) move.pokemon = [];
     const eligibleForms = moveName === "거수참"
       ? forms.filter(form => /검왕|crowned.?sword/i.test(`${form.form_name || ""} ${form.slug || ""}`))
       : moveName === "거수탄"
         ? forms.filter(form => /방패왕|crowned.?shield/i.test(`${form.form_name || ""} ${form.slug || ""}`))
         : forms;
-    // Remove the base form and every other form of this species before adding
-    // only the explicitly eligible Crowned form for these two signature moves.
+    // These signature moves are exclusive to their Crowned forms.
     if (moveName === "거수참" || moveName === "거수탄") {
       const speciesIds = new Set(forms.map(form => Number(form.id)));
       move.pokemon = move.pokemon.filter(pokemon => !speciesIds.has(Number(pokemon.id)));
@@ -1162,7 +1167,7 @@ async function getPublicMainMoveDex() {
       }));
       const moveMap = new Map(moveEntries.map(move => [move.name, move]));
       expandFormSpecificMainMoveLearners(moveMap, pokemon);
-      return moveEntries.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+      return [...moveMap.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"));
     })().catch(error => {
       publicMainMoveDexPromise = null;
       throw error;
