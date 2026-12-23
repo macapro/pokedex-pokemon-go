@@ -161,6 +161,34 @@ jobs:
           if missing:
               raise SystemExit("Missing Zacian/Zamazenta detail form selector logic: " + "; ".join(missing))
 
+          # Crowned forms are independent Pokédex entries, not a detail-screen selector.
+          dex_rows = json.loads(Path("public/data/pokemon.json").read_text(encoding="utf-8"))["items"]
+          expected_forms = {
+              (888, "역전의 용사", "Hero", 889, "페어리", ""): 889,
+              (888, "검왕", "Crowned_sword", 8000000000088801, "페어리", "강철"): 889,
+              (889, "역전의 용사", "Hero", 890, "격투", ""): 890,
+              (889, "방패왕", "Crowned_shield", 8000000000088901, "격투", "강철"): 890,
+          }
+          for (dex, form_ko, form_en, expected_id, type1, type2), go_species_id in expected_forms.items():
+              row = next((item for item in dex_rows if int(item.get("national_number", 0)) == dex
+                          and item.get("form_name") == form_ko and item.get("form_name_en") == form_en), None)
+              if not row:
+                  raise SystemExit(f"Missing independent form entry: {dex}/{form_ko}")
+              if int(row["id"]) != expected_id or int(row.get("go_species_id", row["id"])) != go_species_id:
+                  raise SystemExit(f"Wrong internal/canonical ID for {dex}/{form_ko}: {row}")
+              if row.get("type1") != type1 or (row.get("type2") or "") != type2:
+                  raise SystemExit(f"Wrong typing for {dex}/{form_ko}: {row}")
+          if "data-legendary-form" in app or "getLegendaryFormOptions" in app:
+              raise SystemExit("Legacy detail form selector must be removed.")
+          for fragment in [
+              "async function getStaticPokemonDetail(id)",
+              "const goSpeciesId = Number(pokemon.go_species_id || pokemon.id)",
+              "Number(row.pokemon_id) === goSpeciesId && row.battle_mode === \"raid\"",
+              "legendaryFormLabel",
+          ]:
+              if fragment not in app:
+                  raise SystemExit(f"Missing independent form detail logic: {fragment}")
+          print("Zacian and Zamazenta are published as independent Hero/Crowned Pokédex entries with canonical GO data mapping.")
           # Signature moves are injected as form-scoped learnsets by mergeGoData.
           signature_checks = [
               'pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000001',
