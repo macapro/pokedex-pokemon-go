@@ -1412,7 +1412,7 @@ function resetIvSpecimenEditor() {
   ivSpecimenPhotoExisting = "";
   $("ivSpecimenId").value = "";
   $("ivSpecimenNickname").value = "";
-  for (const id of ["ivSpecimenCp","ivSpecimenHp","ivSpecimenAttack","ivSpecimenDefense"]) $(id).value = "";
+  for (const id of ["ivSpecimenCp","ivSpecimenHp"]) $(id).value = "";
   $("ivSpecimenObservedAt").value = localDateInputValue();
   $("ivSpecimenFastMove").value = "";
   $("ivSpecimenChargedMove").value = "";
@@ -1438,7 +1438,7 @@ async function loadIvSpecimens() {
         ${imageUrl ? `<img class="iv-specimen-artwork" src="${esc(imageUrl)}" alt="${esc(displayName)}" loading="lazy" onerror="this.hidden=true">` : ""}
         <div class="iv-specimen-card-content">
           <div class="iv-summary-heading"><strong>${esc(displayName)} · ${esc(row.form_name || pokemon?.form_name || "기본폼")}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
-          <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 ${row.iv_attack ?? "—"}/15 · 방어 ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
+          <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 IV ${row.iv_attack ?? "—"}/15 · 방어 IV ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
           <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")}</p>
           <div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>
         </div>
@@ -1469,7 +1469,6 @@ $("ivSpecimenForm").addEventListener("submit", async event => {
       pokemon_id: Number(pokemon.id), form_name: pokemon.form_name || "기본폼",
       nickname: $("ivSpecimenNickname").value.trim(),
       cp: $("ivSpecimenCp").value, hp: $("ivSpecimenHp").value,
-      attack: $("ivSpecimenAttack").value, defense: $("ivSpecimenDefense").value,
       iv_attack: Number(values[0]), iv_defense: Number(values[1]), iv_stamina: Number(values[2]),
       fast_move_id: $("ivSpecimenFastMove").value || null,
       charged_move_id: $("ivSpecimenChargedMove").value || null,
@@ -1497,7 +1496,7 @@ $("ivSpecimenList").addEventListener("click",async event => {
     $("ivDefenseInput").value = row.iv_defense ?? "";
     $("ivStaminaInput").value = row.iv_stamina ?? "";
     $("ivSpecimenNickname").value = row.nickname || "";
-    for (const [id,key] of [["ivSpecimenCp","cp"],["ivSpecimenHp","hp"],["ivSpecimenAttack","attack"],["ivSpecimenDefense","defense"],["ivSpecimenObservedAt","observed_at"]]) $(id).value = row[key] ?? "";
+    for (const [id,key] of [["ivSpecimenCp","cp"],["ivSpecimenHp","hp"],["ivSpecimenObservedAt","observed_at"]]) $(id).value = row[key] ?? "";
     await loadIvSpecimenMoves(ivPokemonItems.find(p=>Number(p.id)===Number(row.pokemon_id)));
     $("ivSpecimenFastMove").value = row.fast_move_id || "";
     $("ivSpecimenChargedMove").value = row.charged_move_id || "";
