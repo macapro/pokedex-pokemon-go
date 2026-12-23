@@ -1451,22 +1451,31 @@ async function loadIvSpecimenMoves(pokemon, savedSpecimen = null) {
     const {go} = await getStaticDetailData();
     const rows = (go.pokemon_go_learnsets || []).filter(row => Number(row.pokemon_id) === Number(pokemon.id));
     const exact = rows.filter(row => String(row.form_name || "기본폼") === String(pokemon.form_name || "기본폼"));
-    const usable = exact.length ? exact : rows.filter(row => ["기본폼",""].includes(String(row.form_name || "기본폼")));
+    const baseRows = rows.filter(row => ["기본폼",""].includes(String(row.form_name || "기본폼")));
     const moves = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id),move]));
+    const rowMatchesSlot = (row, slot) => {
+      const move = moves.get(Number(row.move_id));
+      if (!move) return false;
+      const rowCategory = goLearnsetSlotCategory(String(row.move_slot || ""));
+      const moveCategory = goMoveListCategory(move);
+      return slot.kind === "fast"
+        ? ["노말","노말기술"].includes(rowCategory) || normalizeGoMoveCategory(move.category) === "노말"
+        : slot.kind === "charged"
+          ? (GO_CHARGED_SLOTS.has(String(row.move_slot || "")) || ["스페셜","스페셜기술"].includes(rowCategory)) && moveCategory !== "+기술"
+          : moveCategory === slot.category || normalizeGoMoveCategory(row.move_slot) === slot.category;
+    };
     for (const slot of slots) {
       const select = $(slot.id);
       const chosen = new Map();
-      for (const row of usable) {
+      const preferredRows = exact.length ? exact : baseRows;
+      let matchingRows = preferredRows.filter(row => rowMatchesSlot(row, slot));
+      // A form may define only its special move categories; fill missing slots from the base form.
+      if (!matchingRows.length && exact.length && String(pokemon.form_name || "기본폼") !== "기본폼") {
+        matchingRows = baseRows.filter(row => rowMatchesSlot(row, slot));
+      }
+      for (const row of matchingRows) {
         const move = moves.get(Number(row.move_id));
-        if (!move) continue;
-        const rowCategory = goLearnsetSlotCategory(String(row.move_slot || ""));
-        const moveCategory = goMoveListCategory(move);
-        const matches = slot.kind === "fast"
-          ? ["노말","노말기술"].includes(rowCategory) || normalizeGoMoveCategory(move.category) === "노말"
-          : slot.kind === "charged"
-            ? (GO_CHARGED_SLOTS.has(String(row.move_slot || "")) || ["스페셜","스페셜기술"].includes(rowCategory)) && moveCategory !== "+기술"
-            : moveCategory === slot.category || normalizeGoMoveCategory(row.move_slot) === slot.category;
-        if (matches) chosen.set(Number(move.id), move);
+        if (move) chosen.set(Number(move.id), move);
       }
       for (const move of [...chosen.values()].sort((a,b)=>String(a.name_ko || a.name_en).localeCompare(String(b.name_ko || b.name_en),"ko"))) {
         const option = document.createElement("option");
