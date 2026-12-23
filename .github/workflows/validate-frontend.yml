@@ -76,6 +76,7 @@ jobs:
           if "goMoveCooldown" not in parser.ids:
               raise SystemExit("Missing goMoveCooldown admin input.")
           print("Frontend HTML identifiers, single photo input, and cooldown field are valid.")
+          PY
 
       - name: Validate duplicate Pokédex and GO data records
         run: |
@@ -113,5 +114,4 @@ jobs:
               "GO learnsets",
           )
           print("Pokédex IDs, form identities, GO stats, move IDs, and learnsets contain no duplicate keys.")
-          PY
           PY
