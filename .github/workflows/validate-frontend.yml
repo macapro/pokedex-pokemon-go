@@ -4,12 +4,20 @@ on:
   pull_request:
     paths:
       - "public/**"
+      - "functions/**"
+      - "docs/**"
+      - "worker/**"
+      - "wrangler.toml"
       - ".github/workflows/validate-frontend.yml"
   push:
     branches:
       - main
     paths:
       - "public/**"
+      - "functions/**"
+      - "docs/**"
+      - "worker/**"
+      - "wrangler.toml"
       - ".github/workflows/validate-frontend.yml"
 
 permissions:
@@ -22,8 +30,22 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Validate JavaScript syntax
+      - name: Validate frontend JavaScript syntax
         run: node --check public/app.js
+
+      - name: Validate Pages API proxy syntax
+        run: node --input-type=module --check < "functions/api/[[path]].js"
+
+      - name: Validate public and private runtime boundary
+        shell: bash
+        run: |
+          test -f "functions/api/[[path]].js"
+          grep -q "pokedex-pokemon-go-private.gaiogaang16.workers.dev" "functions/api/[[path]].js"
+          if [[ -e wrangler.toml || -d worker ]]; then
+            echo "::error::Public repository must not contain the obsolete Worker runtime or Wrangler Worker configuration."
+            exit 1
+          fi
+          echo "Public Pages proxy is present; obsolete public Worker runtime is absent."
 
       - name: Validate HTML identifiers and calculator inputs
         run: |
