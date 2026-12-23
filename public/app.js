@@ -862,9 +862,6 @@ function card(p, options = {}) {
     ? ({"10%": "10%폼", "50%": "50%폼", "퍼펙트폼": "퍼펙트폼"}[zygardeMatch[1]] || zygardeMatch[1])
     : "";
   const arceusNormalTypeLabel = options.showArceusNormalTypeForm && Number(p.national_number) === 493 ? "노말타입폼" : "";
-  const legendaryFormLabel = [888, 889].includes(Number(p.national_number))
-    ? (["", "기본폼", "기본"].includes(String(p.form_name || "")) ? "역전의 용사" : formNameKo(p.form_name))
-    : "";
   const displayName = zygardeMatch ? "지가르데" : pokemonDisplayName(p);
   const ownedPokemonId = Number(p.go_species_id || p.id);
 
@@ -889,7 +886,6 @@ function card(p, options = {}) {
         ${esc(displayName)}
         ${zygardeFormLabel ? `<small>${esc(zygardeFormLabel)}</small>` : ""}
         ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
-        ${legendaryFormLabel ? `<small>${esc(legendaryFormLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
       <button class="owned-toggle${ownedPokemonIds.has(ownedPokemonId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${ownedPokemonId}" aria-pressed="${ownedPokemonIds.has(ownedPokemonId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedPokemonIds.has(ownedPokemonId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
@@ -2453,10 +2449,7 @@ async function openPokemonDetail(id) {
        ? { ...(baseStats || {}), ...(directStats || {}), ...Object.fromEntries(statFields.map(field => [field, directStats?.[field] ?? baseStats?.[field] ?? null])) }
        : null;
 
-    const detailFormLabel = [888, 889].includes(Number(p.national_number))
-      ? (["", "기본폼", "기본"].includes(String(p.form_name || "")) ? "역전의 용사" : formNameKo(p.form_name))
-      : "";
-    $("detailTitle").textContent = detailFormLabel ? `${p.korean_name} · ${detailFormLabel}` : p.korean_name;
+    $("detailTitle").textContent = pokemonDisplayName(p);
 
     const normalImageUrl = p.home_image_url || p.image_url || defaultPokemonArtwork(p);
     const shinyImageUrl = p.home_shiny_image_url || p.shiny_image_url || "";
