@@ -853,7 +853,7 @@ async function getPublishedPokemonIndex() {
         if (!Array.isArray(data.items)) throw new Error("공유 도감 데이터 형식이 올바르지 않습니다.");
         let staticItems = [];
         try {
-          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261220-typed-form-moves-2");
+          const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-mega-z-delphox-fix");
           if (Array.isArray(snapshot.items)) staticItems = snapshot.items;
         } catch { /* The database remains usable when the static mirror is unavailable. */ }
         const items = await mergePendingOfflinePokemon(mergePokemonIndexes(staticItems, data.items));
@@ -2168,7 +2168,9 @@ async function loadPublic() {
       if (query && !name.includes(query)) return false;
       // 기본 상태와 전설·환상 분류에서는 실제 기본 포켓몬만 보여준다.
       const specialMegaOrGmax = /mega|primal|gigantamax|gmax|메가|원시회귀|거다이맥스/i.test(String(p.form_name || "")) || formCategories.some(category => ["mega", "gigantamax"].includes(category));
-      if ((!formCategory || formCategory === "legendary" || formCategory === "mythical") && (Number(p.is_base_form) !== 1 || specialMegaOrGmax)) return false;
+      // "모든 폼 보기" must include Mega, Mega Z and Gigantamax entries;
+      // only the default/rarity views intentionally restrict to base Pokémon.
+      if ((formCategory === "" || formCategory === "legendary" || formCategory === "mythical") && (Number(p.is_base_form) !== 1 || specialMegaOrGmax)) return false;
       if (formCategory === "legendary" && p.rarity_category !== "전설") return false;
       if (formCategory === "mythical" && p.rarity_category !== "환상") return false;
       if (type && p.type1 !== type && p.type2 !== type) return false;
