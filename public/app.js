@@ -2022,29 +2022,29 @@ async function openPokemonDetail(id) {
         </section>
       ` : ""}
 
-      \${goMoveSection("노말기술", "노말")}
-      \${goMoveSection("스페셜기술", "스페셜")}
-      \${goMoveSection("거다이기술", "거다이기술")}
-      \${goMoveSection("Z기술", "Z기술")}
-      \${isAdmin ? '<div class="detail-admin-actions"><button type="button" class="outline" id="detailOpenGoAdmin">관리자 기술 수정</button></div>' : ""}
-      \${!isLoggedInUser || isAdmin ? section("레이드 추천 노말기술",
+      ${goMoveSection("노말기술", "노말")}
+      ${goMoveSection("스페셜기술", "스페셜")}
+      ${goMoveSection("거다이기술", "거다이기술")}
+      ${goMoveSection("Z기술", "Z기술")}
+      ${isAdmin ? '<div class="detail-admin-actions"><button type="button" class="outline" id="detailOpenGoAdmin">관리자 기술 수정</button></div>' : ""}
+      ${!isLoggedInUser || isAdmin ? section("레이드 추천 노말기술",
         (data.go_recommendations || []).filter(m => m.move_slot === "FAST"),
         m => item(m.name_ko || m.name_en,
-          \`\${m.move_type || "-"} · 위력 \${m.power ?? "-"} · 에너지 \${m.energy ?? "-"} · \${formatGoMoveCooldown(m)}\`)
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) + section("레이드 추천 스페셜기술",
         (data.go_recommendations || []).filter(m => m.move_slot === "CHARGED"),
         m => item(m.name_ko || m.name_en,
-          \`\${m.move_type || "-"} · 위력 \${m.power ?? "-"} · 에너지 \${m.energy ?? "-"} · \${formatGoMoveCooldown(m)}\`)
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) + section("레이드 추천 거다이기술",
         (data.go_recommendations || []).filter(m => m.move_slot === "GMAX"),
         m => item(m.name_ko || m.name_en,
-          \`\${m.move_type || "-"} · 위력 \${m.power ?? "-"} · 에너지 \${m.energy ?? "-"} · \${formatGoMoveCooldown(m)}\`)
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) + section("레이드 추천 Z기술",
         (data.go_recommendations || []).filter(m => m.move_slot === "Z"),
         m => item(m.name_ko || m.name_en,
-          \`\${m.move_type || "-"} · 위력 \${m.power ?? "-"} · 에너지 \${m.energy ?? "-"} · \${formatGoMoveCooldown(m)}\`)
+          `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) : ""}
-      \${stats?.attack != null && stats?.defense != null && stats?.stamina != null ? renderDetailGoLevelTable(stats, isAdmin) : ""}
+      ${stats?.attack != null && stats?.defense != null && stats?.stamina != null ? renderDetailGoLevelTable(stats, isAdmin) : ""}
 
     ${section("폼", data.forms,
   f => item(
