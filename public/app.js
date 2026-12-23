@@ -2315,9 +2315,7 @@ async function loadPublic() {
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
       if (formCategory === "costume" && !formCategories.includes("costume") && (hasAssignedFormCategories || !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name))) return false;
-      // Zamazenta Hero is merged into its base species, not listed as a separate other form.
-      if (formCategory === "other_forms" && Number(p.national_number) === 889 &&
-          !/(crowned|왕관|방패왕)/i.test([p.form_name, p.english_name, p.slug].join(" "))) return false;
+       // Zamazenta Hero and Crowned Shield are both shown once in other forms.
       if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
       if (formCategory === "type_forms" && !isTypeForm) return false;
       if (formCategory === "mega" && !isMegaForm) return false;
@@ -2357,11 +2355,15 @@ async function loadPublic() {
         key = "other:493:normal";
       }
 
-      // 자시안 역전의 용사는 별도 명칭의 기본 GO 폼으로 유지합니다.
-      // 자마젠타 역전의 용사는 기본폼에 합치고, 왕관폼만 별도로 유지합니다.
+      // 자시안과 자마젠타 역전의 용사는 기타폼에 각각 한 번 표시합니다.
+      // 자마젠타 방패왕도 별도 항목으로 유지합니다.
       if (formCategory === "other_forms" && number === 888 &&
           !/(crowned|왕관|검왕)/i.test(formText)) {
         key = "other:888:hero";
+      }
+      if (formCategory === "other_forms" && number === 889 &&
+          !/(crowned|왕관|방패왕)/i.test(formText)) {
+        key = "other:889:hero";
       }
 
       if (visibleKeys.has(key)) continue;
@@ -2369,6 +2371,8 @@ async function loadPublic() {
       if (formCategory === "other_forms" && number === 493 && key === "other:493:normal") {
         uniqueItems.push({...item, form_name: "노말타입"});
       } else if (formCategory === "other_forms" && number === 888 && key === "other:888:hero") {
+        uniqueItems.push({...item, form_name: "역전의 용사"});
+      } else if (formCategory === "other_forms" && number === 889 && key === "other:889:hero") {
         uniqueItems.push({...item, form_name: "역전의 용사"});
       } else {
         uniqueItems.push(item);
