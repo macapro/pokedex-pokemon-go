@@ -11,7 +11,7 @@ function adminPokemonIdentityKey(item) {
   };
   let number = Number(item.national_number) || 0;
   let form = normalize(item.form_name || "기본폼");
-  const slug = normalize(item.slug || "");
+  let slug = normalize(item.slug || "");
   const koreanName = normalize(item.korean_name || "");
   const englishName = normalize(item.english_name || "");
   const name = koreanName || englishName;
