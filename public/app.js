@@ -3218,7 +3218,13 @@ async function loadAdmin(force = false) {
     ).join("");
     enhanceSearchableSelect("pokemonEditPicker", "포켓몬 이름 또는 도감 번호 검색");
 
-    await Promise.all([loadAdminGoStats(), loadGoMoves(), loadMainMoves()]);
+    // 기술 목록 조회 실패가 다른 관리자 데이터 로딩까지 중단하지 않도록 분리한다.
+    const goMoveLoad = loadGoMoves().then(() => {
+      $("goMoveMessage").textContent = "";
+    }).catch(error => {
+      $("goMoveMessage").textContent = `기술 목록을 불러오지 못했습니다: ${error.message}`;
+    });
+    await Promise.all([loadAdminGoStats(), loadMainMoves(), goMoveLoad]);
     await Promise.all([loadRaidRecommendations(), loadGoLearnsets()]);
     await loadMainLearnsets();
 
