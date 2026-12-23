@@ -702,7 +702,8 @@ async function refreshAccount() {
     ownedPokemonIds = new Set();
   }
   updateAccountControls();
-  if (currentAccount && !currentAdmin) void loadIvSpecimens();
+  if (currentAccount && !currentAdmin) void ensureIvPokemonItems().then(loadIvSpecimens).catch(loadIvSpecimens);
+  else if ($("mySpecimensSection")) $("mySpecimensSection").hidden = true;
   if ($("grid").children.length) loadPublic();
 }
 async function submitAccount(mode) {
@@ -1419,34 +1420,52 @@ function resetIvSpecimenEditor() {
   $("ivSpecimenSave").textContent = "내 포켓몬에 저장";
   $("ivSpecimenCancelEdit").hidden = true;
 }
-async function loadIvSpecimens() {
-  const panel = $("ivSpecimenPanel");
-  if (!currentAccount || currentAdmin || !panel || panel.hidden) return;
-  const list = $("ivSpecimenList");
-  list.innerHTML = '<p class="empty">개체 기록을 불러오는 중입니다…</p>';
-  try {
-    const data = await api("/api/account/specimens");
-    const selected = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
-    const rows = (data.specimens || []).filter(row => !selected || Number(row.pokemon_id) === Number(selected.id));
-    list.innerHTML = rows.length ? rows.map(row => {
-      const pokemon = ivPokemonItems.find(item => Number(item.id) === Number(row.pokemon_id));
-      // 사용자가 저장한 실제 포켓몬 사진을 우선 표시하고, 사진이 없는 기존 기록만 도감 이미지로 대체합니다.
-      const imageUrl = row.photo_data || (pokemon ? getIvPokemonImage(pokemon) : "");
-      const displayName = row.nickname || row.korean_name || pokemon?.korean_name || selected?.korean_name || "포켓몬";
-      return `
+function renderIvSpecimenCards(rows, showActions = false) {
+  return rows.length ? rows.map(row => {
+    const pokemon = ivPokemonItems.find(item => Number(item.id) === Number(row.pokemon_id));
+    const imageUrl = row.photo_data || (pokemon ? getIvPokemonImage(pokemon) : "");
+    const displayName = row.nickname || row.korean_name || pokemon?.korean_name || "포켓몬";
+    return `
       <article class="iv-summary-card iv-specimen-card">
         ${imageUrl ? `<img class="iv-specimen-artwork" src="${esc(imageUrl)}" alt="${esc(displayName)}" loading="lazy" onerror="this.hidden=true">` : ""}
         <div class="iv-specimen-card-content">
           <div class="iv-summary-heading"><strong>${esc(displayName)} · ${esc(row.form_name || pokemon?.form_name || "기본폼")}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
           <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 IV ${row.iv_attack ?? "—"}/15 · 방어 IV ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
           <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")}</p>
-          <div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>
+          ${showActions ? `<div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>` : ""}
         </div>
       </article>`;
-    }).join("") : '<p class="empty">선택한 포켓몬의 저장 기록이 없습니다.</p>';
-    list._specimens = data.specimens || [];
+  }).join("") : '<p class="empty">저장한 포켓몬이 없습니다.</p>';
+}
+async function loadIvSpecimens() {
+  const panel = $("ivSpecimenPanel");
+  const overview = $("mySpecimensSection");
+  if (!currentAccount || currentAdmin) {
+    if (overview) overview.hidden = true;
+    return;
+  }
+  if (overview) overview.hidden = false;
+  const overviewList = $("mySpecimenList");
+  const list = $("ivSpecimenList");
+  if (overviewList) overviewList.innerHTML = '<p class="empty">저장 기록을 불러오는 중입니다…</p>';
+  if (list && panel && !panel.hidden) list.innerHTML = '<p class="empty">개체 기록을 불러오는 중입니다…</p>';
+  try {
+    const data = await api("/api/account/specimens");
+    const allRows = data.specimens || [];
+    if (overviewList) {
+      overviewList.innerHTML = renderIvSpecimenCards(allRows, false);
+      $("mySpecimenCount").textContent = allRows.length + "마리";
+    }
+    const selected = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
+    const rows = selected ? allRows.filter(row => Number(row.pokemon_id) === Number(selected.id)) : allRows;
+    if (list && panel && !panel.hidden) {
+      list.innerHTML = renderIvSpecimenCards(rows, true);
+      if (!rows.length) list.innerHTML = '<p class="empty">선택한 포켓몬의 저장 기록이 없습니다.</p>';
+      list._specimens = allRows;
+    }
   } catch (error) {
-    list.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
+    if (overviewList) overviewList.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
+    if (list && panel && !panel.hidden) list.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
   }
 }
 $("ivSpecimenForm").addEventListener("submit", async event => {
