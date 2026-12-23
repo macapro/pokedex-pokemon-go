@@ -3167,9 +3167,9 @@ function goLearnsetSlotCategory(slot) {
 function goMoveListCategory(move) {
   if (/[+＋]\s*$/u.test(String(move.name_ko || move.name_en || "").trim())) return "+기술";
   if (String(move.name_ko || "").trim().startsWith("거다이")) {
-    return "거다이기술";
+    return "거다이맥스기술";
   }
-  if (/\(z\)\s*$/i.test(String(move.name_ko || "").trim())) {
+  if (/\(z\)\s*$/i.test(String(move.name_ko || "").trim()) || normalizeGoMoveCategory(move.category) === "Z기술") {
     return "Z기술";
   }
   return normalizeGoMoveCategory(move.category);
