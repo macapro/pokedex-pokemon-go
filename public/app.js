@@ -664,6 +664,8 @@ function updateAccountControls() {
     if (label) label.textContent = `${currentAccount || ""} 계정으로 로그인됨 · 내 보유 목록은 이 계정에서만 보여요.`;
   }
   document.querySelectorAll(".owned-toggle").forEach(button => {
+    // 로그인하지 않은 일반 방문자에게는 개인 보유 UI 자체를 노출하지 않는다.
+    button.hidden = !currentAccount;
     const isOwned = ownedPokemonIds.has(Number(button.dataset.ownedPokemonId));
     button.setAttribute("aria-pressed", String(isOwned));
     button.innerHTML = `<span aria-hidden="true">${isOwned ? "✓" : "☐"}</span> ${isOwned ? "보유 등록됨" : "내 포켓몬으로 등록"}`;
@@ -671,6 +673,7 @@ function updateAccountControls() {
   });
   const filter = $("ownedFilter");
   if (filter) {
+    filter.hidden = !currentAccount;
     filter.setAttribute("aria-pressed", String(filter.dataset.active === "true"));
     filter.textContent = `${filter.dataset.active === "true" ? "☑" : "☐"} 내 포켓몬만`;
   }
@@ -723,6 +726,7 @@ $("accountLogout").addEventListener("click", async () => {
   try { await api("/api/account/logout", {method:"POST"}); } catch {}
   currentAccount = null;
   ownedPokemonIds = new Set();
+  $("ownedFilter").dataset.active = "false";
   $("accountMessage").textContent = "로그아웃했습니다. 보유 목록은 계정에 안전하게 남아 있습니다.";
   updateAccountControls();
   loadPublic();
