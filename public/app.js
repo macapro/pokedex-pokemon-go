@@ -1936,6 +1936,7 @@ $("ivPhotoInput").addEventListener("change", async event => {
         $("ivPokemonSearch").value = detection.pokemon.korean_name || detection.pokemon.english_name || "";
         renderIvPokemonOptions($("ivPokemonSearch").value);
         $("ivPokemonSelect").value = String(detection.pokemon.id);
+        resetIvCalculationInputs();
         $("ivPokemonCandidates").innerHTML = `<p class="muted">${esc(detection.pokemon.korean_name)} · ${esc(formNameKo(detection.pokemon.form_name))} 자동 인식 완료</p>`;
       } else {
         renderIvPokemonCandidates(detection.candidates, detection.shiny);
