@@ -2504,7 +2504,6 @@ async function openPokemonDetail(id) {
         m => item(m.name_ko || m.name_en,
           `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) : ""}
-      ${goMoveSection("거다이맥스기술", "거다이맥스기술")}
       ${goMoveSection("Z기술", "Z기술")}
       ${stats?.attack != null && stats?.defense != null && stats?.stamina != null ? renderDetailGoLevelTable(stats, isAdmin) : ""}
 
