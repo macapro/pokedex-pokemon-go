@@ -2315,7 +2315,8 @@ async function openPokemonDetail(id) {
     (data.go_moves || [])
       .filter(m => {
         const value = String(m.move_slot || "").trim();
-        return value === slot || normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
+        return GO_CHARGED_SLOTS.has(slot) ? value === slot
+          : value === slot || normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
       })
       .map(m => [m.name_ko || m.name_en, m])
   ).values()];
