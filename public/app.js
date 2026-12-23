@@ -48,10 +48,13 @@ function adminPokemonIdentityKey(item) {
       form = "검왕"; slug = "zacian-crowned";
     } else if (number === 889 && (form.includes("방패왕") || /crownedshield|방패왕/.test(sourceForm))) {
       form = "방패왕"; slug = "zamazenta-crowned";
+    } else if (number === 889) {
+      // Zamazenta's default form is displayed as Hero of Many Battles.
+      form = "역전의용사"; slug = "zamazenta";
     } else if (form.includes("역전의용사") || form === "기본폼" ||
       /hero(?:ofmanybattles)?|역전의용사/.test(sourceForm)) {
-      // Hero of Many Battles is the single default GO form for both species.
-      form = "역전의용사"; slug = number === 888 ? "zacian" : "zamazenta";
+      // Zacian Hero of Many Battles remains its named default GO form.
+      form = "역전의용사"; slug = "zacian";
     }
   }
   return [number, form, slug || "폼미지정", normalize(item.gender_form || "")].join(":");
@@ -898,6 +901,37 @@ async function fetchStaticJson(path) {
   try { return JSON.parse(text); }
   catch { throw new Error("정적 데이터 경로가 JSON 대신 HTML을 반환했습니다."); }
 }
+async function getAllFormPokemonIndex() {
+  const allItems = await getPublishedPokemonIndex();
+  const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-all-forms-static-fallback");
+  const byIdentity = new Map();
+  for (const item of (snapshot.items || [])) {
+    if (!item || item.id == null || Number(item.is_published ?? 1) === 0) continue;
+    byIdentity.set(adminPokemonIdentityKey(item), item);
+  }
+  // Published admin/API data is authoritative for matching form identities.
+  for (const item of allItems) {
+    if (!item || item.id == null || Number(item.is_published ?? 1) === 0) continue;
+    byIdentity.set(adminPokemonIdentityKey(item), item);
+  }
+  return [...byIdentity.values()].map(item => {
+    const number = Number(item.national_number);
+    const slug = String(item.slug || "").toLowerCase();
+    const english = String(item.english_name || "").toLowerCase();
+    const form = String(item.form_name || "").normalize("NFKC").replace(/[\s_-]+/g, "").toLowerCase();
+    if (number === 493 && (
+      ["기본폼", "노말", "노말폼", "노말타입", "노말타입폼", "normal", "normalform", "normaltype"].includes(form) ||
+      /(?:^|-)normal(?:-type)?$/.test(slug) || /(?:^|-)normal(?:-type)?$/.test(english) ||
+      slug === "arceus"
+    )) return {...item, form_name: "노말타입", slug: "arceus"};
+    if (number === 888 || number === 889) {
+      const identity = adminPokemonIdentityKey(item);
+      if (number === 889 && (identity.includes(":기본폼:") || identity.includes(":역전의용사:"))) return {...item, form_name: "역전의 용사", slug: "zamazenta"};
+      if (number === 888 && identity.includes(":역전의용사:")) return {...item, form_name: "역전의 용사", slug: "zacian"};
+    }
+    return item;
+  });
+}
 function mergeDataRows(staticRows, databaseRows, keyOf) {
   const rows = new Map();
   for (const row of staticRows || []) rows.set(String(keyOf(row)), row);
@@ -1123,13 +1157,12 @@ function renderIvPokemonOptions(query = "") {
 }
 $("ivPokemonSearch").addEventListener("input", event => renderIvPokemonOptions(event.target.value));
 async function ensureIvPokemonItems() {
-  if (ivPokemonItems.length) return;
   const select = $("ivPokemonSelect");
   select.disabled = true;
   try {
-    const items = await getPublishedPokemonIndex();
-    // 모든 도감 분류의 공개 포켓몬과 폼을 계산기 선택 목록에 합산한다.
-    // 같은 데이터가 정적 목록과 서버 목록에 중복 포함되어도 ID 기준으로 한 번만 표시한다.
+    // 계산기 선택 목록은 모든폼 도감과 동일한 저장 데이터/폼 통합 규칙을 사용한다.
+    // 다시 열 때마다 최신 데이터를 읽어 새로 추가된 폼도 바로 선택할 수 있게 한다.
+    const items = await getAllFormPokemonIndex();
     const unique = new Map();
     for (const item of items) {
       if (!item || item.id == null || Number(item.is_published ?? 1) === 0) continue;
@@ -2181,35 +2214,8 @@ async function loadPublic() {
     if (!publicSnapshotPromise) publicSnapshotPromise = getPublishedPokemonIndex();
     const allItems = await publicSnapshotPromise;
     publicPokemonSnapshot = allItems;
-    // The all-forms view also needs static published forms as a fallback when
-    // the public API snapshot is missing a form that exists in the shipped index.
-    let allFormItems = allItems;
-    if (formCategory === "all") {
-      const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-all-forms-static-fallback");
-      const byIdentity = new Map();
-      for (const item of (snapshot.items || [])) {
-        if (Number(item.is_published ?? 1) === 0) continue;
-        byIdentity.set(adminPokemonIdentityKey(item), item);
-      }
-      // Published admin/API data is authoritative for matching form identities.
-      for (const item of allItems) byIdentity.set(adminPokemonIdentityKey(item), item);
-      allFormItems = [...byIdentity.values()].map(item => {
-        const number = Number(item.national_number);
-        const slug = String(item.slug || "").toLowerCase();
-        const english = String(item.english_name || "").toLowerCase();
-        const form = String(item.form_name || "").normalize("NFKC").replace(/[\s_-]+/g, "").toLowerCase();
-        if (number === 493 && (
-          ["기본폼", "노말", "노말폼", "노말타입", "노말타입폼", "normal", "normalform", "normaltype"].includes(form) ||
-          /(?:^|-)normal(?:-type)?$/.test(slug) || /(?:^|-)normal(?:-type)?$/.test(english) ||
-          slug === "arceus"
-        )) return {...item, form_name: "노말타입", slug: "arceus"};
-        if (number === 888 || number === 889) {
-          const identity = adminPokemonIdentityKey(item);
-          if (identity.includes(":역전의용사:")) return {...item, form_name: "역전의 용사", slug: number === 888 ? "zacian" : "zamazenta"};
-        }
-        return item;
-      });
-    }
+    // 모든폼 도감과 계산기가 같은 공개 저장 데이터 및 중복 제거 규칙을 사용한다.
+    const allFormItems = formCategory === "all" ? await getAllFormPokemonIndex() : allItems;
     // Use the complete static 1–1025 species list as a baseline. Valid admin
     // base-form records override matching species; missing species are restored.
     let defaultSpeciesItems = null;
@@ -2311,7 +2317,13 @@ async function loadPublic() {
       if (generation && Number(p.generation) !== Number(generation)) return false;
       if (formCategory === "gender_forms" && !formCategories.includes("gender_forms") && !["수컷", "암컷"].includes(p.gender_form)) return false;
       if (formCategory === "costume" && !formCategories.includes("costume") && (hasAssignedFormCategories || !["Fall_2019", "Winter_2020", "Wildarea_2025", "Gofest_2025_train_conductor"].includes(p.form_name))) return false;
-      if (formCategory === "other_forms" && !formCategories.includes("other_forms")) return false;
+      // Zacian and Zamazenta each expose exactly their Hero and Crowned forms in other forms.
+      const swordShieldFormText = [p.form_name, p.english_name, p.slug, p.korean_name]
+        .map(value => String(value || "").toLocaleLowerCase().normalize("NFKC"))
+        .join(" ");
+      const isSwordShieldNamedForm = [888, 889].includes(Number(p.national_number)) &&
+        /(hero|역전의.?용사|기본폼|crowned|왕관|검왕|방패왕)/i.test(swordShieldFormText);
+      if (formCategory === "other_forms" && !formCategories.includes("other_forms") && !isSwordShieldNamedForm) return false;
       if (formCategory === "type_forms" && !isTypeForm) return false;
       if (formCategory === "mega" && !isMegaForm) return false;
       if (formCategory === "gigantamax" && !isGigantamaxForm) return false;
@@ -2350,19 +2362,24 @@ async function loadPublic() {
         key = "other:493:normal";
       }
 
-      // 자시안/자마젠타의 기본폼과 역전의 용사는 같은 GO 폼입니다.
-      // 왕관폼은 별도 폼으로 남깁니다.
-      if (formCategory === "other_forms" && [888, 889].includes(number) &&
-          !/(crowned|왕관|검왕|방패왕)/i.test(formText)) {
-        key = `other:${number}:hero`;
+      // 자시안/자마젠타는 역전의 용사와 왕관폼을 각각 한 개씩만 표시합니다.
+      if (formCategory === "other_forms" && number === 888) {
+        key = /(crowned|왕관|검왕)/i.test(formText) ? "other:888:crowned" : "other:888:hero";
+      }
+      if (formCategory === "other_forms" && number === 889) {
+        key = /(crowned|왕관|방패왕)/i.test(formText) ? "other:889:crowned" : "other:889:hero";
       }
 
       if (visibleKeys.has(key)) continue;
       visibleKeys.add(key);
       if (formCategory === "other_forms" && number === 493 && key === "other:493:normal") {
         uniqueItems.push({...item, form_name: "노말타입"});
-      } else if (formCategory === "other_forms" && [888, 889].includes(number) && key === `other:${number}:hero`) {
+      } else if (formCategory === "other_forms" && [888, 889].includes(number) && key.endsWith(":hero")) {
         uniqueItems.push({...item, form_name: "역전의 용사"});
+      } else if (formCategory === "other_forms" && number === 888 && key === "other:888:crowned") {
+        uniqueItems.push({...item, form_name: "검왕"});
+      } else if (formCategory === "other_forms" && number === 889 && key === "other:889:crowned") {
+        uniqueItems.push({...item, form_name: "방패왕"});
       } else {
         uniqueItems.push(item);
       }
