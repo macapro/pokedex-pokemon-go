@@ -1351,13 +1351,21 @@ async function loadIvSpecimens() {
     const data = await api("/api/account/specimens");
     const selected = ivPokemonItems.find(p => String(p.id) === $("ivPokemonSelect").value);
     const rows = (data.specimens || []).filter(row => !selected || Number(row.pokemon_id) === Number(selected.id));
-    list.innerHTML = rows.length ? rows.map(row => `
-      <article class="iv-summary-card">
-        <div class="iv-summary-heading"><strong>${esc(row.nickname || row.korean_name || selected?.korean_name || "포켓몬")} · ${esc(row.form_name || "기본폼")}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
-        <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 ${row.iv_attack ?? "—"}/15 · 방어 ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
-        <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")}</p>
-        <div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>
-      </article>`).join("") : '<p class="empty">선택한 포켓몬의 저장 기록이 없습니다.</p>';
+    list.innerHTML = rows.length ? rows.map(row => {
+      const pokemon = ivPokemonItems.find(item => Number(item.id) === Number(row.pokemon_id));
+      const imageUrl = pokemon ? getIvPokemonImage(pokemon) : "";
+      const displayName = row.nickname || row.korean_name || pokemon?.korean_name || selected?.korean_name || "포켓몬";
+      return `
+      <article class="iv-summary-card iv-specimen-card">
+        ${imageUrl ? `<img class="iv-specimen-artwork" src="${esc(imageUrl)}" alt="${esc(displayName)}" loading="lazy" onerror="this.hidden=true">` : ""}
+        <div class="iv-specimen-card-content">
+          <div class="iv-summary-heading"><strong>${esc(displayName)} · ${esc(row.form_name || pokemon?.form_name || "기본폼")}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
+          <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 ${row.iv_attack ?? "—"}/15 · 방어 ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
+          <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")}</p>
+          <div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>
+        </div>
+      </article>`;
+    }).join("") : '<p class="empty">선택한 포켓몬의 저장 기록이 없습니다.</p>';
     list._specimens = data.specimens || [];
   } catch (error) {
     list.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
