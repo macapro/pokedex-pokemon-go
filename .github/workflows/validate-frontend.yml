@@ -85,6 +85,87 @@ jobs:
           print("Frontend HTML identifiers, single photo input, cooldown field, and IV special-move selectors are valid.")
           PY
 
+      - name: Validate Zacian and Zamazenta form-specific GO learnsets
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          go = json.loads(Path("public/data/details-go.json").read_text(encoding="utf-8"))
+          pokemon = json.loads(Path("public/data/pokemon.json").read_text(encoding="utf-8"))["items"]
+          app = Path("public/app.js").read_text(encoding="utf-8")
+          moves = {int(row["id"]): row for row in go["pokemon_go_moves"]}
+          expected = {
+              (889, "Hero"): {
+                  "노말기술": {29, 57, 20, 40},
+                  "스페셜기술": {134, 122, 178, 174},
+              },
+              (889, "Crowned_sword"): {
+                  "노말기술": {29, 48},
+                  "스페셜기술": {134, 174, 230},
+              },
+              (890, "Hero"): {
+                  "노말기술": {29, 57, 20, 67},
+                  "스페셜기술": {133, 122, 195, 174},
+              },
+              (890, "Crowned_shield"): {
+                  "노말기술": {29, 67},
+                  "스페셜기술": {133, 174, 230},
+              },
+          }
+          for (pokemon_id, form), slots in expected.items():
+              rows = [
+                  row for row in go["pokemon_go_learnsets"]
+                  if int(row.get("pokemon_id", 0)) == pokemon_id and row.get("form_name") == form
+              ]
+              for slot, expected_ids in slots.items():
+                  actual_ids = {int(row["move_id"]) for row in rows if row.get("move_slot") == slot}
+                  if actual_ids != expected_ids:
+                      raise SystemExit(
+                          f"{pokemon_id}/{form}/{slot}: expected {sorted(expected_ids)}, got {sorted(actual_ids)}"
+                      )
+              missing_moves = sorted(
+                  move_id for move_id in set.union(*slots.values()) if move_id not in moves
+              )
+              if missing_moves:
+                  raise SystemExit(f"{pokemon_id}/{form} references missing move definitions: {missing_moves}")
+
+          # The two published species records must not be confused with internal IDs.
+          published = {int(row["national_number"]): int(row["id"]) for row in pokemon if int(row.get("national_number", 0)) in (888, 889)}
+          if published != {888: 889, 889: 890}:
+              raise SystemExit(f"Unexpected Zacian/Zamazenta identity mapping: {published}")
+
+          required_form_logic = [
+              'return Number(nationalNumber) === 889 ? "crowned_shield" : "crowned_sword"',
+              'Number(p?.id) === 890 && Number(p?.national_number) === 889',
+              'isZamazentaHeroDetail && (slot === "노말" || slot === "스페셜")',
+          ]
+          missing = [fragment for fragment in required_form_logic if fragment not in app]
+          if missing:
+              raise SystemExit("Missing legendary form/detail logic: " + "; ".join(missing))
+
+          # Signature moves are injected as form-scoped learnsets by mergeGoData.
+          signature_checks = [
+              'pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000001',
+              'pokemon_id) === 890 && row.form_name === "Crowned_shield" && Number(row.move_id) === 9000002',
+              'pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000003',
+              'pokemon_id) === 889 && row.form_name === "Crowned_sword" && Number(row.move_id) === 9000004',
+          ]
+          missing = [fragment for fragment in signature_checks if fragment not in app]
+          if missing:
+              raise SystemExit("Missing form-scoped signature move fallback: " + "; ".join(missing))
+
+          # Behemoth Bash is the ordinary Charged move; only its separate Max ID
+          # belongs in the Dynamax slot. Do not leak Hero moves into Crowned Shield.
+          shield_merge = app[app.index("pokemon_go_learnsets: mergeDataRows"):app.index("pokemon_go_recommendations:")]
+          if 'move_id: 9000002, form_name: "Crowned_shield", move_slot: "다이맥스기술"' in shield_merge:
+              raise SystemExit("Ordinary Behemoth Bash was incorrectly assigned to the Dynamax slot.")
+          if "9000005" in shield_merge or "[57, 20, 122, 195]" in shield_merge:
+              raise SystemExit("Hero-only Zamazenta moves are leaking into Crowned Shield.")
+
+          print("All four Zacian/Zamazenta form learnsets and signature move slots are valid.")
+          PY
+
       - name: Validate duplicate Pokédex and GO data records
         run: |
           python - <<'PY'
