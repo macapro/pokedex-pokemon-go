@@ -888,7 +888,7 @@ function card(p, options = {}) {
         ${arceusNormalTypeLabel ? `<small>${esc(arceusNormalTypeLabel)}</small>` : ""}
       </h3>
       <div class="tags">${types}</div>
-      <button class="owned-toggle${ownedSpeciesIds.has(ownedSpeciesId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-pokemon-id="${ownedSpeciesId}" aria-pressed="${ownedSpeciesIds.has(ownedSpeciesId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedSpeciesIds.has(ownedSpeciesId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
+      <button class="owned-toggle${ownedSpeciesIds.has(ownedSpeciesId) ? " is-owned" : ""}" ${!currentAccount ? "hidden" : ""} type="button" data-owned-species-id="${ownedSpeciesId}" aria-pressed="${ownedSpeciesIds.has(ownedSpeciesId)}" aria-label="${esc(p.korean_name)} 내 포켓몬으로 등록">${ownedSpeciesIds.has(ownedSpeciesId) ? "✓ 보유 등록됨" : "☐ 내 포켓몬으로 등록"}</button>
     </article>
   `;
 }
