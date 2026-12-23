@@ -1367,7 +1367,7 @@ function updateIvSpecimenPanel() {
   if (panel) panel.hidden = !currentAccount || currentAdmin;
 }
 async function loadIvSpecimenMoves(pokemon) {
-  for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"]]) {
+  for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"],["ivSpecimenChargedMove2","charged"]]) {
     const select = $(id);
     select.innerHTML = '<option value="">선택 안 함</option>';
     select.disabled = true;
@@ -1379,7 +1379,7 @@ async function loadIvSpecimenMoves(pokemon) {
     const exact = rows.filter(row => String(row.form_name || "기본폼") === String(pokemon.form_name || "기본폼"));
     const usable = exact.length ? exact : rows;
     const moves = new Map((go.pokemon_go_moves || []).map(move => [Number(move.id),move]));
-    for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"]]) {
+    for (const [id,slot] of [["ivSpecimenFastMove","fast"],["ivSpecimenChargedMove","charged"],["ivSpecimenChargedMove2","charged"]]) {
       const select = $(id);
       const chosen = new Map();
       for (const row of usable) {
@@ -1443,6 +1443,7 @@ function resetIvSpecimenEditor() {
   $("ivSpecimenObservedAt").value = localDateInputValue();
   $("ivSpecimenFastMove").value = "";
   $("ivSpecimenChargedMove").value = "";
+  $("ivSpecimenChargedMove2").value = "";
   $("ivSpecimenSave").textContent = "내 포켓몬에 저장";
   $("ivSpecimenCancelEdit").hidden = true;
 }
@@ -1457,7 +1458,7 @@ function renderIvSpecimenCards(rows, showActions = false) {
         <div class="iv-specimen-card-content">
           <div class="iv-summary-heading"><strong>${esc(displayName)}</strong><span>${row.iv_percent == null ? "IV 미입력" : Number(row.iv_percent)+"%"}</span></div>
           <p class="muted">CP ${row.cp ?? "—"} · HP ${row.hp ?? "—"} · 공격 IV ${row.iv_attack ?? "—"}/15 · 방어 IV ${row.iv_defense ?? "—"}/15 · HP IV ${row.iv_stamina ?? "—"}/15</p>
-          <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")}</p>
+          <p class="muted">${esc(row.observed_at || "관측 날짜 없음")} · ${esc(row.fast_move_name || "노말기술 미설정")} / ${esc(row.charged_move_name || "스페셜기술 미설정")} / ${esc(row.charged_move_2_name || "해방기술 미설정")}</p>
           ${showActions ? `<div><button type="button" class="outline" data-iv-specimen-edit="${Number(row.id)}">수정</button> <button type="button" class="outline" data-iv-specimen-delete="${Number(row.id)}">삭제</button></div>` : ""}
         </div>
       </article>`;
@@ -1520,6 +1521,8 @@ $("ivSpecimenForm").addEventListener("submit", async event => {
       fast_move_name: $("ivSpecimenFastMove").selectedOptions[0]?.textContent || "",
       charged_move_id: $("ivSpecimenChargedMove").value || null,
       charged_move_name: $("ivSpecimenChargedMove").selectedOptions[0]?.textContent || "",
+      charged_move_2_id: $("ivSpecimenChargedMove2").value || null,
+      charged_move_2_name: $("ivSpecimenChargedMove2").selectedOptions[0]?.textContent || "",
       photo_data: photoData || ivSpecimenPhotoExisting, observed_at: $("ivSpecimenObservedAt").value || localDateInputValue()
     };
     const editing = Boolean(body.id);
@@ -1566,6 +1569,7 @@ async function handleIvSpecimenActions(event) {
     for (const [id,key] of [["ivSpecimenCp","cp"],["ivSpecimenHp","hp"],["ivSpecimenObservedAt","observed_at"]]) $(id).value = row[key] ?? "";
     $("ivSpecimenFastMove").value = row.fast_move_id || "";
     $("ivSpecimenChargedMove").value = row.charged_move_id || "";
+    $("ivSpecimenChargedMove2").value = row.charged_move_2_id || "";
     $("ivSpecimenSave").textContent = "변경사항 저장";
     $("ivSpecimenCancelEdit").hidden = false;
     $("ivSpecimenMessage").textContent = "수정할 항목을 변경한 뒤 저장하세요.";
