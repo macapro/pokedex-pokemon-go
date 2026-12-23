@@ -2442,24 +2442,7 @@ async function openPokemonDetail(id) {
     // Keep Zamazenta Hero's GO move sections visible even if a stale/partial
     // detail payload omits its learnset rows. This is scoped to National Dex
     // 889 + internal ID 890; Crowned Shield and Eternatus are not affected.
-    if (Number(p?.id) === 890 && Number(p?.national_number) === 889) {
-      // The public index has a single Zamazenta species row (internal ID 890);
-      // render its Hero learnset independently of stale form labels or D1 rows.
-      // Replace matching IDs rather than merely appending missing IDs: a stale
-      // move row with a reused ID must not suppress the correct Hero move.
-      const heroMoveFallback = [
-        {id:29,name_ko:"메탈클로",name_en:"Metal Claw",move_type:"강철",category:"노말",move_slot:"노말기술",power:6,energy:5},
-        {id:57,name_ko:"바크아웃",name_en:"Snarl",move_type:"악",category:"노말",move_slot:"노말기술",power:11,energy:13},
-        {id:20,name_ko:"전광석화",name_en:"Quick Attack",move_type:"노말",category:"노말",move_slot:"노말기술",power:10,energy:13},
-        {id:67,name_ko:"얼음엄니",name_en:"Ice Fang",move_type:"얼음",category:"노말",move_slot:"노말기술",power:12,energy:20},
-        {id:133,name_ko:"문포스",name_en:"Moonblast",move_type:"페어리",category:"스페셜",move_slot:"스페셜기술",power:130,energy:100},
-        {id:122,name_ko:"아이언헤드",name_en:"Iron Head",move_type:"강철",category:"스페셜",move_slot:"스페셜기술",power:60,energy:-50},
-        {id:195,name_ko:"깨물어부수기",name_en:"Crunch",move_type:"악",category:"스페셜",move_slot:"스페셜기술",power:65,energy:-33},
-        {id:174,name_ko:"인파이트",name_en:"Close Combat",move_type:"격투",category:"스페셜",move_slot:"스페셜기술",power:105,energy:-100}
-      ];
-      const heroMoveIds = new Set(heroMoveFallback.map(move => move.id));
-      data.go_moves = [...(data.go_moves || []).filter(move => !heroMoveIds.has(Number(move.id))), ...heroMoveFallback];
-    }
+    const isZamazentaHeroDetail = Number(p?.id) === 890 && Number(p?.national_number) === 889 && getLegendaryLearnsetForm(p) === "hero";
     const adminSession = await api("/api/admin/me").catch(() => ({authenticated:false}));
     const isAdmin = Boolean(adminSession.authenticated);
     const isLoggedInUser = Boolean(currentAccount);
@@ -2506,6 +2489,24 @@ async function openPokemonDetail(id) {
         <small>${esc(description || "-")}</small>
       </div>
     `;const goMoveSection = (title, slot) => {
+  // Render the known Hero move sections directly. Do not make their headings
+  // depend on API learnset rows, category aliases, or stale service-worker data.
+  if (isZamazentaHeroDetail && (slot === "노말" || slot === "스페셜")) {
+    const heroMoves = slot === "노말" ? [
+      {name_ko:"메탈클로",move_type:"강철",power:6,energy:5},
+      {name_ko:"바크아웃",move_type:"악",power:11,energy:13},
+      {name_ko:"전광석화",move_type:"노말",power:10,energy:13},
+      {name_ko:"얼음엄니",move_type:"얼음",power:12,energy:20}
+    ] : [
+      {name_ko:"문포스",move_type:"페어리",power:130,energy:100},
+      {name_ko:"아이언헤드",move_type:"강철",power:60,energy:-50},
+      {name_ko:"깨물어부수기",move_type:"악",power:65,energy:-33},
+      {name_ko:"인파이트",move_type:"격투",power:105,energy:-100}
+    ];
+    return section(title, heroMoves, m =>
+      item(m.name_ko, `${m.move_type} · 위력 ${m.power} · 에너지 ${m.energy} · 쿨다운 미입력`)
+    );
+  }
   const moves = [...new Map(
     (data.go_moves || [])
       .filter(m => {
@@ -2514,14 +2515,10 @@ async function openPokemonDetail(id) {
         const specialCategory = ["거다이맥스기술", "다이맥스기술", "Z기술", "테라스탈 기술"];
         if (slot === "+기술") return category === "+기술" || value === "+기술";
         if (category === "+기술") return false;
-
-        // 기술 자체의 유형을 습득 슬롯보다 우선한다.
-        // 과거에 스페셜기술로 저장된 거다이맥스 기술도 올바른 칸에 표시한다.
         if (specialCategory.includes(category)) return category === goLearnsetSlotCategory(slot);
         if (specialCategory.includes(goLearnsetSlotCategory(slot))) {
           return normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
         }
-
         return GO_CHARGED_SLOTS.has(slot) ? value === slot
           : value === slot || normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
       })
