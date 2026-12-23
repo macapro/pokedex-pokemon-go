@@ -1495,7 +1495,9 @@ $("ivSpecimenForm").addEventListener("submit", async event => {
       cp: $("ivSpecimenCp").value, hp: $("ivSpecimenHp").value,
       iv_attack: Number(values[0]), iv_defense: Number(values[1]), iv_stamina: Number(values[2]),
       fast_move_id: $("ivSpecimenFastMove").value || null,
+      fast_move_name: $("ivSpecimenFastMove").selectedOptions[0]?.textContent || "",
       charged_move_id: $("ivSpecimenChargedMove").value || null,
+      charged_move_name: $("ivSpecimenChargedMove").selectedOptions[0]?.textContent || "",
       photo_data: photoData || ivSpecimenPhotoExisting, observed_at: $("ivSpecimenObservedAt").value || localDateInputValue()
     };
     const editing = Boolean(body.id);
