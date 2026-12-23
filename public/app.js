@@ -1510,6 +1510,15 @@ function findIvMatches() {
   if (ivAppraisalIV) applyIvAppraisalInputs();
   showIvIvResult();
 }
+$("ivCalculatorResults").addEventListener("click", event => {
+  const button = event.target.closest("[data-iv-candidate]");
+  if (!button) return;
+  const values = button.dataset.ivCandidate.split(",");
+  if (values.length !== 3) return;
+  ["ivAttackInput","ivDefenseInput","ivStaminaInput"].forEach((id,index) => { $(id).value = values[index]; });
+  ["ivCurrentCpInput","ivCurrentHpInput","ivCurrentLevelInput"].forEach(id => { $(id).value = ""; });
+  showIvIvResult();
+});
 $("ivCalculatorForm").addEventListener("submit", event => {
   event.preventDefault();
   showIvIvResult();
