@@ -2096,7 +2096,7 @@ async function getStaticPokemonDetail(id) {
     if (!move) continue;
     const key = `${move.name_ko || move.name_en}:${learnset.move_slot}`;
     const prior = goMoveMap.get(key);
-    if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: learnset.move_slot, is_legacy: learnset.is_legacy});
+    if (!prior || Number(learnset.pokemon_id) === Number(pokemon.id)) goMoveMap.set(key, {...move, pokemon_id: learnset.pokemon_id, form_name: learnset.form_name, move_slot: goMoveListCategory(move) === "+기술" ? "+기술" : learnset.move_slot, is_legacy: learnset.is_legacy});
   }
   const goMoves = [...goMoveMap.values()].sort((a, b) => {
     const aDirect = Number(a.pokemon_id) === Number(pokemon.id) ? 0 : 1;
