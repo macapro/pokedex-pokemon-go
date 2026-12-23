@@ -79,6 +79,7 @@ let autoOpenedSharedPokemon = false;
 const mainMoveShardCache = new Map();
 let publicMainMoveDexPromise = null;
 let currentAccount = null;
+let currentAdmin = false;
 let ownedPokemonIds = new Set();
 let ownedSaveQueue = Promise.resolve();
 const GO_LEVEL_CPM = [0,.094,.16639787,.21573247,.25572005,.29024988,.3210876,.34921268,.3752356,.39956728,.4225,.44310755,.4627984,.48168495,.49985844,.51739395,.5343543,.5507927,.5667545,.5822789,.5974,.6121573,.6265671,.64065295,.65443563,.667934,.6811649,.69414365,.7068842,.7193991,.7317,.7377695,.74378943,.74976104,.7556855,.76156384,.76739717,.7731865,.77893275,.784637,.7903,.79530001,.8003,.8053,.81029999,.81529999,.82029999,.82529999,.83029999,.83529999,.84029999,.84529999];
@@ -673,10 +674,19 @@ function updateAccountControls() {
   });
   const filter = $("ownedFilter");
   if (filter) {
-    filter.hidden = !currentAccount;
+    filter.hidden = !currentAccount || currentAdmin;
     filter.setAttribute("aria-pressed", String(filter.dataset.active === "true"));
     filter.textContent = `${filter.dataset.active === "true" ? "☑" : "☐"} 내 포켓몬만`;
   }
+}
+async function refreshAdminStatus() {
+  try {
+    const session = await api("/api/admin/me");
+    currentAdmin = Boolean(session.authenticated);
+  } catch {
+    currentAdmin = false;
+  }
+  updateAccountControls();
 }
 async function refreshAccount() {
   try {
@@ -3499,6 +3509,8 @@ $("adminOpen").onclick = async () => {
   dialog.showModal();
   try {
     const me = await api("/api/admin/me");
+    currentAdmin = Boolean(me.authenticated);
+    updateAccountControls();
     $("loginPanel").hidden = me.authenticated;
     $("adminPanel").hidden = !me.authenticated;
     if (me.authenticated) {
@@ -3516,12 +3528,13 @@ $("loginForm").onsubmit = async e => {
   e.preventDefault(); $("loginMessage").textContent = "로그인 확인 중…";
   try {
     await api("/api/admin/login", {method:"POST",body:JSON.stringify({password:$("adminPassword").value})});
+    currentAdmin = true; updateAccountControls();
     $("loginPanel").hidden=true; $("adminPanel").hidden=false; $("loginMessage").textContent="";
     $("adminPassword").value=""; await loadAdmin(); void syncOfflineWrites();
   } catch(err) { $("loginMessage").textContent=err.message; }
 };
 $("logout").onclick = async () => {
-  await api("/api/admin/logout",{method:"POST"}); $("adminPanel").hidden=true; $("loginPanel").hidden=false;
+  await api("/api/admin/logout",{method:"POST"}); currentAdmin = false; updateAccountControls(); $("adminPanel").hidden=true; $("loginPanel").hidden=false;
 };
 $("resetForm").onclick = clearForm;
 $("genderForm").addEventListener("change", () => {
@@ -4210,6 +4223,7 @@ async function goLearnsetImportRun() {
   s.running = true;
   s.paused = false;
   goLearnsetImportRender();
+void refreshAdminStatus();
 
   try {
     const progressData = await goLearnsetImportRequestWithRetry("/api/admin/import/progress", {}, "진행 상황 조회");
