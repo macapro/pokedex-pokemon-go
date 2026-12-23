@@ -1411,11 +1411,12 @@ async function loadIvSpecimenMoves(pokemon) {
       const chosen = new Map();
       for (const row of usable) {
         const value = String(row.move_slot || "").toLowerCase();
+        const move = moves.get(Number(row.move_id));
+        const isPlusMove = move && goMoveListCategory(move) === "+기술";
         const match = slot === "fast"
-          ? ["노말기술", "노말", "fast"].includes(value)
-          : GO_CHARGED_SLOTS.has(value) || ["스페셜", "charged"].includes(value);
-        const move = match ? moves.get(Number(row.move_id)) : null;
-        if (move) chosen.set(Number(move.id), move);
+          ? ["노말기술", "노말", "fast"].includes(value) && !isPlusMove
+          : (GO_CHARGED_SLOTS.has(value) && value !== "+기술" || ["스페셜", "charged"].includes(value)) && !isPlusMove;
+        if (match && move) chosen.set(Number(move.id), move);
       }
       for (const move of [...chosen.values()].sort((a,b)=>String(a.name_ko || a.name_en).localeCompare(String(b.name_ko || b.name_en),"ko"))) {
         const option = document.createElement("option");
@@ -2343,6 +2344,9 @@ async function openPokemonDetail(id) {
     (data.go_moves || [])
       .filter(m => {
         const value = String(m.move_slot || "").trim();
+        const isPlusMove = goMoveListCategory(m) === "+기술" || value === "+기술";
+        if (slot === "+기술") return isPlusMove;
+        if (isPlusMove) return false;
         return GO_CHARGED_SLOTS.has(slot) ? value === slot
           : value === slot || normalizeGoMoveCategory(value) === goLearnsetSlotCategory(slot);
       })
