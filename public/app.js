@@ -1091,7 +1091,7 @@ async function getMainMoveSummaries(pokemonIds) {
   const buckets = [...new Set(pokemonIds.filter(Boolean).map(id => Math.floor((Number(id) - 1) / 50)))].filter(bucket => bucket >= 0 && bucket < 24);
   const results = await Promise.all(buckets.map(bucket => {
     if (!mainMoveShardCache.has(bucket)) {
-      const filename = `./data/main-moves-${String(bucket).padStart(2, "0")}.json?v=20261217-admin-detail`;
+      const filename = `./data/main-moves-${String(bucket).padStart(2, "0")}.json?v=20261223-behemoth-main-moves`;
       mainMoveShardCache.set(bucket, fetchStaticJson(filename).then(async data => {
         await offlineSet(`mainMoves:${bucket}`, data);
         return data;
@@ -1113,14 +1113,19 @@ async function getMainMoveSummaries(pokemonIds) {
   return summaries;
 }
 function expandFormSpecificMainMoveLearners(moveMap, pokemonIndex) {
-  const formSpecificMoves = new Map([["멀티어택", 773], ["심판의뭉치", 493]]);
+  const formSpecificMoves = new Map([["멀티어택", 773], ["심판의뭉치", 493], ["거수참", 888], ["거수탄", 889]]);
   for (const [moveName, nationalNumber] of formSpecificMoves) {
     const move = moveMap.get(moveName);
     if (!move) continue;
     const forms = pokemonIndex.filter(pokemon => Number(pokemon.national_number) === nationalNumber);
     const base = forms.find(pokemon => Number(pokemon.is_base_form) === 1 || pokemon.form_name === "기본폼" || pokemon.form_name === "노말타입");
     if (!base || !move.pokemon.some(pokemon => Number(pokemon.id) === Number(base.id))) continue;
-    for (const form of forms) {
+    const eligibleForms = moveName === "거수참"
+      ? forms.filter(form => /검왕|crowned.?sword/i.test(`${form.form_name || ""} ${form.slug || ""}`))
+      : moveName === "거수탄"
+        ? forms.filter(form => /방패왕|crowned.?shield/i.test(`${form.form_name || ""} ${form.slug || ""}`))
+        : forms;
+    for (const form of eligibleForms) {
       if (!move.pokemon.some(pokemon => Number(pokemon.id) === Number(form.id))) move.pokemon.push(form);
     }
   }
