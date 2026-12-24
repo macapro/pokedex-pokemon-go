@@ -4008,8 +4008,38 @@ async function loadGoLearnsets() {
   // This includes static snapshot rows and public API rows, including rows
   // that are visible in the detail window but absent from the admin JOIN.
   const { go: publicGoData } = await getStaticDetailData();
-  const learnsetSource = Array.isArray(publicGoData?.pokemon_go_learnsets) ? publicGoData.pokemon_go_learnsets : [];
+  const learnsetSource = Array.isArray(publicGoData?.pokemon_go_learnsets) ? [...publicGoData.pokemon_go_learnsets] : [];
   const moveSource = Array.isArray(publicGoData?.pokemon_go_moves) ? publicGoData.pokemon_go_moves : [];
+  // Keep admin learnset management in sync with detail-only Hero moves.
+  // The Zamazenta Hero detail view explicitly guarantees these eight rows
+  // when older published learnset snapshots omit them.
+  const detailOnlyHeroMoves = [
+    [29, "노말기술"], [57, "노말기술"], [20, "노말기술"], [67, "노말기술"],
+    [133, "스페셜기술"], [122, "스페셜기술"], [195, "스페셜기술"], [174, "스페셜기술"]
+  ];
+  const hasHeroPokemon = adminItems.some(pokemon =>
+    Number(pokemon.id) === 890 && Number(pokemon.national_number) === 889
+  );
+  if (hasHeroPokemon) {
+    for (const [moveId, moveSlot] of detailOnlyHeroMoves) {
+      if (!moveSource.some(move => Number(move.id) === moveId)) continue;
+      if (learnsetSource.some(row =>
+        Number(row.pokemon_id) === 890 &&
+        Number(row.move_id) === moveId &&
+        normalizeLegendaryFormKey(row.form_name_en || row.form_key || row.form_name, 889) === "hero" &&
+        String(row.move_slot || "") === moveSlot
+      )) continue;
+      learnsetSource.push({
+        id: 9100000 + moveId,
+        pokemon_id: 890,
+        move_id: moveId,
+        form_name: "Hero",
+        move_slot: moveSlot,
+        is_legacy: 0,
+        source: "detail-fallback"
+      });
+    }
+  }
   adminStaticGoLearnsets = learnsetSource;
   const databaseItems = data.items || [];
   const exclusionKey = item => [
