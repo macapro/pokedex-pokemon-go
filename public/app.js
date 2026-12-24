@@ -2284,15 +2284,15 @@ async function getStaticPokemonDetail(id) {
     const move = goMoveById.get(Number(row.move_id));
     const moveName = String(move?.name_ko || move?.name_en || move?.name || "");
     if (isUrshifuRapidStrike && isRapidUrshifuForbiddenMove(move)) return false;
-    // Urshifu's two forms share internal ID 893; match their explicit form rows
-    // directly so a label variation cannot accidentally empty the Single-Strike list.
+    // Keep the Admin Center's saved learnset authoritative: do not synthesize
+    // moves from external/static fallback data in the main detail window.
     const formMatches = isUrshifu && urshifuSelectedForm
       ? normalizeUrshifuFormKey(row.form_name_en || row.form_key || row.form_name || "") === urshifuSelectedForm
       : learnsetMatchesPokemonForm(pokemon, row);
     return idSet.has(Number(row.pokemon_id)) && formMatches &&
       !isExcludedGoLearnset(row) &&
       !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(moveName);
-  }).concat(multiAttackRows.filter(row => !isExcludedGoLearnset(row)));
+  });
   const goMoveMap = new Map();
   for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));
@@ -2320,8 +2320,7 @@ async function getStaticPokemonDetail(id) {
     }
   }
   const goMoves = [...goMoveMap.values()]
-    // Final presentation-layer guard: prevents stale/aliased learnset rows from
-    // reintroducing Rapid-Strike Urshifu's excluded moves through another source.
+    // Admin-saved rows are the sole source of displayed GO moves.
     .filter(move => !isUrshifuRapidStrike || !isRapidUrshifuForbiddenMove(move))
     .sort((a, b) => {
       const aDirect = Number(a.pokemon_id) === goSpeciesId ? 0 : 1;
