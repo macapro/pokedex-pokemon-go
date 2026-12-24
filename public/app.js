@@ -3980,8 +3980,46 @@ async function loadGoLearnsets() {
         _staticFallback: true
       }];
     });
+  // Gigantamax forms use the species' regular GO move pool. Their separate
+  // Pokédex IDs may have no dedicated snapshot rows, so expose the base-form
+  // learnset under the selected Gigantamax form without changing the source rows.
+  const existingLearnsetKeys = new Set([...databaseItems, ...fallbackItems].map(item =>
+    `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
+  ));
+  const inheritedGigantamaxItems = adminItems
+    .filter(pokemon => {
+      const form = String(pokemon.form_name || pokemon.pokemon_form || "");
+      const categories = Array.isArray(pokemon.form_categories) ? pokemon.form_categories : [];
+      return categories.includes("gigantamax") || /^(gigantamax|gmax|거다이맥스)/i.test(form);
+    })
+    .flatMap(pokemon => {
+      const basePokemon = adminItems.find(row =>
+        Number(row.national_number) === Number(pokemon.national_number) &&
+        Number(row.is_base_form) === 1
+      );
+      if (!basePokemon) return [];
+      const targetForm = String(pokemon.form_name || pokemon.pokemon_form || "거다이맥스");
+      return [...databaseItems, ...fallbackItems]
+        .filter(item => Number(item.pokemon_id) === Number(basePokemon.id))
+        .filter(item => {
+          const inherited = { ...item, pokemon_id: Number(pokemon.id), form_name: targetForm };
+          const key = `${Number(inherited.pokemon_id)}|${String(inherited.form_name).trim()}|${Number(inherited.move_id)}|${String(inherited.move_slot || "")}`;
+          return !existingLearnsetKeys.has(key) && !excludedStaticKeys.has(exclusionKey(inherited));
+        })
+        .map(item => ({
+          ...item,
+          id: -(Math.abs(Number(item.id)) * 1000000 + Number(pokemon.id)),
+          pokemon_id: Number(pokemon.id),
+          form_name: targetForm,
+          national_number: pokemon.national_number,
+          korean_name: pokemon.korean_name,
+          english_name: pokemon.english_name,
+          _staticFallback: true,
+          _inheritedFromBase: true
+        }));
+    });
   const uniqueLearnsets = new Map();
-  for (const item of [...databaseItems, ...fallbackItems]) {
+  for (const item of [...databaseItems, ...fallbackItems, ...inheritedGigantamaxItems]) {
     const key = `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`;
     const existing = uniqueLearnsets.get(key);
     if (!existing || Number(item.is_legacy) > Number(existing.is_legacy)) uniqueLearnsets.set(key, item);
