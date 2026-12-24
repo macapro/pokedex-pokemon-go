@@ -2591,7 +2591,7 @@ async function openPokemonDetail(id) {
       {name_ko:"인파이트",move_type:"격투",power:105,energy:-100}
     ];
     return section(title, heroMoves, m =>
-      item(m.name_ko, `${m.move_type} · 위력 ${m.power} · 에너지 ${m.energy} · 쿨다운 미입력`)
+      item(m.name_ko, `${m.move_type} · 위력 ${m.power} · 에너지 ${Number.isFinite(Number(m.energy)) ? Math.abs(Number(m.energy)) : m.energy} · 쿨다운 미입력`)
     );
   }
   const moves = [...new Map(
@@ -2615,7 +2615,7 @@ async function openPokemonDetail(id) {
   return section(title, moves, m =>
     item(
       m.name_ko || m.name_en,
-      `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}${m.is_legacy ? " · 레거시" : ""}`
+      `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${slot === "스페셜" && m.energy != null && Number.isFinite(Number(m.energy)) ? Math.abs(Number(m.energy)) : (m.energy ?? "-")} · ${formatGoMoveCooldown(m)}${m.is_legacy ? " · 레거시" : ""}`
     )
   );
 };
