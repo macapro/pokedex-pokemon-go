@@ -2186,8 +2186,10 @@ function getLegendaryLearnsetForm(pokemon) {
 }
 function normalizeUrshifuFormKey(value) {
   const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
-  if (["single_strike", "singlestrike", "일격의태세", "일격"].includes(form)) return "single_strike";
-  if (["rapid_strike", "rapidstrike", "연격의태세", "연격"].includes(form)) return "rapid_strike";
+  // Accept canonical keys, translated names, and full labels such as
+  // "Single Strike Style" / "Rapid Strike Style".
+  if (form.includes("일격") || /single.*strike|singlestrike/.test(form)) return "single_strike";
+  if (form.includes("연격") || /rapid.*strike|rapidstrike/.test(form)) return "rapid_strike";
   return form;
 }
 function normalizeGeneralLearnsetForm(value) {
@@ -2271,19 +2273,23 @@ async function getStaticPokemonDetail(id) {
     pokemon.form_name_en, pokemon.form_key, pokemon.form_name, pokemon.pokemon_form,
     pokemon.name_ko, pokemon.name, pokemon.form
   ].filter(Boolean).map(value => normalizeUrshifuFormKey(value));
-  const isUrshifuRapidStrike = (Number(pokemon.national_number) === 892 || Number(pokemon.id) === 893) &&
-    urshifuFormValues.some(value => value === "rapid_strike" || value.includes("연격"));
+  const urshifuSelectedForm = urshifuFormValues.find(value => value === "single_strike" || value === "rapid_strike") || "";
+  const isUrshifu = Number(pokemon.national_number) === 892 || Number(pokemon.id) === 893;
+  const isUrshifuRapidStrike = isUrshifu && urshifuSelectedForm === "rapid_strike";
   const isRapidUrshifuForbiddenMove = move => {
     const names = [move?.name_ko, move?.name_en, move?.name].filter(Boolean).join(" ").normalize("NFKC").toLocaleLowerCase();
-    // Match localized names and aliases even when the API adds a suffix or punctuation.
     return /기습|보복|sucker\\s*punch|payback/i.test(names);
   };
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => {
     const move = goMoveById.get(Number(row.move_id));
     const moveName = String(move?.name_ko || move?.name_en || move?.name || "");
-    // These moves are not part of Rapid-Strike Urshifu's GO learnset.
     if (isUrshifuRapidStrike && isRapidUrshifuForbiddenMove(move)) return false;
-    return idSet.has(Number(row.pokemon_id)) && learnsetMatchesPokemonForm(pokemon, row) &&
+    // Urshifu's two forms share internal ID 893; match their explicit form rows
+    // directly so a label variation cannot accidentally empty the Single-Strike list.
+    const formMatches = isUrshifu && urshifuSelectedForm
+      ? normalizeUrshifuFormKey(row.form_name_en || row.form_key || row.form_name || "") === urshifuSelectedForm
+      : learnsetMatchesPokemonForm(pokemon, row);
+    return idSet.has(Number(row.pokemon_id)) && formMatches &&
       !isExcludedGoLearnset(row) &&
       !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(moveName);
   }).concat(multiAttackRows.filter(row => !isExcludedGoLearnset(row)));
