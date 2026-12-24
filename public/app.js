@@ -3944,9 +3944,14 @@ async function loadGoLearnsets() {
     normalizeGoMoveCategory(item.move_slot || "")
   ].join("|");
   const excludedStaticKeys = new Set((data.exclusions || []).map(exclusionKey));
-  const databaseKeys = new Set(databaseItems.map(item =>
-    `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
-  ));
+  // D1 습득 기술 행이 있어도 연결된 기술 마스터가 누락되면
+  // 관리자 API의 JOIN 결과에 해당 행이 나타나지 않는다. 이름이 확인된
+  // DB 행만 정적 스냅샷 대체 행을 차단해 일반 상세창과 관리자 목록을 일치시킨다.
+  const databaseKeys = new Set(databaseItems
+    .filter(item => item.move_name_ko || item.move_name_en)
+    .map(item =>
+      `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
+    ));
   const staticPokemonById = new Map(adminItems.map(pokemon => [Number(pokemon.id), pokemon]));
   const staticMoveById = new Map((staticDetails.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const fallbackItems = (staticDetails.pokemon_go_learnsets || [])
