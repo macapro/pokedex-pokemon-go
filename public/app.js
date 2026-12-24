@@ -2196,6 +2196,18 @@ async function getStaticPokemonDetail(id) {
   try {
     latest = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(goSpeciesId)}`);
   } catch { /* use the published static snapshot if the shared store is offline */ }
+  const goLearnsetExclusions = latest?.go_learnset_exclusions || [];
+  const isExcludedGoLearnset = row => goLearnsetExclusions.some(exclusion => {
+    const moveId = Number(row?.move_id ?? row?.id);
+    if (moveId !== Number(exclusion.move_id)) return false;
+    if (row?.pokemon_id != null && Number(row.pokemon_id) !== Number(exclusion.pokemon_id)) return false;
+    const normalize = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[\\s_-]+/g, "");
+    const rowForm = normalize(row?.form_name || "기본폼");
+    const excludedForm = normalize(exclusion.form_name || "기본폼");
+    const rowSlot = normalizeGoMoveCategory(row?.move_slot || "");
+    const excludedSlot = normalizeGoMoveCategory(exclusion.move_slot || "");
+    return rowForm === excludedForm && rowSlot === excludedSlot;
+  });
   const items = await getPublishedPokemonIndex();
   const speciesForms = items.filter(item => Number(item.national_number) === Number(pokemon.national_number));
   const base = speciesForms.find(item => Number(item.is_base_form) === 1) || speciesForms.find(item => item.form_name === "기본폼");
@@ -2223,8 +2235,9 @@ async function getStaticPokemonDetail(id) {
     return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === arceusType;
   });
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) && learnsetMatchesPokemonForm(pokemon, row) &&
+     !isExcludedGoLearnset(row) &&
      !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
-   ).concat(multiAttackRows);
+   ).concat(multiAttackRows.filter(row => !isExcludedGoLearnset(row)));
   const goMoveMap = new Map();
   for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));
@@ -2245,8 +2258,10 @@ async function getStaticPokemonDetail(id) {
     for (const [moveId, moveSlot] of heroMoveSlots) {
       const move = goMoveById.get(moveId);
       if (!move) continue;
+      const heroLearnset = { ...move, id: moveId, pokemon_id: 890, form_name: "Hero", move_slot: moveSlot };
+      if (isExcludedGoLearnset(heroLearnset)) continue;
       const key = `${move.name_ko || move.name_en}:${moveSlot}`;
-      if (!goMoveMap.has(key)) goMoveMap.set(key, {...move, pokemon_id: 890, form_name: "Hero", move_slot: moveSlot, is_legacy: 0});
+      if (!goMoveMap.has(key)) goMoveMap.set(key, {...heroLearnset, is_legacy: 0});
     }
   }
   const goMoves = [...goMoveMap.values()].sort((a, b) => {
@@ -2301,7 +2316,7 @@ async function getStaticPokemonDetail(id) {
     ...snapshot,
     ...latest,
     go_stats: [...statsByPokemon.values()],
-    go_moves: merge("go_moves", row => `${row.name_ko || row.name_en}:${row.move_slot}`, latestMoves),
+    go_moves: merge("go_moves", row => `${row.name_ko || row.name_en}:${row.move_slot}`, latestMoves).filter(row => !isExcludedGoLearnset(row)),
     // Keep the selected published Hero/Crowned identity for Zacian and Zamazenta.
     // The live detail payload may normalize the shared species row to another form.
     pokemon: [888, 889].includes(Number(snapshot.pokemon?.national_number)) ? snapshot.pokemon : latest.pokemon,
