@@ -2200,7 +2200,8 @@ async function getStaticPokemonDetail(id) {
   const isExcludedGoLearnset = row => goLearnsetExclusions.some(exclusion => {
     const moveId = Number(row?.move_id ?? row?.id);
     if (moveId !== Number(exclusion.move_id)) return false;
-    if (row?.pokemon_id != null && Number(row.pokemon_id) !== Number(exclusion.pokemon_id)) return false;
+    // Exclusions are already scoped to the selected National Dex species by the Worker.
+    // Do not require internal Pokémon IDs to match: alternate forms can use distinct IDs.
     const normalize = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "");
     const normalizeForm = value => [888, 889].includes(Number(pokemon.national_number))
       ? normalizeLegendaryFormKey(value, Number(pokemon.national_number))
