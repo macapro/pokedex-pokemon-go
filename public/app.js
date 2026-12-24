@@ -3348,7 +3348,7 @@ $("adminListPicker").addEventListener("change", () => {
 $("deleteSelectedPokemon").addEventListener("click", async () => {
   const id = $("adminListPicker").value;
   if (!id || !confirm("선택한 도감 항목을 삭제할까요?")) return;
-  try { await api(`/api/admin/pokemon/${id}`, {method:"DELETE"}); clearForm(); await loadAdmin(true); await loadPublic(); }
+  try { await api(`/api/admin/pokemon/${id}`, {method:"DELETE"}); clearForm(); invalidatePublicData(); await loadAdmin(true); await loadPublic(); }
   catch(e) { $("adminMessage").textContent=e.message; }
 });
 // 포켓몬 목록에서 선택한 항목의 GO 습득 기술만 일괄 삭제한다.
