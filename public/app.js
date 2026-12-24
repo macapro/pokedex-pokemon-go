@@ -2615,7 +2615,7 @@ async function openPokemonDetail(id) {
   return section(title, moves, m =>
     item(
       m.name_ko || m.name_en,
-      `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${slot === "스페셜" && m.energy != null && Number.isFinite(Number(m.energy)) ? Math.abs(Number(m.energy)) : (m.energy ?? "-")} · ${formatGoMoveCooldown(m)}${m.is_legacy ? " · 레거시" : ""}`
+      `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy != null && Number.isFinite(Number(m.energy)) ? Math.abs(Number(m.energy)) : (m.energy != null && Number.isFinite(Number(m.energy)) ? Math.abs(Number(m.energy)) : (m.energy ?? "-"))} · ${formatGoMoveCooldown(m)}${m.is_legacy ? " · 레거시" : ""}`
     )
   );
 };
@@ -3517,7 +3517,7 @@ async function loadGoMoves() {
             ${esc(move.name_en || "-")} ·
             ${esc(move.move_type || "-")} ·
             위력 ${move.power ?? "-"} ·
-            에너지 ${move.energy ?? "-"} ·
+            에너지 ${move.energy != null && Number.isFinite(Number(move.energy)) ? Math.abs(Number(move.energy)) : (move.energy ?? "-")} ·
             ${formatGoMoveCooldown(move)}
           </small>
         </div>
