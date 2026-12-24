@@ -2267,10 +2267,16 @@ async function getStaticPokemonDetail(id) {
     const matchesForm = rowForm === String(pokemon.form_name || "") || arceusTypedFormMatches;
     return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === arceusType;
   });
-  const moveRows = (go.pokemon_go_learnsets || []).filter(row => idSet.has(Number(row.pokemon_id)) && learnsetMatchesPokemonForm(pokemon, row) &&
-     !isExcludedGoLearnset(row) &&
-     !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(String(goMoveById.get(Number(row.move_id))?.name_ko || goMoveById.get(Number(row.move_id))?.name_en || ""))
-   ).concat(multiAttackRows.filter(row => !isExcludedGoLearnset(row)));
+  const isUrshifuRapidStrike = Number(pokemon.national_number) === 892 && normalizeUrshifuFormKey(pokemon.form_name_en || pokemon.form_key || pokemon.form_name || "") === "rapid_strike";
+  const moveRows = (go.pokemon_go_learnsets || []).filter(row => {
+    const move = goMoveById.get(Number(row.move_id));
+    const moveName = String(move?.name_ko || move?.name_en || "");
+    // Sucker Punch and Payback are not part of Rapid-Strike Urshifu's GO learnset.
+    if (isUrshifuRapidStrike && ([4, 239, 707].includes(Number(row.move_id)) || /^(기습|보복\+?|sucker punch|payback\+?)$/i.test(moveName))) return false;
+    return idSet.has(Number(row.pokemon_id)) && learnsetMatchesPokemonForm(pokemon, row) &&
+      !isExcludedGoLearnset(row) &&
+      !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(moveName);
+  }).concat(multiAttackRows.filter(row => !isExcludedGoLearnset(row)));
   const goMoveMap = new Map();
   for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));
