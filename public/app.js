@@ -2190,24 +2190,27 @@ function normalizeUrshifuFormKey(value) {
   if (["rapid_strike", "rapidstrike", "연격의태세", "연격"].includes(form)) return "rapid_strike";
   return form;
 }
+function normalizeGeneralLearnsetForm(value) {
+  const raw = String(value || "").normalize("NFKC").trim();
+  if (!raw) return "";
+  const translated = formNameKo(raw);
+  const canonical = translated && translated !== "기타 폼" ? translated : raw;
+  return canonical.toLocaleLowerCase().replace(/[\\s_()（）-]+/g, "");
+}
 function learnsetMatchesPokemonForm(pokemon, learnset) {
   const dex = Number(pokemon?.national_number);
-  if (![888, 889, 892].includes(dex)) return true;
   const rawForm = learnset?.form_name_en || learnset?.form_key || learnset?.form_name;
-  // Urshifu's two styles share one GO species ID in the source data.
-  // Match the selected Pokédex style rather than mixing both styles' moves.
-  if (dex === 892) {
-    if (!rawForm) return Number(learnset?.pokemon_id) === Number(pokemon?.id);
-    const expected = normalizeUrshifuFormKey(pokemon?.form_name_en || pokemon?.form_key || pokemon?.form_name || pokemon?.pokemon_form);
-    const actual = normalizeUrshifuFormKey(rawForm);
-    return !expected || !actual || expected === actual;
+  if ([888, 889].includes(dex)) {
+    if (!rawForm) return Number(learnset?.pokemon_id) === Number(pokemon?.id) || getLegendaryLearnsetForm(pokemon) === "hero";
+    return getLegendaryLearnsetForm(pokemon) === normalizeLegendaryFormKey(rawForm, dex);
   }
-  // A single source ID can contain multiple Crowned/Hero learnsets.
-  // Always honor an explicit learnset form, even when its pokemon_id matches.
-  if (!rawForm) return Number(learnset?.pokemon_id) === Number(pokemon?.id) || getLegendaryLearnsetForm(pokemon) === "hero";
-  const expected = getLegendaryLearnsetForm(pokemon);
-  const actual = normalizeLegendaryFormKey(rawForm, dex);
-  return expected === actual;
+  if (!rawForm) return Number(learnset?.pokemon_id) === Number(pokemon?.id);
+  const expectedRaw = pokemon?.form_name_en || pokemon?.form_key || pokemon?.form_name || pokemon?.pokemon_form || "기본폼";
+  const expected = dex === 892 ? normalizeUrshifuFormKey(expectedRaw) : normalizeGeneralLearnsetForm(expectedRaw);
+  const actual = dex === 892 ? normalizeUrshifuFormKey(rawForm) : normalizeGeneralLearnsetForm(rawForm);
+  // Different form learnsets can share one internal Pokémon ID. Never mix
+  // explicitly labelled form rows when the selected Pokédex form is known.
+  return !expected || !actual || expected === actual;
 }
 async function getStaticPokemonDetail(id) {
   const sourcePokemon = (await getPublishedPokemonIndex()).find(item => String(item.id) === String(id));
@@ -3863,7 +3866,12 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
     if (selectedForm === "원시회귀") return categories.includes("mega") && (/primal|원시회귀/i.test(form) || /^원시\s*/u.test(String(pokemon.korean_name || ""))) || /^(primal|원시회귀)/i.test(form);
     if (selectedForm === "거다이맥스") return categories.includes("gigantamax") || /^(gigantamax|gmax|거다이맥스)/i.test(form);
     if (selectedForm === "다이맥스") return categories.includes("dynamax") || (/^(dynamax|다이맥스)$/i.test(form) && !/gmax|gigantamax/i.test(form));
-    return form === selectedForm || learnsetFormLabel(form) === learnsetFormLabel(selectedForm);
+    if (form === selectedForm || learnsetFormLabel(form) === learnsetFormLabel(selectedForm)) return true;
+    const selectedFormKey = normalizeGeneralLearnsetForm(selectedForm);
+    return [...adminGoLearnsets, ...adminStaticGoLearnsets].some(row =>
+      Number(row.pokemon_id) === Number(pokemon.id) &&
+      normalizeGeneralLearnsetForm(row.form_name) === selectedFormKey
+    );
   });
   $("goLearnsetPokemon").innerHTML =
     `<option value="">포켓몬 선택</option>` +
@@ -3901,6 +3909,20 @@ function loadGoLearnsetFormOptions(selectedForm) {
     if (form && !formEntries.has(form)) formEntries.set(form, pokemon);
   }
   const selectedPokemon = adminItems.find(pokemon => String(pokemon.id) === $("goLearnsetPokemon").value);
+  // Some species (for example Urshifu) keep multiple styles in the GO
+  // learnset table while the Pokédex has only one species row. Expose every
+  // stored style as an editable form choice for the selected species.
+  if (selectedPokemon) {
+    const formRows = [...adminGoLearnsets, ...adminStaticGoLearnsets]
+      .filter(item => Number(item.pokemon_id) === Number(selectedPokemon.id) ||
+        Number(item.national_number) === Number(selectedPokemon.national_number));
+    for (const item of formRows) {
+      const form = String(item.form_name || "").trim();
+      if (form && !["기본폼", "Normal", "normal", "Standard", "standard"].includes(form) && !formEntries.has(form)) {
+        formEntries.set(form, { ...selectedPokemon, form_name: form, form_categories: selectedPokemon.form_categories || [] });
+      }
+    }
+  }
   const currentForm = selectedForm ?? (selectedPokemon?.form_name || $("goLearnsetForm").value || "");
   const normalizedCurrentForm = currentForm === "기본폼" ? "" : currentForm;
   if (normalizedCurrentForm && !formEntries.has(normalizedCurrentForm)) formEntries.set(normalizedCurrentForm, {form_name: normalizedCurrentForm, form_categories: []});
@@ -4044,6 +4066,8 @@ async function loadGoLearnsets() {
     learnsetFormLabel(a.form_name || a.pokemon_form || "").localeCompare(learnsetFormLabel(b.form_name || b.pokemon_form || ""), "ko") ||
     String(a.move_name_ko || "").localeCompare(String(b.move_name_ko || ""), "ko")
   );
+  // Refresh form choices after static and database learnsets have loaded.
+  loadGoLearnsetFormOptions($("goLearnsetForm").value || undefined);
   const picker = $("goLearnsetListPicker");
   const previous = picker.value;
   const selectedPokemonId = Number($("goLearnsetPokemon").value || 0);
