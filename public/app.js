@@ -3244,27 +3244,30 @@ async function loadAdmin(force = false) {
         }
         let syncedCount = 0;
         const syncErrors = [];
-        // Use the established admin-create endpoint per form. Do not send the
-        // public source ID: several form IDs exceed JavaScript's safe integer range.
+        const skippedDeleted = new Set();
+        // Auto-sync is explicitly marked so the server never clears an admin deletion exclusion.
         for (const item of missingItems) {
-          const payload = {...item};
+          const payload = {...item, _auto_sync: true};
           delete payload.id;
           try {
-            await api("/api/admin/pokemon", {
+            const result = await api("/api/admin/pokemon", {
               method: "POST",
               body: JSON.stringify(payload)
             });
-            syncedCount++;
+            if (result.skipped) skippedDeleted.add(String(item.slug || "").toLowerCase());
+            else syncedCount++;
           } catch (error) {
-            syncErrors.push(`${item.slug}: ${error.message}`);
+            syncErrors.push(String(item.slug) + ": " + String(error.message));
           }
         }
         if (missingItems.length) {
           data = await api("/api/admin/pokemon");
           adminItems = data.items || [];
-          const remaining = missingItems.filter(item =>
-            !adminItems.some(saved => String(saved.slug || "").toLowerCase() === String(item.slug || "").toLowerCase())
-          );
+          const remaining = missingItems.filter(item => {
+            const slug = String(item.slug || "").toLowerCase();
+            return !skippedDeleted.has(slug) &&
+              !adminItems.some(saved => String(saved.slug || "").toLowerCase() === slug);
+          });
           if (remaining.length || syncErrors.length) {
             $("adminMessage").textContent = `폼 동기화 일부 실패: ${syncedCount}개 저장, ${remaining.length}개 미등록. ${syncErrors.slice(0, 2).join(" / ")}`;
           } else {
