@@ -944,13 +944,12 @@ async function getPublishedPokemonIndex() {
         await offlineSet("publishedPokemonIndex", items);
         return items;
       })
-      .catch(async () => {
+      .catch(async error => {
+        // 서버의 삭제 제외 목록을 확인하지 못한 상태에서는 정적 스냅샷을 사용하지 않는다.
+        // 정적 데이터로 되돌아가면 관리자가 삭제한 항목이 다시 노출되고 자동 동기화될 수 있다.
         const cached = await offlineGet("publishedPokemonIndex");
         if (Array.isArray(cached)) return cached;
-        const data = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
-        if (!Array.isArray(data.items)) throw new Error("저장된 도감 데이터 형식이 올바르지 않습니다.");
-        await offlineSet("publishedPokemonIndex", data.items);
-        return data.items;
+        throw error;
       })
       .catch(error => { publishedPokemonIndexPromise = null; throw error; });
   }
