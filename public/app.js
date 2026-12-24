@@ -929,6 +929,17 @@ async function getPublishedPokemonIndex() {
           const snapshot = await fetchStaticJson("./data/pokemon.json?v=20261223-independent-legendary-forms");
           if (Array.isArray(snapshot.items)) staticItems = snapshot.items;
         } catch { /* The database remains usable when the static mirror is unavailable. */ }
+        const deletedSlugs = new Set((data.deleted_exclusions || []).map(item =>
+          String(item.slug || "").trim().toLowerCase()
+        ).filter(Boolean));
+        const deletedIdentities = new Set((data.deleted_exclusions || []).map(item =>
+          `${Number(item.national_number) || 0}|${adminPokemonIdentityKey(item)}`
+        ));
+        staticItems = staticItems.filter(item => {
+          const slug = String(item.slug || "").trim().toLowerCase();
+          const identity = `${Number(item.national_number) || 0}|${adminPokemonIdentityKey(item)}`;
+          return !deletedSlugs.has(slug) && !deletedIdentities.has(identity);
+        });
         const items = await mergePendingOfflinePokemon(mergePokemonIndexes(staticItems, data.items));
         await offlineSet("publishedPokemonIndex", items);
         return items;
