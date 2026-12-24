@@ -3306,6 +3306,7 @@ async function loadAdmin(force = false) {
     ).join("");
     enhanceSearchableSelect("adminListPicker", "포켓몬 이름 또는 도감 번호 검색");
     $("deleteSelectedPokemon").disabled = true;
+    $("deleteSelectedPokemonLearnsets").disabled = true;
   })();
 
   try {
@@ -3318,6 +3319,7 @@ async function loadAdmin(force = false) {
 $("adminListPicker").addEventListener("change", () => {
   const selected = adminItems.find(p => String(p.id) === $("adminListPicker").value);
   $("deleteSelectedPokemon").disabled = !selected;
+  $("deleteSelectedPokemonLearnsets").disabled = !selected;
   if (selected) fillForm(selected);
   else if (!$("pokemonEditPicker").value) clearForm();
 });
@@ -3326,6 +3328,23 @@ $("deleteSelectedPokemon").addEventListener("click", async () => {
   if (!id || !confirm("선택한 도감 항목을 삭제할까요?")) return;
   try { await api(`/api/admin/pokemon/${id}`, {method:"DELETE"}); clearForm(); await loadAdmin(true); await loadPublic(); }
   catch(e) { $("adminMessage").textContent=e.message; }
+});
+// 포켓몬 목록에서 선택한 항목의 GO 습득 기술만 일괄 삭제한다.
+$("deleteSelectedPokemonLearnsets").addEventListener("click", async () => {
+  const button = $("deleteSelectedPokemonLearnsets");
+  const pokemonId = Number($("adminListPicker").value || 0);
+  const pokemon = adminItems.find(item => Number(item.id) === pokemonId);
+  if (!pokemonId || !pokemon) { $("adminMessage").textContent = "먼저 기술을 삭제할 포켓몬을 목록에서 선택해 주세요."; return; }
+  const staticRows = adminStaticGoLearnsets.filter(item => Number(item.pokemon_id) === pokemonId).map(item => ({move_id:Number(item.move_id),form_name:String(item.form_name || "기본폼"),move_slot:String(item.move_slot || "")})).filter(item => Number.isSafeInteger(item.move_id) && item.move_id > 0 && item.move_slot);
+  const label = "No." + String(pokemon.national_number).padStart(4, "0") + " " + pokemonDisplayName(pokemon);
+  if (!confirm(label + "에 저장된 모든 GO 습득 기술을 삭제할까요? 포켓몬 도감 항목 자체는 삭제되지 않습니다.")) return;
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/go-learnsets/bulk-clear", {method:"DELETE",body:JSON.stringify({pokemon_id:pokemonId,exclusions:staticRows})});
+    $("adminMessage").textContent = label + " GO 습득 기술 " + Number(result.deleted || 0) + "개를 삭제했습니다. 포켓몬 도감 항목은 유지됩니다.";
+    await loadGoLearnsets(); invalidatePublicData();
+  } catch (error) { $("adminMessage").textContent = error.message; }
+  finally { button.disabled = false; }
 });
 $("pokemonEditPicker").addEventListener("change", () => {
   const selected = adminPokemonPickerItems.find(p => String(p.id) === $("pokemonEditPicker").value);
