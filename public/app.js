@@ -2186,8 +2186,10 @@ function getLegendaryLearnsetForm(pokemon) {
 }
 function normalizeUrshifuFormKey(value) {
   const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
-  if (["single_strike", "singlestrike", "일격의태세", "일격"].includes(form)) return "single_strike";
-  if (["rapid_strike", "rapidstrike", "연격의태세", "연격"].includes(form)) return "rapid_strike";
+  // Accept canonical keys, translated names, and full labels such as
+  // "Single Strike Style" / "Rapid Strike Style".
+  if (form.includes("일격") || /single.*strike|singlestrike/.test(form)) return "single_strike";
+  if (form.includes("연격") || /rapid.*strike|rapidstrike/.test(form)) return "rapid_strike";
   return form;
 }
 function normalizeGeneralLearnsetForm(value) {
@@ -2267,16 +2269,30 @@ async function getStaticPokemonDetail(id) {
     const matchesForm = rowForm === String(pokemon.form_name || "") || arceusTypedFormMatches;
     return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === arceusType;
   });
-  const isUrshifuRapidStrike = Number(pokemon.national_number) === 892 && normalizeUrshifuFormKey(pokemon.form_name_en || pokemon.form_key || pokemon.form_name || "") === "rapid_strike";
+  const urshifuFormValues = [
+    pokemon.form_name_en, pokemon.form_key, pokemon.form_name, pokemon.pokemon_form,
+    pokemon.name_ko, pokemon.name, pokemon.form
+  ].filter(Boolean).map(value => normalizeUrshifuFormKey(value));
+  const urshifuSelectedForm = urshifuFormValues.find(value => value === "single_strike" || value === "rapid_strike") || "";
+  const isUrshifu = Number(pokemon.national_number) === 892 || Number(pokemon.id) === 893;
+  const isUrshifuRapidStrike = isUrshifu && urshifuSelectedForm === "rapid_strike";
+  const isRapidUrshifuForbiddenMove = move => {
+    const names = [move?.name_ko, move?.name_en, move?.name].filter(Boolean).join(" ").normalize("NFKC").toLocaleLowerCase();
+    return /기습|보복|sucker\\s*punch|payback/i.test(names);
+  };
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => {
     const move = goMoveById.get(Number(row.move_id));
-    const moveName = String(move?.name_ko || move?.name_en || "");
-    // Sucker Punch and Payback are not part of Rapid-Strike Urshifu's GO learnset.
-    if (isUrshifuRapidStrike && ([4, 239, 707].includes(Number(row.move_id)) || /^(기습|보복\+?|sucker punch|payback\+?)$/i.test(moveName))) return false;
-    return idSet.has(Number(row.pokemon_id)) && learnsetMatchesPokemonForm(pokemon, row) &&
+    const moveName = String(move?.name_ko || move?.name_en || move?.name || "");
+    if (isUrshifuRapidStrike && isRapidUrshifuForbiddenMove(move)) return false;
+    // Keep the Admin Center's saved learnset authoritative: do not synthesize
+    // moves from external/static fallback data in the main detail window.
+    const formMatches = isUrshifu && urshifuSelectedForm
+      ? normalizeUrshifuFormKey(row.form_name_en || row.form_key || row.form_name || "") === urshifuSelectedForm
+      : learnsetMatchesPokemonForm(pokemon, row);
+    return idSet.has(Number(row.pokemon_id)) && formMatches &&
       !isExcludedGoLearnset(row) &&
       !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(moveName);
-  }).concat(multiAttackRows.filter(row => !isExcludedGoLearnset(row)));
+  });
   const goMoveMap = new Map();
   for (const learnset of moveRows) {
     const move = goMoveById.get(Number(learnset.move_id));
@@ -2303,11 +2319,14 @@ async function getStaticPokemonDetail(id) {
       if (!goMoveMap.has(key)) goMoveMap.set(key, {...heroLearnset, is_legacy: 0});
     }
   }
-  const goMoves = [...goMoveMap.values()].sort((a, b) => {
-    const aDirect = Number(a.pokemon_id) === goSpeciesId ? 0 : 1;
-    const bDirect = Number(b.pokemon_id) === goSpeciesId ? 0 : 1;
-    return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
-  });
+  const goMoves = [...goMoveMap.values()]
+    // Admin-saved rows are the sole source of displayed GO moves.
+    .filter(move => !isUrshifuRapidStrike || !isRapidUrshifuForbiddenMove(move))
+    .sort((a, b) => {
+      const aDirect = Number(a.pokemon_id) === goSpeciesId ? 0 : 1;
+      const bDirect = Number(b.pokemon_id) === goSpeciesId ? 0 : 1;
+      return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
+    });
   const goRecommendations = (go.pokemon_go_recommendations || [])
     .filter(row => Number(row.pokemon_id) === goSpeciesId && row.battle_mode === "raid")
     .map(row => {
@@ -3953,11 +3972,22 @@ function loadGoLearnsetFormOptions(selectedForm) {
   loadGoLearnsetPokemonOptions($("goLearnsetPokemon").value);
 }
 
-function loadGoLearnsetMoveOptions() {
+function loadGoLearnsetMoveOptions(selectedMoveId = 0) {
   const category = goLearnsetSlotCategory($("goLearnsetSlot").value);
   const moves = adminGoMoves
-    .filter(move => goMoveListCategory(move) === category)
-    .sort((a, b) => new Intl.Collator("ko").compare(a.name_ko || "", b.name_ko || ""));
+    .filter(move => goMoveListCategory(move) === category);
+  const selectedFallback = adminGoLearnsets.find(item =>
+    Number(item.move_id) === Number(selectedMoveId) && item._staticFallback
+  );
+  if (selectedFallback && !moves.some(move => Number(move.id) === Number(selectedFallback.move_id))) {
+    moves.push({
+      id: Number(selectedFallback.move_id),
+      name_ko: selectedFallback.move_name_ko || "기술 정보 없음",
+      name_en: selectedFallback.move_name_en || "",
+      category
+    });
+  }
+  moves.sort((a, b) => new Intl.Collator("ko").compare(a.name_ko || "", b.name_ko || ""));
 
   $("goLearnsetMove").innerHTML =
     `<option value="">기술 선택</option>` +
@@ -4135,15 +4165,15 @@ $("goLearnsetListPicker").addEventListener("change", () => {
   $("goLearnsetEditId").value = item._staticFallback ? "" : item.id;
   loadGoLearnsetFormOptions(item.form_name || item.pokemon_form || "기본폼");
   $("goLearnsetPokemon").value = item.pokemon_id;
-  $("goLearnsetPokemon").disabled = !item._staticFallback;
+  $("goLearnsetPokemon").disabled = false;
   $("goLearnsetSlot").value = item.move_slot;
-  loadGoLearnsetMoveOptions();
+  loadGoLearnsetMoveOptions(item.move_id);
   $("goLearnsetMove").value = item.move_id;
-  $("goLearnsetMove").disabled = !item._staticFallback;
+  $("goLearnsetMove").disabled = false;
   $("goLearnsetLegacy").checked = !!item.is_legacy;
-  $("goLearnsetSave").textContent = item._staticFallback ? "서버에 습득 기술 등록" : "습득 기술 수정";
+  $("goLearnsetSave").textContent = item._staticFallback ? "자동 등록 기술 수정·저장" : "습득 기술 수정";
   $("goLearnsetCancel").hidden = false;
-  $("goLearnsetDelete").disabled = Boolean(item._staticFallback);
+  $("goLearnsetDelete").disabled = false;
 });
 
 $("goLearnsetBulkClear").addEventListener("click", async () => {
@@ -4200,10 +4230,23 @@ $("goLearnsetCancel").addEventListener("click", clearGoLearnsetEdit);
 
 $("goLearnsetDelete").addEventListener("click", async () => {
   const id = $("goLearnsetListPicker").value;
-  if (!id || !confirm("선택한 습득 기술을 삭제할까요?")) return;
+  const item = adminGoLearnsets.find(row => String(row.id) === String(id));
+  if (!id || !item || !confirm("선택한 습득 기술을 삭제할까요?")) return;
   try {
-    await api(`/api/admin/go-learnsets/${id}`, {method:"DELETE"});
-    $("goLearnsetMessage").textContent = "습득 기술을 삭제했습니다.";
+    if (item._staticFallback) {
+      await api("/api/admin/go-learnsets/exclusions", {
+        method: "POST",
+        body: JSON.stringify({
+          pokemon_id: Number(item.pokemon_id),
+          move_id: Number(item.move_id),
+          form_name: String(item.form_name || "기본폼"),
+          move_slot: String(item.move_slot || "")
+        })
+      });
+    } else {
+      await api(`/api/admin/go-learnsets/${id}`, {method:"DELETE"});
+    }
+    $("goLearnsetMessage").textContent = "선택한 습득 기술을 삭제했습니다.";
     clearGoLearnsetEdit();
     await loadGoLearnsets();
     invalidatePublicData();
@@ -4249,14 +4292,36 @@ $("goLearnsetSave").addEventListener("click", async () => {
 
   try {
     const editId = $("goLearnsetEditId").value;
+    const selectedItem = adminGoLearnsets.find(row => String(row.id) === $("goLearnsetListPicker").value);
     await api(editId ? `/api/admin/go-learnsets/${editId}` : "/api/admin/go-learnsets", {
       method: editId ? "PUT" : "POST",
       body: JSON.stringify(learnset)
     });
+    if (selectedItem?._staticFallback) {
+      const originalKey = [
+        Number(selectedItem.pokemon_id), Number(selectedItem.move_id),
+        String(selectedItem.form_name || "기본폼"), String(selectedItem.move_slot || "")
+      ].join("|");
+      const editedKey = [
+        Number(learnset.pokemon_id), Number(learnset.move_id),
+        String(learnset.form_name || "기본폼"), String(learnset.move_slot || "")
+      ].join("|");
+      if (originalKey !== editedKey) {
+        await api("/api/admin/go-learnsets/exclusions", {
+          method: "POST",
+          body: JSON.stringify({
+            pokemon_id: Number(selectedItem.pokemon_id),
+            move_id: Number(selectedItem.move_id),
+            form_name: String(selectedItem.form_name || "기본폼"),
+            move_slot: String(selectedItem.move_slot || "")
+          })
+        });
+      }
+    }
 
-    $("goLearnsetMessage").textContent = editId
-      ? "포켓몬 습득 기술을 수정했습니다."
-      : "포켓몬 습득 기술을 등록했습니다.";
+    $("goLearnsetMessage").textContent = selectedItem?._staticFallback
+      ? "자동 등록 기술을 수정해 관리자 데이터로 저장했습니다."
+      : editId ? "포켓몬 습득 기술을 수정했습니다." : "포켓몬 습득 기술을 등록했습니다.";
 
     clearGoLearnsetEdit();
     $("goLearnsetMove").value = "";
