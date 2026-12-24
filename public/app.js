@@ -2195,7 +2195,7 @@ function normalizeGeneralLearnsetForm(value) {
   if (!raw) return "";
   const translated = formNameKo(raw);
   const canonical = translated && translated !== "기타 폼" ? translated : raw;
-  return canonical.toLocaleLowerCase().replace(/[\\s_()（）-]+/g, "");
+  return canonical.toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
 }
 function learnsetMatchesPokemonForm(pokemon, learnset) {
   const dex = Number(pokemon?.national_number);
