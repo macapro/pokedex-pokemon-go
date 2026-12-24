@@ -4010,6 +4010,43 @@ async function loadGoLearnsets() {
   const { go: publicGoData } = await getStaticDetailData();
   const learnsetSource = Array.isArray(publicGoData?.pokemon_go_learnsets) ? [...publicGoData.pokemon_go_learnsets] : [];
   const moveSource = Array.isArray(publicGoData?.pokemon_go_moves) ? publicGoData.pokemon_go_moves : [];
+  // The normal detail view calls the per-Pokémon detail endpoint and merges
+  // its resolved GO moves with the published snapshot. Mirror that same result
+  // for the Pokémon currently selected in the admin editor instead of relying
+  // only on the global snapshot/JOIN (which can omit detail-only rows).
+  const selectedPokemonIdForDetail = Number($("goLearnsetPokemon").value || 0);
+  const selectedPokemonForDetail = adminItems.find(item => Number(item.id) === selectedPokemonIdForDetail);
+  if (selectedPokemonForDetail) {
+    const goSpeciesId = Number(selectedPokemonForDetail.go_species_id || selectedPokemonForDetail.id);
+    try {
+      const detail = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(goSpeciesId)}`);
+      const selectedFormName = String(selectedPokemonForDetail.form_name || selectedPokemonForDetail.pokemon_form || "기본폼");
+      for (const move of Array.isArray(detail?.go_moves) ? detail.go_moves : []) {
+        const moveId = Number(move.move_id ?? move.id);
+        const moveSlot = String(move.move_slot || "");
+        if (!Number.isSafeInteger(moveId) || moveId <= 0 || !moveSlot) continue;
+        const exists = learnsetSource.some(row =>
+          Number(row.pokemon_id) === selectedPokemonIdForDetail &&
+          Number(row.move_id) === moveId &&
+          normalizeGeneralLearnsetForm(row.form_name || "기본폼") === normalizeGeneralLearnsetForm(selectedFormName) &&
+          normalizeGoMoveCategory(row.move_slot || "") === normalizeGoMoveCategory(moveSlot)
+        );
+        if (exists) continue;
+        learnsetSource.push({
+          ...move,
+          id: 920000000 + selectedPokemonIdForDetail * 10000 + moveId,
+          pokemon_id: selectedPokemonIdForDetail,
+          move_id: moveId,
+          form_name: selectedFormName,
+          move_slot: moveSlot,
+          is_legacy: Number(move.is_legacy || 0),
+          source: "detail-api"
+        });
+      }
+    } catch (error) {
+      console.warn("관리자 상세 기술 목록을 불러오지 못했습니다.", error);
+    }
+  }
   // Detail-only GO learnset guarantees are maintained as data rules so the
   // admin editor mirrors every Pokémon/form handled by the public detail view.
   // The rule matcher is generic: new detail-only form rules can be added here
