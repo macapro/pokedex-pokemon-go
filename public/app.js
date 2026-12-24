@@ -4004,11 +4004,13 @@ async function loadGoLearnsets() {
   loadGoLearnsetPokemonOptions();
   loadGoLearnsetMoveOptions();
   const data = await api("/api/admin/go-learnsets");
-  // The public Pokédex ships a verified static GO learnset snapshot as a
-  // fallback. Surface missing snapshot rows in the admin list so the operator
-  // can register them into D1 instead of seeing an empty list.
-  const staticDetails = await fetchStaticJson("./data/details-go.json?v=20261223-admin-learnset-fallback");
-  adminStaticGoLearnsets = Array.isArray(staticDetails.pokemon_go_learnsets) ? staticDetails.pokemon_go_learnsets : [];
+  // Mirror the exact merged GO dataset used by the public detail window.
+  // This includes static snapshot rows and public API rows, including rows
+  // that are visible in the detail window but absent from the admin JOIN.
+  const { go: publicGoData } = await getStaticDetailData();
+  const learnsetSource = Array.isArray(publicGoData?.pokemon_go_learnsets) ? publicGoData.pokemon_go_learnsets : [];
+  const moveSource = Array.isArray(publicGoData?.pokemon_go_moves) ? publicGoData.pokemon_go_moves : [];
+  adminStaticGoLearnsets = learnsetSource;
   const databaseItems = data.items || [];
   const exclusionKey = item => [
     Number(item.pokemon_id),
@@ -4026,8 +4028,8 @@ async function loadGoLearnsets() {
       `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
     ));
   const staticPokemonById = new Map(adminItems.map(pokemon => [Number(pokemon.id), pokemon]));
-  const staticMoveById = new Map((staticDetails.pokemon_go_moves || []).map(move => [Number(move.id), move]));
-  const fallbackItems = (staticDetails.pokemon_go_learnsets || [])
+  const staticMoveById = new Map(moveSource.map(move => [Number(move.id), move]));
+  const fallbackItems = learnsetSource
     .filter(item => !excludedStaticKeys.has(exclusionKey(item)))
     .filter(item => !databaseKeys.has(
       `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
