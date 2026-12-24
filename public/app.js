@@ -3895,11 +3895,33 @@ async function loadGoLearnsets() {
   const databaseKeys = new Set(databaseItems.map(item =>
     `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
   ));
+  const staticPokemonById = new Map(adminItems.map(pokemon => [Number(pokemon.id), pokemon]));
+  const staticMoveById = new Map((staticDetails.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const fallbackItems = (staticDetails.pokemon_go_learnsets || [])
     .filter(item => !databaseKeys.has(
       `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
     ))
-    .map(item => ({...item, id: -Math.abs(Number(item.id)), _staticFallback: true}));
+    .flatMap(item => {
+      const pokemon = staticPokemonById.get(Number(item.pokemon_id));
+      const move = staticMoveById.get(Number(item.move_id));
+      // Do not show orphaned snapshot rows as "No.0000 · 기술 정보 없음".
+      // Keep only rows whose Pokémon and move can both be resolved.
+      if (!pokemon || !(move?.name_ko || move?.name_en)) return [];
+      return [{
+        ...item,
+        national_number: pokemon.national_number,
+        korean_name: pokemon.korean_name,
+        english_name: pokemon.english_name,
+        move_name_ko: move.name_ko || "",
+        move_name_en: move.name_en || "",
+        move_type: move.move_type || "",
+        power: move.power ?? null,
+        energy: move.energy ?? null,
+        cooldown_ms: move.cooldown_ms ?? null,
+        id: -Math.abs(Number(item.id)),
+        _staticFallback: true
+      }];
+    });
   const uniqueLearnsets = new Map();
   for (const item of [...databaseItems, ...fallbackItems]) {
     const key = `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`;
