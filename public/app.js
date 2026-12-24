@@ -3754,6 +3754,7 @@ $("raidRecommendationCancel").addEventListener(
 // ==========================================
 
 let adminGoLearnsets = [];
+let adminStaticGoLearnsets = [];
 
 const learnsetFormCategoryLabels = {
   mega: "메가진화", terastal: "테라스탈", dynamax: "다이맥스",
@@ -3822,6 +3823,7 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
   if (matchingPokemon.some(p => String(p.id) === String(selectedId))) {
     $("goLearnsetPokemon").value = String(selectedId);
   }
+  $("goLearnsetBulkClear").disabled = !Number($("goLearnsetPokemon").value || 0);
 }
 
 function loadGoLearnsetFormOptions(selectedForm) {
@@ -3892,13 +3894,22 @@ async function loadGoLearnsets() {
   // fallback. Surface missing snapshot rows in the admin list so the operator
   // can register them into D1 instead of seeing an empty list.
   const staticDetails = await fetchStaticJson("./data/details-go.json?v=20261223-admin-learnset-fallback");
+  adminStaticGoLearnsets = Array.isArray(staticDetails.pokemon_go_learnsets) ? staticDetails.pokemon_go_learnsets : [];
   const databaseItems = data.items || [];
+  const exclusionKey = item => [
+    Number(item.pokemon_id),
+    Number(item.move_id),
+    String(item.form_name || "기본폼").normalize("NFKC").toLowerCase().replace(/[\\s_-]+/g, ""),
+    normalizeGoMoveCategory(item.move_slot || "")
+  ].join("|");
+  const excludedStaticKeys = new Set((data.exclusions || []).map(exclusionKey));
   const databaseKeys = new Set(databaseItems.map(item =>
     `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
   ));
   const staticPokemonById = new Map(adminItems.map(pokemon => [Number(pokemon.id), pokemon]));
   const staticMoveById = new Map((staticDetails.pokemon_go_moves || []).map(move => [Number(move.id), move]));
   const fallbackItems = (staticDetails.pokemon_go_learnsets || [])
+    .filter(item => !excludedStaticKeys.has(exclusionKey(item)))
     .filter(item => !databaseKeys.has(
       `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
     ))
@@ -4004,6 +4015,42 @@ $("goLearnsetListPicker").addEventListener("change", () => {
   $("goLearnsetSave").textContent = item._staticFallback ? "서버에 습득 기술 등록" : "습득 기술 수정";
   $("goLearnsetCancel").hidden = false;
   $("goLearnsetDelete").disabled = Boolean(item._staticFallback);
+});
+
+$("goLearnsetBulkClear").addEventListener("click", async () => {
+  const button = $("goLearnsetBulkClear");
+  const pokemonId = Number($("goLearnsetPokemon").value || 0);
+  const pokemon = adminItems.find(item => Number(item.id) === pokemonId);
+  if (!pokemonId || !pokemon) {
+    $("goLearnsetMessage").textContent = "먼저 삭제할 포켓몬과 폼을 선택해 주세요.";
+    return;
+  }
+  const staticRows = adminStaticGoLearnsets
+    .filter(item => Number(item.pokemon_id) === pokemonId)
+    .map(item => ({
+      move_id: Number(item.move_id),
+      form_name: String(item.form_name || "기본폼"),
+      move_slot: String(item.move_slot || "")
+    }))
+    .filter(item => Number.isSafeInteger(item.move_id) && item.move_id > 0 && item.move_slot);
+  const label = `No.${String(pokemon.national_number).padStart(4, "0")} ${pokemonDisplayName(pokemon)}`;
+  if (!confirm(`${label}의 선택한 폼에 등록된 GO 습득 기술을 모두 삭제할까요? 다른 포켓몬과 폼의 기술은 삭제하지 않습니다. 삭제 후 관리자가 다시 등록할 수 있습니다.`)) return;
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/go-learnsets/bulk-clear", {
+      method: "DELETE",
+      body: JSON.stringify({ pokemon_id: pokemonId, exclusions: staticRows })
+    });
+    $("goLearnsetMessage").textContent =
+      `${label} 기술 ${Number(result.deleted || 0)}개를 일괄 삭제했습니다. 정적 기본 기술도 다시 표시되지 않으며 관리자가 새 기술을 등록할 수 있습니다.`;
+    clearGoLearnsetEdit();
+    await loadGoLearnsets();
+    invalidatePublicData();
+  } catch (error) {
+    $("goLearnsetMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $("goLearnsetCleanup").addEventListener("click", async () => {
