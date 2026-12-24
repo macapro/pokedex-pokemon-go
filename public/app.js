@@ -4008,8 +4008,53 @@ async function loadGoLearnsets() {
   // This includes static snapshot rows and public API rows, including rows
   // that are visible in the detail window but absent from the admin JOIN.
   const { go: publicGoData } = await getStaticDetailData();
-  const learnsetSource = Array.isArray(publicGoData?.pokemon_go_learnsets) ? publicGoData.pokemon_go_learnsets : [];
+  const learnsetSource = Array.isArray(publicGoData?.pokemon_go_learnsets) ? [...publicGoData.pokemon_go_learnsets] : [];
   const moveSource = Array.isArray(publicGoData?.pokemon_go_moves) ? publicGoData.pokemon_go_moves : [];
+  // Detail-only GO learnset guarantees are maintained as data rules so the
+  // admin editor mirrors every Pokémon/form handled by the public detail view.
+  // The rule matcher is generic: new detail-only form rules can be added here
+  // without adding species-specific branches to the admin rendering pipeline.
+  const detailOnlyLearnsetRules = [
+    {
+      nationalNumber: 889,
+      pokemonId: 890,
+      formKey: "hero",
+      formName: "Hero",
+      moves: [
+        [29, "노말기술"], [57, "노말기술"], [20, "노말기술"], [67, "노말기술"],
+        [133, "스페셜기술"], [122, "스페셜기술"], [195, "스페셜기술"], [174, "스페셜기술"]
+      ]
+    }
+  ];
+  for (const pokemon of adminItems) {
+    for (const rule of detailOnlyLearnsetRules) {
+      if (Number(pokemon.national_number) !== rule.nationalNumber ||
+          (rule.pokemonId && Number(pokemon.id) !== rule.pokemonId)) continue;
+      const formKey = normalizeLegendaryFormKey(
+        pokemon.form_name_en || pokemon.form_key || pokemon.form_name || "",
+        rule.nationalNumber
+      );
+      if (formKey !== rule.formKey) continue;
+      for (const [moveId, moveSlot] of rule.moves) {
+        if (!moveSource.some(move => Number(move.id) === moveId)) continue;
+        if (learnsetSource.some(row =>
+          Number(row.pokemon_id) === Number(pokemon.id) &&
+          Number(row.move_id) === moveId &&
+          normalizeLegendaryFormKey(row.form_name_en || row.form_key || row.form_name, rule.nationalNumber) === rule.formKey &&
+          String(row.move_slot || "") === moveSlot
+        )) continue;
+        learnsetSource.push({
+          id: 9100000 + Number(pokemon.id) * 100 + moveId,
+          pokemon_id: Number(pokemon.id),
+          move_id: moveId,
+          form_name: rule.formName,
+          move_slot: moveSlot,
+          is_legacy: 0,
+          source: "detail-fallback"
+        });
+      }
+    }
+  }
   adminStaticGoLearnsets = learnsetSource;
   const databaseItems = data.items || [];
   const exclusionKey = item => [
