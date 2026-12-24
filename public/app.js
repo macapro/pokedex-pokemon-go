@@ -3754,6 +3754,7 @@ $("raidRecommendationCancel").addEventListener(
 // ==========================================
 
 let adminGoLearnsets = [];
+let adminStaticGoLearnsets = [];
 
 const learnsetFormCategoryLabels = {
   mega: "메가진화", terastal: "테라스탈", dynamax: "다이맥스",
@@ -3892,6 +3893,7 @@ async function loadGoLearnsets() {
   // fallback. Surface missing snapshot rows in the admin list so the operator
   // can register them into D1 instead of seeing an empty list.
   const staticDetails = await fetchStaticJson("./data/details-go.json?v=20261223-admin-learnset-fallback");
+  adminStaticGoLearnsets = Array.isArray(staticDetails.pokemon_go_learnsets) ? staticDetails.pokemon_go_learnsets : [];
   const databaseItems = data.items || [];
   const databaseKeys = new Set(databaseItems.map(item =>
     `${Number(item.pokemon_id)}|${String(item.form_name || "기본폼").trim()}|${Number(item.move_id)}|${String(item.move_slot || "")}`
@@ -4004,6 +4006,44 @@ $("goLearnsetListPicker").addEventListener("change", () => {
   $("goLearnsetSave").textContent = item._staticFallback ? "서버에 습득 기술 등록" : "습득 기술 수정";
   $("goLearnsetCancel").hidden = false;
   $("goLearnsetDelete").disabled = Boolean(item._staticFallback);
+});
+
+$("goLearnsetClearGmaxVenusaur").addEventListener("click", async () => {
+  const button = $("goLearnsetClearGmaxVenusaur");
+  const target = adminItems.find(item =>
+    Number(item.id) === 1029 &&
+    Number(item.national_number) === 3 &&
+    String(item.slug || "") === "gigantamaxvenusaur"
+  );
+  if (!target) {
+    $("goLearnsetMessage").textContent = "거다이맥스 이상해꽃 도감 항목을 찾을 수 없습니다. 삭제하지 않았습니다.";
+    return;
+  }
+  const snapshotRows = adminStaticGoLearnsets
+    .filter(item => Number(item.pokemon_id) === 1029)
+    .map(item => ({
+      move_id: Number(item.move_id),
+      form_name: String(item.form_name || "기본폼"),
+      move_slot: String(item.move_slot || "")
+    }))
+    .filter(item => Number.isSafeInteger(item.move_id) && item.move_id > 0 && item.move_slot);
+  if (!confirm("거다이맥스 이상해꽃에 저장된 GO 습득 기술을 모두 삭제할까요? 일반 이상해꽃과 메가이상해꽃은 삭제하지 않습니다. 삭제 후 관리자가 새 기술을 다시 등록할 수 있습니다.")) return;
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/go-learnsets/gigantamax-venusaur", {
+      method: "DELETE",
+      body: JSON.stringify({ pokemon_id: 1029, exclusions: snapshotRows })
+    });
+    $("goLearnsetMessage").textContent =
+      `거다이맥스 이상해꽃 기술 ${Number(result.deleted || 0)}개를 초기화했습니다. 이제 관리자가 새 기술을 등록할 수 있습니다.`;
+    clearGoLearnsetEdit();
+    await loadGoLearnsets();
+    invalidatePublicData();
+  } catch (error) {
+    $("goLearnsetMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $("goLearnsetCleanup").addEventListener("click", async () => {
