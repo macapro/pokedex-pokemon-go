@@ -2601,7 +2601,7 @@ async function openPokemonDetail(id) {
         m => item(m.name_ko || m.name_en,
           `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) + section("레이드 추천 거다이기술",
-        (data.go_recommendations || []).filter(m => m.move_slot === "GMAX"),
+        (data.go_recommendations || []).filter(m => m.move_slot === "GMAX" && (m.name_ko || m.name_en)),
         m => item(m.name_ko || m.name_en,
           `${m.move_type || "-"} · 위력 ${m.power ?? "-"} · 에너지 ${m.energy ?? "-"} · ${formatGoMoveCooldown(m)}`)
       ) + section("레이드 추천 Z기술",
@@ -3637,7 +3637,7 @@ async function loadRaidRecommendations() {
   const picker = $("raidRecommendationPicker");
   const previous = picker.value;
   picker.innerHTML = `<option value="">추천 기술을 선택하세요</option>` +
-    adminRaidRecommendations.map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">${esc(item.korean_name || "포켓몬 정보 없음")} · ${esc(item.move_name_ko || "기술 정보 없음")} · ${{FAST:"노말",CHARGED:"스페셜",GMAX:"거다이",Z:"Z"}[item.move_slot] || "기술"}</option>`).join("");
+    adminRaidRecommendations.filter(item => item.move_name_ko || item.move_name_en).map(item => `<option value="${item.id}" data-search="${esc(`${item.english_name || ""} ${item.move_name_en || ""}`)}">${esc(item.korean_name || "포켓몬 정보 없음")} · ${esc(item.move_name_ko || item.move_name_en)} · ${{FAST:"노말",CHARGED:"스페셜",GMAX:"거다이",Z:"Z"}[item.move_slot] || "기술"}</option>`).join("");
   enhanceSearchableSelect("raidRecommendationPicker", "포켓몬 또는 추천 기술 검색");
   if (adminRaidRecommendations.some(item => String(item.id) === previous)) picker.value = previous;
 }
