@@ -3616,8 +3616,8 @@ $("goMoveSave").addEventListener("click", async () => {
     name_ko: $("goMoveNameKo").value.trim(),
     name_en: $("goMoveNameEn").value.trim(),
     move_type: $("goMoveType").value,
-    category: /[+＋]\\s*$/u.test($("goMoveNameKo").value.trim()) ||
-      /[+＋]\\s*$/u.test($("goMoveNameEn").value.trim())
+    category: /[+＋]\s*$/u.test($("goMoveNameKo").value.trim()) ||
+      /[+＋]\s*$/u.test($("goMoveNameEn").value.trim())
         ? "+기술" : $("goMoveSlot").value,
     power: $("goMovePower").value === ""
       ? null : Number($("goMovePower").value),
