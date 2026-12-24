@@ -4017,9 +4017,11 @@ async function loadGoLearnsets() {
   const selectedPokemonIdForDetail = Number($("goLearnsetPokemon").value || 0);
   const selectedPokemonForDetail = adminItems.find(item => Number(item.id) === selectedPokemonIdForDetail);
   if (selectedPokemonForDetail) {
-    const goSpeciesId = Number(selectedPokemonForDetail.go_species_id || selectedPokemonForDetail.id);
+    const publicPokemonId = Number(selectedPokemonForDetail.id);
     try {
-      const detail = await api(`/api/public/pokemon-detail?pokemon_id=${encodeURIComponent(goSpeciesId)}`);
+      // The Worker detail route accepts the published Pokédex row ID as `id`;
+      // GO species IDs are only used internally when resolving shared learnsets.
+      const detail = await api(`/api/pokemon/detail?id=${encodeURIComponent(publicPokemonId)}`);
       const selectedFormName = String(selectedPokemonForDetail.form_name || selectedPokemonForDetail.pokemon_form || "기본폼");
       for (const move of Array.isArray(detail?.go_moves) ? detail.go_moves : []) {
         const moveId = Number(move.move_id ?? move.id);
@@ -4040,7 +4042,8 @@ async function loadGoLearnsets() {
           form_name: selectedFormName,
           move_slot: moveSlot,
           is_legacy: Number(move.is_legacy || 0),
-          source: "detail-api"
+          source: "detail-api",
+          _detailApiFallback: true
         });
       }
     } catch (error) {
@@ -4246,7 +4249,7 @@ function clearGoLearnsetEdit() {
 $("goLearnsetListPicker").addEventListener("change", () => {
   const item = adminGoLearnsets.find(row => String(row.id) === $("goLearnsetListPicker").value);
   if (!item) { clearGoLearnsetEdit(); return; }
-  $("goLearnsetEditId").value = item._staticFallback ? "" : item.id;
+  $("goLearnsetEditId").value = item._staticFallback || item._detailApiFallback ? "" : item.id;
   loadGoLearnsetFormOptions(item.form_name || item.pokemon_form || "기본폼");
   $("goLearnsetPokemon").value = item.pokemon_id;
   $("goLearnsetPokemon").disabled = false;
@@ -4255,7 +4258,7 @@ $("goLearnsetListPicker").addEventListener("change", () => {
   $("goLearnsetMove").value = item.move_id;
   $("goLearnsetMove").disabled = false;
   $("goLearnsetLegacy").checked = !!item.is_legacy;
-  $("goLearnsetSave").textContent = item._staticFallback ? "자동 등록 기술 수정·저장" : "습득 기술 수정";
+  $("goLearnsetSave").textContent = item._staticFallback || item._detailApiFallback ? "자동 등록 기술 수정·저장" : "습득 기술 수정";
   $("goLearnsetCancel").hidden = false;
   $("goLearnsetDelete").disabled = false;
 });
@@ -4317,7 +4320,7 @@ $("goLearnsetDelete").addEventListener("click", async () => {
   const item = adminGoLearnsets.find(row => String(row.id) === String(id));
   if (!id || !item || !confirm("선택한 습득 기술을 삭제할까요?")) return;
   try {
-    if (item._staticFallback) {
+    if (item._staticFallback || item._detailApiFallback) {
       await api("/api/admin/go-learnsets/exclusions", {
         method: "POST",
         body: JSON.stringify({
@@ -4381,7 +4384,7 @@ $("goLearnsetSave").addEventListener("click", async () => {
       method: editId ? "PUT" : "POST",
       body: JSON.stringify(learnset)
     });
-    if (selectedItem?._staticFallback) {
+    if (selectedItem?._staticFallback || selectedItem?._detailApiFallback) {
       const originalKey = [
         Number(selectedItem.pokemon_id), Number(selectedItem.move_id),
         String(selectedItem.form_name || "기본폼"), String(selectedItem.move_slot || "")
@@ -4403,7 +4406,7 @@ $("goLearnsetSave").addEventListener("click", async () => {
       }
     }
 
-    $("goLearnsetMessage").textContent = selectedItem?._staticFallback
+    $("goLearnsetMessage").textContent = selectedItem?._staticFallback || selectedItem?._detailApiFallback
       ? "자동 등록 기술을 수정해 관리자 데이터로 저장했습니다."
       : editId ? "포켓몬 습득 기술을 수정했습니다." : "포켓몬 습득 기술을 등록했습니다.";
 
