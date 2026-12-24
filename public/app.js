@@ -2184,10 +2184,24 @@ function getLegendaryLearnsetForm(pokemon) {
   const key = normalizeLegendaryFormKey(raw, dex);
   return ["crowned_sword", "crowned_shield"].includes(key) ? key : "hero";
 }
+function normalizeUrshifuFormKey(value) {
+  const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s_()（）-]+/g, "");
+  if (["single_strike", "singlestrike", "일격의태세", "일격"].includes(form)) return "single_strike";
+  if (["rapid_strike", "rapidstrike", "연격의태세", "연격"].includes(form)) return "rapid_strike";
+  return form;
+}
 function learnsetMatchesPokemonForm(pokemon, learnset) {
   const dex = Number(pokemon?.national_number);
-  if (![888, 889].includes(dex)) return true;
+  if (![888, 889, 892].includes(dex)) return true;
   const rawForm = learnset?.form_name_en || learnset?.form_key || learnset?.form_name;
+  // Urshifu's two styles share one GO species ID in the source data.
+  // Match the selected Pokédex style rather than mixing both styles' moves.
+  if (dex === 892) {
+    if (!rawForm) return Number(learnset?.pokemon_id) === Number(pokemon?.id);
+    const expected = normalizeUrshifuFormKey(pokemon?.form_name_en || pokemon?.form_key || pokemon?.form_name || pokemon?.pokemon_form);
+    const actual = normalizeUrshifuFormKey(rawForm);
+    return !expected || !actual || expected === actual;
+  }
   // A single source ID can contain multiple Crowned/Hero learnsets.
   // Always honor an explicit learnset form, even when its pokemon_id matches.
   if (!rawForm) return Number(learnset?.pokemon_id) === Number(pokemon?.id) || getLegendaryLearnsetForm(pokemon) === "hero";
@@ -2216,7 +2230,7 @@ async function getStaticPokemonDetail(id) {
     const normalize = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "");
     const normalizeForm = value => [888, 889].includes(Number(pokemon.national_number))
       ? normalizeLegendaryFormKey(value, Number(pokemon.national_number))
-      : normalize(value);
+      : Number(pokemon.national_number) === 892 ? normalizeUrshifuFormKey(value) : normalize(value);
     const rowForm = normalizeForm(row?.form_name || "기본폼");
     const excludedForm = normalizeForm(exclusion.form_name || "기본폼");
     const rowSlot = normalizeGoMoveCategory(row?.move_slot || "");
@@ -4039,7 +4053,7 @@ async function loadGoLearnsets() {
   // to the exact selected pattern. In the unfiltered all view, show the
   // shared move pool once through the base-pattern entry.
   const visibleLearnsets = selectedPokemonId
-    ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId)
+    ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId && (!selectedPokemon || learnsetMatchesPokemonForm(selectedPokemon, item)))
     : adminGoLearnsets.filter(item => Number(item.national_number) !== 666 || Number(item.pokemon_id) === baseVivillonId);
   const learnsetGroups = new Map();
   for (const item of visibleLearnsets) {
