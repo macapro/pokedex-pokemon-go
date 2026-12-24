@@ -2185,7 +2185,7 @@ function getLegendaryLearnsetForm(pokemon) {
   return ["crowned_sword", "crowned_shield"].includes(key) ? key : "hero";
 }
 function normalizeUrshifuFormKey(value) {
-  const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\\s_()（）-]+/g, "");
+  const form = String(value || "").normalize("NFKC").trim().toLocaleLowerCase().replace(/[\s_()（）-]+/g, "");
   if (["single_strike", "singlestrike", "일격의태세", "일격"].includes(form)) return "single_strike";
   if (["rapid_strike", "rapidstrike", "연격의태세", "연격"].includes(form)) return "rapid_strike";
   return form;
