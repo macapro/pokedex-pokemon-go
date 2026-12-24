@@ -2201,9 +2201,12 @@ async function getStaticPokemonDetail(id) {
     const moveId = Number(row?.move_id ?? row?.id);
     if (moveId !== Number(exclusion.move_id)) return false;
     if (row?.pokemon_id != null && Number(row.pokemon_id) !== Number(exclusion.pokemon_id)) return false;
-    const normalize = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[\\s_-]+/g, "");
-    const rowForm = normalize(row?.form_name || "기본폼");
-    const excludedForm = normalize(exclusion.form_name || "기본폼");
+    const normalize = value => String(value || "").normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "");
+    const normalizeForm = value => [888, 889].includes(Number(pokemon.national_number))
+      ? normalizeLegendaryFormKey(value, Number(pokemon.national_number))
+      : normalize(value);
+    const rowForm = normalizeForm(row?.form_name || "기본폼");
+    const excludedForm = normalizeForm(exclusion.form_name || "기본폼");
     const rowSlot = normalizeGoMoveCategory(row?.move_slot || "");
     const excludedSlot = normalizeGoMoveCategory(exclusion.move_slot || "");
     return rowForm === excludedForm && rowSlot === excludedSlot;
