@@ -2267,12 +2267,22 @@ async function getStaticPokemonDetail(id) {
     const matchesForm = rowForm === String(pokemon.form_name || "") || arceusTypedFormMatches;
     return isTypedMove && allSpeciesIds.has(Number(row.pokemon_id)) && matchesForm && String(move?.move_type || "") === arceusType;
   });
-  const isUrshifuRapidStrike = Number(pokemon.national_number) === 892 && normalizeUrshifuFormKey(pokemon.form_name_en || pokemon.form_key || pokemon.form_name || "") === "rapid_strike";
+  const urshifuFormValues = [
+    pokemon.form_name_en, pokemon.form_key, pokemon.form_name, pokemon.pokemon_form,
+    pokemon.name_ko, pokemon.name, pokemon.form
+  ].filter(Boolean).map(value => normalizeUrshifuFormKey(value));
+  const isUrshifuRapidStrike = (Number(pokemon.national_number) === 892 || Number(pokemon.id) === 893) &&
+    urshifuFormValues.some(value => value === "rapid_strike" || value.includes("연격"));
+  const isRapidUrshifuForbiddenMove = move => {
+    const names = [move?.name_ko, move?.name_en, move?.name].filter(Boolean).join(" ").normalize("NFKC").toLocaleLowerCase();
+    // Match localized names and aliases even when the API adds a suffix or punctuation.
+    return /기습|보복|sucker\\s*punch|payback/i.test(names);
+  };
   const moveRows = (go.pokemon_go_learnsets || []).filter(row => {
     const move = goMoveById.get(Number(row.move_id));
-    const moveName = String(move?.name_ko || move?.name_en || "");
-    // Sucker Punch and Payback are not part of Rapid-Strike Urshifu's GO learnset.
-    if (isUrshifuRapidStrike && ([4, 239, 707].includes(Number(row.move_id)) || /^(기습|보복\+?|sucker punch|payback\+?)$/i.test(moveName))) return false;
+    const moveName = String(move?.name_ko || move?.name_en || move?.name || "");
+    // These moves are not part of Rapid-Strike Urshifu's GO learnset.
+    if (isUrshifuRapidStrike && isRapidUrshifuForbiddenMove(move)) return false;
     return idSet.has(Number(row.pokemon_id)) && learnsetMatchesPokemonForm(pokemon, row) &&
       !isExcludedGoLearnset(row) &&
       !/^(멀티어택|multi-attack|심판의뭉치|judgment)/i.test(moveName);
@@ -2303,11 +2313,15 @@ async function getStaticPokemonDetail(id) {
       if (!goMoveMap.has(key)) goMoveMap.set(key, {...heroLearnset, is_legacy: 0});
     }
   }
-  const goMoves = [...goMoveMap.values()].sort((a, b) => {
-    const aDirect = Number(a.pokemon_id) === goSpeciesId ? 0 : 1;
-    const bDirect = Number(b.pokemon_id) === goSpeciesId ? 0 : 1;
-    return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
-  });
+  const goMoves = [...goMoveMap.values()]
+    // Final presentation-layer guard: prevents stale/aliased learnset rows from
+    // reintroducing Rapid-Strike Urshifu's excluded moves through another source.
+    .filter(move => !isUrshifuRapidStrike || !isRapidUrshifuForbiddenMove(move))
+    .sort((a, b) => {
+      const aDirect = Number(a.pokemon_id) === goSpeciesId ? 0 : 1;
+      const bDirect = Number(b.pokemon_id) === goSpeciesId ? 0 : 1;
+      return aDirect - bDirect || String(a.move_slot).localeCompare(String(b.move_slot)) || String(a.name_ko).localeCompare(String(b.name_ko), "ko");
+    });
   const goRecommendations = (go.pokemon_go_recommendations || [])
     .filter(row => Number(row.pokemon_id) === goSpeciesId && row.battle_mode === "raid")
     .map(row => {
