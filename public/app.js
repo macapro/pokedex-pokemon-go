@@ -3823,6 +3823,7 @@ function loadGoLearnsetPokemonOptions(selectedId = $("goLearnsetPokemon").value)
   if (matchingPokemon.some(p => String(p.id) === String(selectedId))) {
     $("goLearnsetPokemon").value = String(selectedId);
   }
+  $("goLearnsetBulkClear").disabled = !Number($("goLearnsetPokemon").value || 0);
 }
 
 function loadGoLearnsetFormOptions(selectedForm) {
