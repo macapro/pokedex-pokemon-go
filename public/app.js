@@ -4077,7 +4077,7 @@ async function loadGoLearnsets() {
   // to the exact selected pattern. In the unfiltered all view, show the
   // shared move pool once through the base-pattern entry.
   const visibleLearnsets = selectedPokemonId
-    ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId && (!selectedPokemon || learnsetMatchesPokemonForm(selectedPokemon, item)))
+    ? adminGoLearnsets.filter(item => Number(item.pokemon_id) === selectedPokemonId && (!selectedPokemon || learnsetMatchesPokemonForm({ ...selectedPokemon, form_name: $("goLearnsetForm").value || selectedPokemon.form_name }, item)))
     : adminGoLearnsets.filter(item => Number(item.national_number) !== 666 || Number(item.pokemon_id) === baseVivillonId);
   const learnsetGroups = new Map();
   for (const item of visibleLearnsets) {
