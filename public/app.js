@@ -232,6 +232,7 @@ async function syncOfflineWrites() {
   if (!navigator.onLine || offlineWriteSyncPromise) return offlineWriteSyncPromise;
   offlineWriteSyncPromise = (async () => {
     const queue = await readOfflineQueue();
+    if (!queue.length) return;
     const idMap = new Map();
     while (queue.length && navigator.onLine) {
       const job = queue[0];
