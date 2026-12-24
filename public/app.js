@@ -3448,11 +3448,22 @@ function goLearnsetSlotCategory(slot) {
   return normalizeGoMoveCategory(slot);
 }
 function goMoveListCategory(move) {
-  if (/[+＋]\s*$/u.test(String(move.name_ko || move.name_en || "").trim())) return "+기술";
-  if (String(move.name_ko || "").trim().startsWith("거다이")) {
+  // Plus moves can arrive with the suffix in either localized name field,
+  // or with the category/slot already marked as PLUS. Do not let a non-plus
+  // Korean name mask a plus-marked English name (or vice versa).
+  const moveNames = [
+    move.name_ko, move.name_en, move.move_name_ko, move.move_name_en,
+    move.move_name, move.name
+  ].map(value => String(value || "").trim()).filter(Boolean);
+  if (moveNames.some(name => /[+＋]\s*$/u.test(name)) ||
+      ["+기술", "PLUS", "PLUS_MOVE"].includes(String(move.category || "").trim().toUpperCase()) ||
+      ["+기술", "PLUS", "PLUS_MOVE"].includes(String(move.move_slot || "").trim().toUpperCase())) {
+    return "+기술";
+  }
+  if (moveNames.some(name => name.startsWith("거다이"))) {
     return "거다이맥스기술";
   }
-  if (/\(z\)\s*$/i.test(String(move.name_ko || "").trim()) || normalizeGoMoveCategory(move.category) === "Z기술") {
+  if (moveNames.some(name => /\(z\)\s*$/i.test(name)) || normalizeGoMoveCategory(move.category) === "Z기술") {
     return "Z기술";
   }
   return normalizeGoMoveCategory(move.category);
