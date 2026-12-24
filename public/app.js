@@ -3224,6 +3224,12 @@ async function loadAdmin(force = false) {
   adminLoadPromise = (async () => {
     let data = await api("/api/admin/pokemon");
     adminItems = data.items || [];
+    const adminDeletedIdentities = new Set((data.deleted_exclusions || []).map(item =>
+      `${Number(item.national_number) || 0}|${adminPokemonIdentityKey(item)}`
+    ));
+    const adminDeletedSlugs = new Set((data.deleted_exclusions || []).map(item =>
+      String(item.slug || "").trim().toLowerCase()
+    ).filter(Boolean));
 
     // 일반 도감에 공개된 폼 중 D1 관리자 DB에 없는 항목을 안전하게 추가한다.
     // 기존 slug는 서버에서 건드리지 않으며, 공개 도감의 원래 ID를 유지해 GO 데이터 연결도 보존한다.
@@ -3237,6 +3243,8 @@ async function loadAdmin(force = false) {
           const slug = String(item.slug || "").toLowerCase();
           if (!slug || Number(item.is_published) === 0) continue;
           const identity = adminPokemonIdentityKey(item);
+          const deletedIdentity = `${Number(item.national_number) || 0}|${identity}`;
+          if (adminDeletedSlugs.has(slug) || adminDeletedIdentities.has(deletedIdentity)) continue;
           if (knownSlugs.has(slug) || knownIdentities.has(identity)) continue;
           knownSlugs.add(slug);
           knownIdentities.add(identity);
